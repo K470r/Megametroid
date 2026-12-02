@@ -213,7 +213,10 @@ Reglas de Edwin (no negociables):
   **Arreglado (2026-12-02)**: juego de objetos por fase (`mkzobj.PHASE_SETS`, `kZebesPhase`, md_zebes.c
   `zph_switch`): el estado A99F tiene un segundo juego (las piezas del esqueleto y lo que el decomp dibuja después de
   la copia, 494 tiles) y la Genesis cambia a él cuando la cola de VRAM copia desde $AD:A600, como el SNES pisa los
-  tiles del vivo. Los trozos de la pared ($8D:8110 con g = 0) también se ven. Queda: algunos colores del cráneo
+  tiles del vivo. Los trozos de la pared ($8D:8110 con g = 0): ya tienen clave y la lógica los crea (8 proyectiles),
+  pero mientras el esqueleto sube la lista llega a los 64 sprites de la Genesis en H32 (el SNES tiene 128) y quedan
+  fuera (van al final, como en el orden del SNES). Opciones: parpadeo (alternar los que sobran entre cuadros) o
+  menos sprites por pieza; a decidir con Edwin. Queda: algunos colores del cráneo
   (celeste donde el SNES es beige: fusión de colores del juego de la fase).
 - **Tourian DCB1 (la bebé)**: 3 cuadros grandes de la metroide bebé ($A9:F9A8/FA40/FAD8, listas $A9:CFA2 y F906)
   que da el recorrido estático no entran con lo demás de la sala: la sala se convierte sin ellos (aviso PENDIENTE de

@@ -788,6 +788,10 @@ void md_snd_protect(uint8 on);
 static void zph_switch(void) {                   /* el juego de la fase: sus tiles, con la pantalla encendida */
   zph_pend = 0; zph_on = 1;
   zo = &kZebesObj[zph->obj];
+  { /* (lo que el dibujo recuerda de los proyectiles es del juego anterior: como al cambiar de sala, md_room_gfx; si no,
+       los trozos de la pared de Crocomire, creados en el mismo cuadro, quedaban apuntando a lugares vacíos) */
+    extern struct EpCache { uint16 sm, g; const uint16 *rec; } ep_cache[18];
+    memset(ep_cache, 0, sizeof ep_cache); }
   frz_setup();
   frz_reset();
   uint8 lp = md_cur_page;

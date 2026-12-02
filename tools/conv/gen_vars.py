@@ -173,6 +173,13 @@ c.append(f'const NtRamVar g_ram_vars[{len(ramtab)}] = {{')
 for a, es, ln, ref in ramtab:
     c.append(f'  {{ 0x{a:04X}, {es}, {ln}, {ref} }},')
 c.append('};')
+# páginas de 256 bytes con alguna variable (bit por página): nt_ram.c no busca en las que no tienen ninguna
+pg = [0] * 32
+for a, es, ln, ref in ramtab:
+    for q in range(a >> 8, min(255, (a + es * ln - 1) >> 8) + 1):
+        pg[q >> 3] |= 1 << (q & 7)
+h.append('extern const uint8 g_ram_pages[32];')
+c.append('const uint8 g_ram_pages[32] = { ' + ', '.join('0x%02X' % x for x in pg) + ' };')
 h.append('#endif')
 m.append('  { 0, 0, 0, 0, 0 },')
 m.append('};')

@@ -750,6 +750,11 @@ COMPOSE_MIN = 6        # spritemaps de 6 piezas o más: se arman con sprites de 
 # (en el juego de una fase que no entra con todo junto: los proyectiles que se juntan además de las piezas del
 # enemigo. Crocomire: los trozos de la pared de picos, $86:90C1 -> $8D:8110, y el polvo que levanta, $8D:AC9B-AD08)
 PHASE_EPROJ = {0xA98D: {0x8110, 0xAC9B, 0xACA2, 0xACAE, 0xACBF, 0xACD5, 0xACEB, 0xACFC, 0xAD08}}
+# (los colores que el código pone antes de la fase: los juegos de colores miran palette_buffer al empezar la sala, y en
+# la fase esos índices tienen otros. Crocomire: Crocomire_Func_70 ($A4:9859) escribe $A4:B91D en 176-191 al terminar de
+# derretirse y Crocomire_Func_71 ($A4:990A) $A4:B8FD en 144-159, el esqueleto; con los de la sala sus 10 colores se
+# juntaban en uno con el polvo y los trozos). (origen, primer índice, cuántos)
+PHASE_PAL = {0xA98D: ((0xA4B91D, 176, 16), (0xA4B8FD, 144, 16))}
 PHASE_COMPOSE_MIN = int(os.environ.get("MM_PHASE_COMPOSE_MIN", "2"))   # (los juegos por fase, PHASE_SETS)
 
 
@@ -1416,6 +1421,9 @@ def build(rom_path, log_paths, states, frozen=None):
         k = {x for x in k if x[0] != "e" or int(x[3], 16) not in other}
         eye = has_eye(rom, st)
         ipal = {**init_palettes(rom, st), **room_pal.get(room, {})}
+        if phase:
+            for src_, i0_, n_ in PHASE_PAL.get(room, ()):
+                ipal.update({i0_ + c_: rom.w(src_ + 2 * c_) for c_ in range(n_)})
         low = min(ZOBJ_BASE, 448 + ((room_tiles + 7) & ~7))   # justo después de los tiles de la sala (md_zebes.c)
         bk = boss_line(rom, st, k)
         boss = (bk[0], boss_moments(rom, bk, rom.d[rom.off(0x8F0000 | (room + 1))])) if bk else None

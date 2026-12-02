@@ -41,7 +41,7 @@ static uint8 nt_ram_b(uint16 a) {
     const NtRamVar *v = &g_ram_vars[m];
     if (a < v->addr) { hi = m - 1; continue; }
     uint16 o = a - v->addr;
-    if (o >= v->esize * v->n) { lo = m + 1; continue; }
+    if (o >= v->bytes) { lo = m + 1; continue; }
     if (v->esize == 1)
       return ((const uint8 *)v->p)[o];
     uint16 w = ((const uint16 *)v->p)[o >> 1];
@@ -64,7 +64,7 @@ static void nt_ram_set_b(uint16 a, uint8 x) {
     const NtRamVar *v = &g_ram_vars[m];
     if (a < v->addr) { hi = m - 1; continue; }
     uint16 o = a - v->addr;
-    if (o >= v->esize * v->n) { lo = m + 1; continue; }
+    if (o >= v->bytes) { lo = m + 1; continue; }
     if (v->esize == 1) { ((uint8 *)v->p)[o] = x; return; }
     uint16 *w = &((uint16 *)v->p)[o >> 1];
     *w = (o & 1) ? (uint16)((*w & 0x00FF) | x << 8) : (uint16)((*w & 0xFF00) | x);

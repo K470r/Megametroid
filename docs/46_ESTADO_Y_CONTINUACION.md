@@ -205,7 +205,14 @@ Reglas de Edwin (no negociables):
 
 - **Crocomire, al morir**: dos pausas de rendimiento (cuadros perdidos) durante la muerte.
 - **Crocomire, el esqueleto**: cuando llega por la izquierda, la pared de picos desaparece y se ve el polvo, pero el
-  esqueleto no se ve.
+  esqueleto no se ve. Causa (decomp, 2026-12-02): `Crocomire_Func_71` ($A4:990A) copia los tiles del esqueleto de
+  $AD:A600-B1FF a la VRAM de sprites ($7600-$79FF y $7E00-$7FFF, `g_word_A499CB/D9`) encima de los del cuerpo vivo y
+  lo dibuja con `palette_index = 0` (listas $A4:E14A/E158/E1CC, 32 piezas). En la Genesis: `FLASH_DROP` descartaba esas
+  claves (las tomaba por el destello) y con ellas el cuerpo vivo y el esqueleto no entran juntos en la zona de objetos
+  (699 tiles de 592). Ya están `CODE_VRAM_KEYS`/`code_vram_parts` (mkzobj.py: las copias y las piezas, del decomp).
+  Falta: cambiar de juego de objetos en la Genesis cuando el SNES pisa esa VRAM (como hace el SNES); por cuadro
+  (STREAM_ROOMS) se probó y las piezas debajo de la pantalla salían arriba. Los trozos de la pared ($8D:8110 con g = 0)
+  ya se ven.
 - **Phantoon vencido**: después de eliminarlo, al volver a entrar a su sala (CD13, estado CD3F) la sala se ve rota.
 - **Wrecked Ship, estatua del Torizo con Samus en bolita en la mano**: la estatua no se ve y no suenan sus efectos.
 - **Flores carnívoras (Samus Eater)**: al atrapar a Samus desaparece su sprite; solo se ve a Samus atrapada.

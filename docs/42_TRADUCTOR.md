@@ -52,6 +52,9 @@ La lista sale de `res/snes_ref/zdraw.log`, que junta:
   explosiones al morir (`death_anim` del enemigo: listas $86:EFD5; los tipos 3 y 4 crean objetos de sprite con
   `CreateSpriteAtPos`, listas de $B4:BDA8), el humo al recibir un disparo y lo que pueden soltar.
 - `merge.py` junta los registros (las claves de destello se quitan si son pocas).
+- (2026-12-02) `make_data.sh` corre `mkzkeys.py ... todas` (las 255 salas de Zebes alcanzables por puertas) y
+  `mkzebes.py` usa su salida (`res/gen/engine/zkeys.log`) junto con `zdraw.log`: lo que el registro no vio igual tiene
+  clave. Si el código de la familia pone `palette_index = 0`, sus proyectiles también salen con g = 0.
 - (docs/51) `mkzkeys.py` también agrega los proyectiles que crean los PLMs de la sala (recorre sus listas: `plm_walk`;
   p. ej. los trozos de la estatua del Bomb Torizo, la estación de guardado), sigue tablas de listas
   (`BW_86(0xA7AB + 2 * i)`, `Eproj_InitXYVelRandom`) y las pre-instrucciones puestas por una lista

@@ -1340,6 +1340,11 @@ def main():
     import mkzobj
     mrom = mkmd.Rom(sys.argv[1])
     zlogs = [x for x in os.environ.get("MM_ZDRAW", str(HERE.parent.parent / "res" / "snes_ref" / "zdraw.log")).split(":") if x]
+    # (las claves del recorrido estático del decomp en todas las salas, mkzkeys.py: lo que el registro de dibujo no
+    # alcanzó a ver; make_data.sh lo genera antes)
+    zk_ = Path(sys.argv[2]) / "zkeys.log"
+    if zk_.exists() and not os.environ.get("MM_ZDRAW"):
+        zlogs.append(str(zk_))
     zkeys = mkzobj.read_logs(zlogs)
     if os.environ.get("MM_ONLY"):                 # depuración: una sola sala, sin escribir nada
         rooms = [int(os.environ["MM_ONLY"], 16)]

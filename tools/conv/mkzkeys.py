@@ -12,7 +12,8 @@ cuadros de animación que no salieron. Aquí se recorren las listas de instrucci
 Salida (en el formato del registro de dibujo): "sala enemy banco spritemap paleta tiles", para cada enemigo de cada
 estado de sala (su paleta y sus tiles como los da el motor) y la paleta 0 (el destello al recibir un disparo).
 
-Uso: mkzkeys.py rom.smc decomp/src port_gen.c salida.log
+Uso: mkzkeys.py rom.smc decomp/src port_gen.c salida.log [salas|todas]
+(make_data.sh lo corre con "todas" antes de mkzebes.py: res/gen/engine/zkeys.log; docs/42)
 """
 import re
 import struct
@@ -419,7 +420,27 @@ def plm_walk(il):
     return found
 
 
-rooms = sorted({int(x.split(':')[0], 16) for x in sys.argv[5].split(',')}) if len(sys.argv) > 5 else []
+def all_zebes_rooms():
+    """las salas de Zebes (áreas 0-5) alcanzables por puertas desde el aterrizaje (91F8): todo el juego"""
+    seen, todo = set(), [0x91F8]
+    while todo:
+        ra = todo.pop()
+        if ra in seen:
+            continue
+        seen.add(ra)
+        dl, i = 0x8F0000 | w(0x8F0000 | (ra + 9)), 0
+        while w(dl + 2 * i) >= 0x8000:
+            d = w(0x830000 | w(dl + 2 * i))
+            if d >= 0x8000:
+                todo.append(d)
+            i += 1
+    return sorted(x for x in seen if rom.b(0x8F0000 | (x + 1)) <= 5)
+
+
+if len(sys.argv) > 5 and sys.argv[5] == 'todas':
+    rooms = all_zebes_rooms()
+else:
+    rooms = sorted({int(x.split(':')[0], 16) for x in sys.argv[5].split(',')}) if len(sys.argv) > 5 else []
 lines = set()
 for ra in rooms:
     for st in room_states(ra):
@@ -511,6 +532,10 @@ for ra in rooms:
                 es = eproj_sms(hdr)
                 for sm in es:   # (con la paleta 0 del código, como Torizo_Init, el proyectil también: eproj_gfx_idx)
                     lines.add('%04X eproj %04X %04X' % (ra, sm, 0 if room_gfx else ((0 if only0 else pal) | tiles)))
+                    # (si el código pone palette_index = 0 en algún momento, también con ella: Crocomire_Func_71 la pone
+                    # justo antes de crear los trozos de la pared, SpawnEprojWithGfx = vram_tiles_index | palette_index)
+                    if pal0 and not room_gfx:
+                        lines.add('%04X eproj %04X %04X' % (ra, sm, tiles))
             # al morir: su explosión (0 al dispararle; death_anim) y lo que puede soltar
             eps = DEATH[0] | (DEATH[w(d + 0x22)] if w(d + 0x22) < 5 else set())
             # explosiones que pide el código de la familia con su tipo (Kago_Shot: EnemyDeathAnimation(k, 4))

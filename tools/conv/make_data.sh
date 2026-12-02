@@ -30,6 +30,8 @@ if [ -z "$ONLY_SND" ]; then
   # las cinemáticas antes que mkzebes.py: él reparte sus bloques en las páginas del SSF2 (md_cine.s, docs/48)
   python3 $CONV/mkgetaway.py $SNAP/getaway.npz $GEN
   python3 $CONV/mkm7.py $SNAP $GEN
+  # las claves de dibujo de todos los enemigos de todas las salas, del decomp (sus listas de instrucciones; docs/42)
+  python3 $CONV/mkzkeys.py $SMROM $ROOT/sm/src $ROOT/src/core/port_gen.c $GEN_E/zkeys.log todas 2>/dev/null
   MM_MAX_PALS=2 python3 $CONV/mkzebes.py $SMROM $GEN_E 2>/dev/null
   # el estado inicial va en la página 7: md_init lo lee con la ventana 7 en 7 (reset_game_vars, md_main.c; docs/48)
   printf '    .section .rodata_page7,"a"\n    .align 2\n    .global kInitBlob\nkInitBlob:\n    .incbin "init_state.bin"\n    .align 2\n    .global kInitBlobIntro\nkInitBlobIntro:\n    .incbin "init_state_intro.bin"\n' > $GEN/init_blob.s

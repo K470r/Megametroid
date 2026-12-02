@@ -627,6 +627,53 @@ def read_state_logs(path=Path(__file__).resolve().parents[2] / "res" / "snes_ref
 # tiles que un jefe copia por la cola de VRAM en distintos momentos de la pelea en los mismos lugares (Mother Brain: las
 # patas, la bebé, el cadáver): res/snes_ref/zvram.log tiene, por clave de enemigo, las copias hechas la última vez que
 # se dibujó (registradas en el PC con MM_DRAWLOG, líneas vwq); cada clave se convierte con esa VRAM
+# tiles que el código de un enemigo copia a la VRAM de sprites por la cola antes de dibujar ciertas claves (no los
+# carga la sala): {sala: (banco, paleta de las claves, tabla de destinos, tabla de orígenes, banco de origen, tamaño)}.
+# Crocomire (A98D): al hundirse, Crocomire_Func_71 ($A4:990A) sube el esqueleto de a 512 bytes por cuadro desde $AD
+# (g_word_A499D9) a la base de sprites (OBSEL 3: 0x6000) + g_word_A499CB hasta 0xFFFF, y lo dibuja con la paleta 0
+# (palette_index = 0). La sala vencida no copia nada (Crocomire_Init): la pose final usa solo tiles que ya coinciden
+CODE_VRAM_KEYS = {0xA98D: ("A4", "0000", 0xA499CB, 0xA499D9, 0xAD, 0x200)}
+# las listas de instrucciones que pone ese código (Crocomire_Func_71/72/88: el esqueleto corriendo, cayendo y quieto;
+# Crocomire_Init en la sala vencida): solo las piezas de sus tablas usan esos tiles (code_vram_parts)
+CODE_VRAM_LISTS = {0xA98D: (0xA4E14A, 0xA4E158, 0xA4E1CC)}
+
+
+def code_vram_parts(rom, room):
+    """spritemaps de las piezas de las tablas (spritemaps extendidos: n, y n x (x, y, spritemap, caja)) que muestran
+    las listas de CODE_VRAM_LISTS; la lista se recorre de a (tiempo, tabla) y las instrucciones (>= 0x8000) se saltan
+    hasta la primera que no es del enemigo"""
+    out = set()
+    for L in CODE_VRAM_LISTS.get(room, ()):
+        bank = L & 0xFF0000
+        p = L
+        for _ in range(64):
+            t = rom.w(p)
+            if t >= 0x8000:
+                p += 2
+                continue
+            tab = bank | rom.w(p + 2)
+            n = rom.w(tab)
+            if not 1 <= n <= 32:
+                break
+            for i in range(n):
+                sm = rom.w(tab + 2 + 8 * i + 4)
+                if sm >= 0x8000 and 1 <= rom.w(bank | sm) < 0x80:
+                    out.add("%04X" % sm)
+            p += 4
+    return out
+
+
+def code_vram_copies(rom, room, keys):
+    bank, pal, tdst, tsrc, sbank, size = CODE_VRAM_KEYS[room]
+    cps, i = [], 0
+    while rom.w(tdst + 2 * i) != 0xFFFF and i < 64:
+        cps.append(((sbank << 16) | rom.w(tsrc + 2 * i), size, 0x6000 + rom.w(tdst + 2 * i)))
+        i += 1
+    cps = tuple(cps)
+    parts = code_vram_parts(rom, room)
+    return {k_: cps for k_ in keys if k_[0] == "e" and k_[1] == bank and k_[3] == pal and k_[2] in parts}
+
+
 def read_key_vram(path=Path(__file__).resolve().parents[2] / "res" / "snes_ref" / "zvram.log"):
     """{sala: {("e", banco, sm, paleta, tiles): ((origen, tamaño, destino en palabras), ...)}}"""
     out = {}
@@ -1324,6 +1371,12 @@ def build(rom_path, log_paths, states, frozen=None):
             k = k | cp[0]
         if room in FLASH_DROP:                    # jefes: sin las copias del destello (paleta 0000) de lo que tiene otra
             other = {(x[1], x[2], x[4]) for x in k if x[0] == "e" and x[3] != "0000"}
+            # (salvo las que el código dibuja con la paleta 0 y sus tiles propios, CODE_VRAM_KEYS: el esqueleto de
+            # Crocomire no es el destello: Crocomire_Func_71 pone palette_index = 0)
+            # (PENDIENTE: el esqueleto de Crocomire SÍ usa la paleta 0 (Crocomire_Func_71 pone palette_index = 0): sus
+            # piezas, code_vram_parts, no son el destello. Con ellas el cuerpo vivo y el esqueleto no entran juntos en la
+            # zona de los objetos; por cuadro (STREAM_ROOMS) las piezas debajo de la pantalla salen arriba. Hay que
+            # cambiar de juego de objetos cuando el SNES pisa la VRAM (docs/59))
             k = {x for x in k if not (x[0] == "e" and x[3] == "0000" and (x[1], x[2], x[4]) in other)}
         # las claves son por sala: las de enemigos de otro estado (otro banco: p. ej. 9804 después del Torizo) no van
         bks = pop_banks(rom, st)
@@ -1352,6 +1405,9 @@ def build(rom_path, log_paths, states, frozen=None):
                 firsts = {}
             vc = vc + [(2 * dst, rom.bytes(src, size)) for dst, (src, size) in firsts.items()]
         kc = kvram.get(room)
+        if room in CODE_VRAM_KEYS:                # (copias que hace el código del enemigo: el decomp, CODE_VRAM_KEYS)
+            kc = dict(kc or {})
+            kc.update(code_vram_copies(rom, room, k))
         if k & TIMER_KEYS:                        # (el contador, con sus tiles)
             kc = dict(kc or {})
             kc.update({tk: TIMER_COPIES for tk in TIMER_KEYS})

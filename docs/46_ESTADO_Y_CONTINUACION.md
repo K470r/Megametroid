@@ -210,9 +210,14 @@ Reglas de Edwin (no negociables):
   lo dibuja con `palette_index = 0` (listas $A4:E14A/E158/E1CC, 32 piezas). En la Genesis: `FLASH_DROP` descartaba esas
   claves (las tomaba por el destello) y con ellas el cuerpo vivo y el esqueleto no entran juntos en la zona de objetos
   (699 tiles de 592). Ya están `CODE_VRAM_KEYS`/`code_vram_parts` (mkzobj.py: las copias y las piezas, del decomp).
-  Falta: cambiar de juego de objetos en la Genesis cuando el SNES pisa esa VRAM (como hace el SNES); por cuadro
-  (STREAM_ROOMS) se probó y las piezas debajo de la pantalla salían arriba. Los trozos de la pared ($8D:8110 con g = 0)
-  ya se ven.
+  **Arreglado (2026-12-02)**: juego de objetos por fase (`mkzobj.PHASE_SETS`, `kZebesPhase`, md_zebes.c
+  `zph_switch`): el estado A99F tiene un segundo juego (las piezas del esqueleto y lo que el decomp dibuja después de
+  la copia, 494 tiles) y la Genesis cambia a él cuando la cola de VRAM copia desde $AD:A600, como el SNES pisa los
+  tiles del vivo. Los trozos de la pared ($8D:8110 con g = 0) también se ven. Queda: algunos colores del cráneo
+  (celeste donde el SNES es beige: fusión de colores del juego de la fase).
+- **Tourian DCB1 (la bebé)**: 3 cuadros grandes de la metroide bebé ($A9:F9A8/FA40/FAD8, listas $A9:CFA2 y F906)
+  que da el recorrido estático no entran con lo demás de la sala: la sala se convierte sin ellos (aviso PENDIENTE de
+  mkzobj). Probablemente pide lo mismo que Crocomire (un juego por fase).
 - **Phantoon vencido**: después de eliminarlo, al volver a entrar a su sala (CD13, estado CD3F) la sala se ve rota.
 - **Wrecked Ship, estatua del Torizo con Samus en bolita en la mano**: la estatua no se ve y no suenan sus efectos.
 - **Flores carnívoras (Samus Eater)**: al atrapar a Samus desaparece su sprite; solo se ve a Samus atrapada.

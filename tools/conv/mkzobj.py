@@ -636,6 +636,10 @@ CODE_VRAM_KEYS = {0xA98D: ("A4", "0000", 0xA499CB, 0xA499D9, 0xAD, 0x200)}
 # las listas de instrucciones que pone ese código (Crocomire_Func_71/72/88: el esqueleto corriendo, cayendo y quieto;
 # Crocomire_Init en la sala vencida): solo las piezas de sus tablas usan esos tiles (code_vram_parts)
 CODE_VRAM_LISTS = {0xA98D: (0xA4E14A, 0xA4E158, 0xA4E1CC)}
+# juegos de objetos por fase (md_zebes.c, zebes_phase): {estado: (estado de la fase, origen en la cola de VRAM que la
+# empieza)}. En la Genesis no entran juntos el cuerpo vivo de Crocomire y su esqueleto; el SNES tampoco los tiene
+# juntos: Crocomire_Func_71 pisa los tiles del vivo. La Genesis cambia de juego con la primera copia ($AD:A600)
+PHASE_SETS = {0xA99F: (0x1A99F, 0xADA600)}
 
 
 def code_vram_parts(rom, room):
@@ -1353,6 +1357,10 @@ def build(rom_path, log_paths, states, frozen=None):
     llena con el juego común de los congelados (frozen_entry)"""
     rom = mkmd.Rom(rom_path)
     keys = read_logs(log_paths)
+    # (las claves que solo da el recorrido estático, zkeys.log de mkzkeys.py: si con ellas los objetos de una sala no
+    # entran, se convierte sin ellas y queda anotado como pendiente: el recorrido completo no deja una sala sin objetos)
+    rec_keys = read_logs([p_ for p_ in log_paths if not str(p_).endswith("zkeys.log")])
+    static_only = {r_: v_ - rec_keys.get(r_, set()) for r_, v_ in keys.items()}
     skeys = read_state_logs()
     kvram = read_key_vram()
     room_pal = read_room_pal(rom)
@@ -1363,20 +1371,23 @@ def build(rom_path, log_paths, states, frozen=None):
     frozen = frozen if frozen is not None else {"index": {}, "list": []}
     tstates = {}
     for st, room, ts, room_tiles in states:
+        st_out, phase = st, st >> 16              # (fase: un juego de objetos del mismo estado, PHASE_SETS)
+        st &= 0xFFFF
         if room not in tstates:
             tstates[room] = timer_states(rom, room)
         k = keys.get(room, set()) | pkeys | (TIMER_KEYS if st in tstates[room] else set()) | explode_keys(rom, st) | gate_keys(rom, st) | eye_keys(rom, st) | skeys.get(st, set())
         cp = CORPSE.get(room)
         if cp:
             k = k | cp[0]
-        if room in FLASH_DROP:                    # jefes: sin las copias del destello (paleta 0000) de lo que tiene otra
+        if phase:
+            # (el juego de la fase: lo que el código dibuja desde que pisa la VRAM; de los enemigos, solo las piezas de
+            # sus listas, code_vram_parts; lo demás (proyectiles, objetos de sprite, los de Samus) igual)
+            parts = code_vram_parts(rom, room)
+            k = {x for x in k if x[0] != "e" or x[2] in parts}
+        elif room in FLASH_DROP:                  # jefes: sin las copias del destello (paleta 0000) de lo que tiene otra
             other = {(x[1], x[2], x[4]) for x in k if x[0] == "e" and x[3] != "0000"}
-            # (salvo las que el código dibuja con la paleta 0 y sus tiles propios, CODE_VRAM_KEYS: el esqueleto de
-            # Crocomire no es el destello: Crocomire_Func_71 pone palette_index = 0)
-            # (PENDIENTE: el esqueleto de Crocomire SÍ usa la paleta 0 (Crocomire_Func_71 pone palette_index = 0): sus
-            # piezas, code_vram_parts, no son el destello. Con ellas el cuerpo vivo y el esqueleto no entran juntos en la
-            # zona de los objetos; por cuadro (STREAM_ROOMS) las piezas debajo de la pantalla salen arriba. Hay que
-            # cambiar de juego de objetos cuando el SNES pisa la VRAM (docs/59))
+            # (las piezas del esqueleto de Crocomire con la paleta 0 no son el destello: van en el juego de su fase,
+            # PHASE_SETS)
             k = {x for x in k if not (x[0] == "e" and x[3] == "0000" and (x[1], x[2], x[4]) in other)}
         # las claves son por sala: las de enemigos de otro estado (otro banco: p. ej. 9804 después del Torizo) no van
         bks = pop_banks(rom, st)
@@ -1425,6 +1436,18 @@ def build(rom_path, log_paths, states, frozen=None):
                 cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
             if cache[ck] is None:                 # no entran los tiles: sin juntar piezas (comparten los tiles del SNES)
                 cache[ck] = convert_state(rom, k, ts, None, 1 << 30, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
+            so = k & static_only.get(room, set())
+            if cache[ck] is None and so:
+                print(f"  PENDIENTE sala {room:04X} estado {st:04X}: sin {len(so)} claves del recorrido estático "
+                      f"(no entran con lo demás): {sorted(so)[:6]}", file=sys.stderr)
+                k = k - so
+                for base_ in (ZOBJ_BASE, low):
+                    cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=base_, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st)) \
+                        if base_ == ZOBJ_BASE or low < ZOBJ_BASE else None
+                    if cache[ck] is not None:
+                        break
+                if cache[ck] is None:
+                    cache[ck] = convert_state(rom, k, ts, None, 1 << 30, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
                 if cache[ck] is None:
                     print(f"  ¡sala {room:04X} (tiles {ts:04X}): sus objetos no entran ni sin juntar piezas!", file=sys.stderr)
             d = cache[ck]
@@ -1453,7 +1476,7 @@ def build(rom_path, log_paths, states, frozen=None):
                       f"sprites {d['nspr'][0]} -> {d['nspr'][1]}, "
                       f"{d['ncolors']} colores ({d['merged']} fusiones)", file=sys.stderr)
         if cache[ck]:
-            out[st] = cache[ck]
+            out[st_out] = cache[ck]
     print(f"congelados: {len(frozen['list'])} distintos, {sum(len(t) for t, r in frozen['list']) // 32} tiles, "
           f"{sum(len(r) for t, r in frozen['list'])} palabras de registros", file=sys.stderr)
     return out

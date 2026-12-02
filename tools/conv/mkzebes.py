@@ -1614,7 +1614,11 @@ def main():
             other = [mkzobj.ROOM_SPR_LINE[o] for o, r_, _ in obj_states if r_ == ra and o in mkzobj.ROOM_SPR_LINE]
             if other:
                 mkzobj.ROOM_SPR_LINE[st] = other[0]
-    objs = mkzobj.build(sys.argv[1], logs, [(st, ra, ts, st_tiles.get(st, 432)) for st, ra, ts in obj_states], frozen)
+    # (los juegos de objetos por fase, mkzobj.PHASE_SETS: el mismo estado con otras claves)
+    phase_states = [(ph, ra, ts) for st, ra, ts in obj_states if st in mkzobj.PHASE_SETS
+                    for ph in (mkzobj.PHASE_SETS[st][0],)]
+    objs = mkzobj.build(sys.argv[1], logs, [(st, ra, ts, st_tiles.get(st & 0xFFFF, 432))
+                                            for st, ra, ts in obj_states + phase_states], frozen)
     for ei, res in enumerate(entries):            # (BOSS_BG_LINE: los tiles del cuerpo a los lugares de la línea del jefe)
         if not res.get("boss_raw"):
             continue
@@ -2320,6 +2324,15 @@ def main():
     sts = sorted((k[1], v, obj_of[id(objs[k[1]])] if k[1] in objs else 0xFFFF) for k, v in gfx_keys.items() if k[0] == "st")
     H.append(f'extern const ZebesState kZebesStates[{len(sts)}];  /* ordenados por estado (búsqueda binaria) */')
     C.append(f'const ZebesState kZebesStates[{len(sts)}] = {{ ' + ', '.join('{0x%X, %d, 0x%X}' % s for s in sts) + ' };')
+    # juegos de objetos por fase (mkzobj.PHASE_SETS, md_zebes.c zebes_phase): estado, origen de la copia de la cola de
+    # VRAM que la empieza (banco y dirección) y su juego
+    phs = [(st, (src >> 16) & 0xFF, src & 0xFFFF, obj_of[id(objs[ph])]) for st, (ph, src) in sorted(mkzobj.PHASE_SETS.items())
+           if ph in objs]
+    H.append('typedef struct { uint16 state; uint8 bank; uint16 src, obj; } ZebesPhase;   /* (mkzobj.PHASE_SETS) */')
+    H.append(f'#define NT_ZEBES_NPHASE {len(phs)}')
+    H.append(f'extern const ZebesPhase kZebesPhase[{max(1, len(phs))}];')
+    C.append(f'const ZebesPhase kZebesPhase[{max(1, len(phs))}] = {{ ' +
+             (', '.join('{0x%X, 0x%X, 0x%X, %d}' % x for x in phs) if phs else '{0, 0, 0, 0}') + ' };')
     H.append('#endif')
     (out / "zebes.h").write_text('\n'.join(H) + '\n')
     # arreglos iguales en la misma página (celdas de los estados de una sala, claves de los juegos de un depósito...):

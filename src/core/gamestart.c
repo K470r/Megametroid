@@ -23,8 +23,10 @@ static void EnableIrqInterrupts(void) { reg_NMITIMEN |= 0x30; }        // 0x8098
 static void DisableIrqInterrupts(void) { reg_NMITIMEN &= ~0x30; }      // 0x80985F
 
 static void ResetSoundQueues(void) {  // 0x828A9A
+  /* (el SNES escribe palabras: 7E:0643-0648 enteros; *(uint16 *)&sfx_readpos[2] = 0 borra también sfx_writepos[0].
+     Sin él, la cola de la biblioteca 1 repetía lo que quedaba de Ceres al llegar a Zebes: 0x32, 0x32, 0x02, 0x01) */
   sfx_readpos[0] = sfx_readpos[1] = sfx_readpos[2] = 0;
-  sfx_writepos[1] = sfx_writepos[2] = 0;
+  sfx_writepos[0] = sfx_writepos[1] = sfx_writepos[2] = 0;
   sfx_state[0] = sfx_state[1] = sfx_state[2] = 0;
 }
 

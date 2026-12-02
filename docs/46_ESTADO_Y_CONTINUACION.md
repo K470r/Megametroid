@@ -203,6 +203,11 @@ Reglas de Edwin (no negociables):
 
 ### Errores vistos en el recorrido en MiSTer (2026-11-27, ROM `megametroid_ad5e.bin`, hasta Phantoon): revisar al final
 
+- **Llegada a Zebes (la nave baja con lluvia)**: sonaban efectos de Ceres (biblioteca 1: 0x32 dos veces, 0x02, 0x01).
+  **Arreglado (2026-12-02)**: `ResetSoundQueues` ($82:8A9A) escribe palabras: 7E:0643-0648 enteros, también
+  `sfx_writepos[0]`; el port no lo borraba y la cola de la biblioteca 1 repetía lo que quedaba. El sonido de la nave
+  sí va: `GunshipTop_Main` ($A2:A759) pide 2/0x4D cada 70 cuadros y `GunshipTop_4/6` 3/0x14 y 3/0x15 (igual en la
+  grabación del SNES).
 - **Crocomire, al morir**: dos pausas de rendimiento (cuadros perdidos) durante la muerte. **Arreglado
   (2026-12-02)**: eran `Crocomire_Func_60` ($A4:943D), que copia 7 KB a 7E:4000-4FFF (los tiles que el SNES
   derrite; aquí el derretido es kCrocoMelt y esa RAM no tiene variables): cada palabra pasaba por la búsqueda de

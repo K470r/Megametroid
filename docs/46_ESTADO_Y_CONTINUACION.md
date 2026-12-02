@@ -213,6 +213,15 @@ Reglas de Edwin (no negociables):
   derrite; aquí el derretido es kCrocoMelt y esa RAM no tiene variables): cada palabra pasaba por la búsqueda de
   nt_ram (~3300 ciclos), ~2 s cada vez. Ahora `g_ram_pages` (gen_vars.py) dice qué páginas tienen variables. En la
   prueba de la pelea, 1341 -> 680 cuadros perdidos y sin tramos congelados.
+- **Enemigos sin dibujo (2026-12-02)**: las caras de la pared de Norfair (Fune) no salían nunca; los Ripper II
+  marrones (JetPowerRipper, p. ej. A865 junto al rayo de hielo), los Gripper y las plataformas voladoras de 93FE
+  (FastMovingSlowSinkingPlatform) desaparecían congelados. **Arreglado** en `mkzkeys.py` (docs/42): spritemaps puestos
+  a mano en `spritemap_pointer` al congelarse, tablas `addr_off_` y la continuación tras `Sleep`. Además `zcover` +
+  `zmiss.py` encontraron 53 claves más (piratas de pared en B3A5/B4AD, caracol de Maridia D5A7, Shaktool,
+  proyectiles), agregadas a `zdraw.log`; con otra semilla, 0 faltas.
+- **La planta comesamus (YappingMaw) desaparece al atrapar a Samus**: PENDIENTE. Sus claves están todas (cabeza: 24
+  spritemaps, cuerpo: 4 proyectiles, base: objeto de sprite 56/57); no es una clave que falte. Falta verlo en la
+  Genesis: qué parte se va (cabeza, tallo o base) y en qué sala.
 - **Crocomire, el esqueleto**: cuando llega por la izquierda, la pared de picos desaparece y se ve el polvo, pero el
   esqueleto no se ve. Causa (decomp, 2026-12-02): `Crocomire_Func_71` ($A4:990A) copia los tiles del esqueleto de
   $AD:A600-B1FF a la VRAM de sprites ($7600-$79FF y $7E00-$7FFF, `g_word_A499CB/D9`) encima de los del cuerpo vivo y

@@ -203,7 +203,11 @@ Reglas de Edwin (no negociables):
 
 ### Errores vistos en el recorrido en MiSTer (2026-11-27, ROM `megametroid_ad5e.bin`, hasta Phantoon): revisar al final
 
-- **Crocomire, al morir**: dos pausas de rendimiento (cuadros perdidos) durante la muerte.
+- **Crocomire, al morir**: dos pausas de rendimiento (cuadros perdidos) durante la muerte. **Arreglado
+  (2026-12-02)**: eran `Crocomire_Func_60` ($A4:943D), que copia 7 KB a 7E:4000-4FFF (los tiles que el SNES
+  derrite; aquí el derretido es kCrocoMelt y esa RAM no tiene variables): cada palabra pasaba por la búsqueda de
+  nt_ram (~3300 ciclos), ~2 s cada vez. Ahora `g_ram_pages` (gen_vars.py) dice qué páginas tienen variables. En la
+  prueba de la pelea, 1341 -> 680 cuadros perdidos y sin tramos congelados.
 - **Crocomire, el esqueleto**: cuando llega por la izquierda, la pared de picos desaparece y se ve el polvo, pero el
   esqueleto no se ve. Causa (decomp, 2026-12-02): `Crocomire_Func_71` ($A4:990A) copia los tiles del esqueleto de
   $AD:A600-B1FF a la VRAM de sprites ($7600-$79FF y $7E00-$7FFF, `g_word_A499CB/D9`) encima de los del cuerpo vivo y
@@ -220,8 +224,9 @@ Reglas de Edwin (no negociables):
   Ahora (mkzobj): solo la paleta 0 en la fase (Func_71 la pone al terminar de copiar, Func_73 la pasa a la lengua),
   se juntan las partes de 6 piezas o más y los proyectiles de `PHASE_EPROJ` (trozos $8D:8110, polvo $8D:AC9B-AD08),
   y en la fase se deshace lo que no ahorra un sprite. 562 tiles; E7A1 17 -> 11, E82C 10 -> 4, E8AD 15 -> 6, cada trozo
-  1 sprite. En la prueba lado a lado los 8 trozos caen como en el SNES. Queda: algunos colores del cráneo
-  (celeste donde el SNES es beige: fusión de colores del juego de la fase).
+  1 sprite. En la prueba lado a lado los 8 trozos caen como en el SNES. Colores del esqueleto **arreglados**
+  (2026-12-02): `mkzobj.PHASE_PAL`, los que escriben Crocomire_Func_70/71 ($A4:B91D en 176, $A4:B8FD en 144) para
+  juntar colores; el esqueleto sale beige como en el SNES. Queda: el polvo sale pardo (en el SNES gris).
 - **Tourian DCB1 (la bebé)**: 3 cuadros grandes de la metroide bebé ($A9:F9A8/FA40/FAD8, listas $A9:CFA2 y F906)
   que da el recorrido estático no entran con lo demás de la sala: la sala se convierte sin ellos (aviso PENDIENTE de
   mkzobj). Probablemente pide lo mismo que Crocomire (un juego por fase).

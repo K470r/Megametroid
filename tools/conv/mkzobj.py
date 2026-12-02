@@ -747,6 +747,10 @@ def enemy_vram(rom, tilesets_ptr):
 
 
 COMPOSE_MIN = 6        # spritemaps de 6 piezas o más: se arman con sprites de hasta 32x32 (ver compose)
+# (en el juego de una fase que no entra con todo junto: los proyectiles que se juntan además de las piezas del
+# enemigo. Crocomire: los trozos de la pared de picos, $86:90C1 -> $8D:8110, y el polvo que levanta, $8D:AC9B-AD08)
+PHASE_EPROJ = {0xA98D: {0x8110, 0xAC9B, 0xACA2, 0xACAE, 0xACBF, 0xACD5, 0xACEB, 0xACFC, 0xAD08}}
+PHASE_COMPOSE_MIN = int(os.environ.get("MM_PHASE_COMPOSE_MIN", "2"))   # (los juegos por fase, PHASE_SETS)
 
 
 def cover_bands(img, band=32, alpha=0.1):
@@ -920,7 +924,8 @@ def corpse_ram(rom, tables):
 
 
 def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=OBJ_SLOT_LIST, extra_pal=None, base=ZOBJ_BASE,
-                  boss=None, vcopies=(), anim=(), vops=(), key_copies=None, bg_extra=None, corpse=None, room_line=None):
+                  boss=None, vcopies=(), anim=(), vops=(), key_copies=None, bg_extra=None, corpse=None, room_line=None,
+                  compose_only=None):
     """boss: (banco del jefe, momentos [{índice: color}]) en los estados con un jefe de BOSS_PALETTES: sus piezas de
     algunas paletas del SNES van en la línea BOSS_LINE (15 colores; se elige el reparto que menos junta).
     anim: los pasos de los ciclos de color de los enemigos (hook_moments), momentos sobre el último del jefe"""
@@ -1184,15 +1189,25 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         if corpse and k in corpse[0]:
             recs = [corpse_single(k, j, pc, mp) for j, (pc, mp) in enumerate(zip(pieces[k], maps))]
             nspr[1] += len(recs)
-        elif len(pieces[k]) >= compose_min:
+        elif len(pieces[k]) >= compose_min and (compose_only is None or compose_only(k, len(pieces[k]))):
             # las piezas con tiles que cambian las copias van sueltas, primero (encima: en el jefe son los ojos y la
             # boca, sobre el cuerpo); las demás se juntan
             sel = [i for i, pc in enumerate(pieces[k]) if touched(pc)]
             rest = [i for i in range(len(pieces[k])) if i not in sel]
             recs = [r for r in (single(pieces[k][i], maps[i]) for i in sel) if r]
             if rest:
-                recs += compose(bank, [pieces[k][i][:6] for i in rest], [maps[i] for i in rest],
-                                [piece_line(pieces[k][i]) for i in rest])
+                # (juntar no siempre sirve: con huecos o piezas de 16x16 encimadas salen más sprites que piezas. Entonces
+                # van sueltas: nunca más sprites que el SNES)
+                nt_, ix_ = len(bank.tiles), set(bank.index)
+                comp = compose(bank, [pieces[k][i][:6] for i in rest], [maps[i] for i in rest],
+                               [piece_line(pieces[k][i]) for i in rest])
+                if len(comp) >= len(rest) and compose_min < COMPOSE_MIN:   # (solo en los juegos por fase; sin ganar
+                    # un sprite tampoco: los tiles juntos no comparten los del SNES)
+                    del bank.tiles[nt_:]
+                    for kk_ in set(bank.index) - ix_:
+                        del bank.index[kk_]
+                    comp = [r for r in (single(pieces[k][i], maps[i]) for i in rest) if r]
+                recs += comp
             print('  %s: %d piezas -> %d sprites, hasta %d puntos por línea (sueltas %d, tiles %d)' % (k[1:], len(pieces[k]), len(recs), line_dots(recs), len(sel), len(bank.tiles)), file=sys.stderr)
             nspr[1] += len(recs)
         else:
@@ -1383,7 +1398,9 @@ def build(rom_path, log_paths, states, frozen=None):
             # (el juego de la fase: lo que el código dibuja desde que pisa la VRAM; de los enemigos, solo las piezas de
             # sus listas, code_vram_parts; lo demás (proyectiles, objetos de sprite, los de Samus) igual)
             parts = code_vram_parts(rom, room)
-            k = {x for x in k if x[0] != "e" or x[2] in parts}
+            # con la paleta 0 nada más: el código la pone al terminar de copiar (Crocomire_Func_71: palette_index = 0;
+            # Func_73 la pasa a la lengua) y lo que se dibuja con el esqueleto va con ella. Así entran juntas
+            k = {x for x in k if x[0] != "e" or (x[2] in parts and x[3] == "0000")}
         elif room in FLASH_DROP:                  # jefes: sin las copias del destello (paleta 0000) de lo que tiene otra
             other = {(x[1], x[2], x[4]) for x in k if x[0] == "e" and x[3] != "0000"}
             # (las piezas del esqueleto de Crocomire con la paleta 0 no son el destello: van en el juego de su fase,
@@ -1431,7 +1448,15 @@ def build(rom_path, log_paths, states, frozen=None):
             if room in STREAM_ROOMS:              # por cuadro: los tiles no tienen que entrar juntos (base 0)
                 cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=0, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
             else:
-                cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
+                # (el juego de una fase, PHASE_SETS: el esqueleto de Crocomire con el polvo y los trozos de la pared
+                # llena los 64 sprites de la Genesis; ahí se juntan las piezas desde 2, PHASE_COMPOSE_MIN)
+                cache[ck] = convert_state(rom, k, ts, None, PHASE_COMPOSE_MIN if phase else None, slots=sl, extra_pal=ipal, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
+            if cache[ck] is None and phase:       # (no entra todo junto: se juntan solo las del dibujo de la fase,
+                # las piezas de code_vram_parts y los proyectiles (polvo y trozos de la pared); lo demás con los tiles
+                # del SNES)
+                pj = PHASE_EPROJ.get(room, ())
+                cache[ck] = convert_state(rom, k, ts, None, PHASE_COMPOSE_MIN, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st),
+                                          compose_only=lambda x_, n_: (x_[0] == "e" and n_ >= COMPOSE_MIN) or (x_[0] == "p" and int(x_[1], 16) in pj))
             if cache[ck] is None and low < ZOBJ_BASE:   # más lugar: desde el final de los tiles de la sala
                 cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
             if cache[ck] is None:                 # no entran los tiles: sin juntar piezas (comparten los tiles del SNES)

@@ -59,7 +59,7 @@ fc = [(lambda d: d[a] | d[a + 1] << 8)(open(f'{W}/{j}.{x}.ram', 'rb').read()) fo
 open(f'{W}/{j}.frames', 'w').write('%d %d\n' % (n, (fc[1] - fc[0]) & 0xFFFF))
 PY
   python3 $ROOT/tools/emu_harness/prof_report.py $W/$J_.prof $W/$J_.sym 100000 > $W/$J_.rep
-  rm -f $W/$J_.a.* $W/$J_.b.* $W/$J_.prof
+  rm -f $W/$J_.a.* $W/$J_.b.*; [ -n "$KEEP_PROF" ] || rm -f $W/$J_.prof   # (KEEP_PROF=1: el perfil por dirección, para hot.py)
   exit 0
 fi
 cd $ROOT
@@ -98,7 +98,7 @@ P
   [ "$XYN" != "-" ] && XYFL="-DMD_TEST_SETXY_AT=$((FROM + XYN - T0)) -DMD_TEST_SETXY_X=$X -DMD_TEST_SETXY_Y=$Y"
   env TEST=1 EXPFL="-DMD_TEST_WARP_AT=$WA -DMD_TEST_WARP_DOOR=0x$DOOR $XYFL $FL $VAR_FL" make rom > $W/$J_.build.log 2>&1 \
     || { echo "$J_: no compila ($W/$J_.build.log)"; rm -f res/gen/md/test_input.s; exit 1; }
-  cp out/rom.bin $W/$J_.bin; m68k-linux-gnu-nm out/rom.out > $W/$J_.sym
+  cp out/rom.bin $W/$J_.bin; m68k-linux-gnu-nm out/rom.out > $W/$J_.sym; [ -n "$KEEP_PROF" ] && cp out/rom.out $W/$J_.out
   echo "$J_ $N"
 done > $W/cola.txt
 rm -f res/gen/md/test_input.s                     # (la ROM normal no la lleva: make rom la vuelve a armar sin ella)

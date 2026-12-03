@@ -38,7 +38,7 @@ extern uint16 enemy_ram7800[ERAM_WORDS];
 #ifndef NT_SSF2
 void nt_eram_gap(uint16 a);                    /* (nt_ram.c) */
 #endif
-static inline uint16 eram_idx(uint16 a) {      /* palabra de enemy_ram7800 de la dirección a (par) del SNES */
+static inline __attribute__((always_inline)) uint16 eram_idx(uint16 a) {   /* palabra de enemy_ram7800 de la dirección a (par) del SNES */
 #ifndef NT_SSF2
   if (a >= ERAM_GAP_LO && a < ERAM_GAP_HI) nt_eram_gap(a);
 #endif

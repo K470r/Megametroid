@@ -2824,10 +2824,16 @@ static uint8 draygon_bg2(uint16 *h, uint16 ax, uint16 bx) {
   default: return 0;
   }
   uint16 a = (uint16)-ax, b = (uint16)-bx, bh = (uint16)-256;
-  for (int16 g = 0; g < 224; g++) {
-    int16 l = g < 2 ? 0 : g - 2;                 /* (la imagen de la Genesis va 2 líneas más abajo, como phantoon_wave) */
-    *h++ = a; *h++ = (l >= a0 && l < a1) ? b : bh;
-  }
+  /* (la imagen de la Genesis va 2 líneas más abajo, como phantoon_wave: la línea g muestra la l = max(g - 2, 0)) Las
+     líneas con el BG2 son un solo tramo [g0, g1): se llena de a tramos, una palabra larga (plano A, plano B) por
+     línea, en vez de elegir línea por línea (~110 ciclos cada una: 25 mil por cuadro; docs/44) */
+  int16 g0 = 224, g1 = 224;
+  if (a1 > a0 && a0 < 222) { g0 = a0 ? a0 + 2 : 0; g1 = a1 + 2 > 224 ? 224 : a1 + 2; }
+  uint32 *p = (uint32 *)h, vb = ((uint32)a << 16) | b, vh = ((uint32)a << 16) | bh;
+  int16 g = 0;
+  for (; g < g0; g++) *p++ = vh;
+  for (; g < g1; g++) *p++ = vb;
+  for (; g < 224; g++) *p++ = vh;
   return 1;
 }
 

@@ -1304,6 +1304,7 @@ static uint8 room_is_boss(void) {
   return 0;
 }
 uint8 zebes_boss_line(void);
+void zebes_boss_line_dirty(void);
 static void boss_flash_post(void) {              /* (después de zebes_obj_colors) */
   if (boss_flash_req) {
     static const uint8 kSlots[10] = { 0, 1, 2, 3, 4, 5, 6, 7, 13, 14 };   /* colores 1-8, 14, 15 (9-13: el rayo) */
@@ -1311,9 +1312,9 @@ static void boss_flash_post(void) {              /* (después de zebes_obj_color
     if (zebes_boss_line())
       for (uint16 c = 17; c < 32; c++) if (cram[c] != 0x0EEE) { cram[c] = 0x0EEE; cram_dirty = 1; }
     boss_flash_was = 1;
-  } else if (boss_flash_was) {                   /* la línea 1 vuelve a sus colores */
+  } else if (boss_flash_was) {                   /* la línea 1 vuelve a sus colores (la 3 se rehace en cada cuadro) */
     boss_flash_was = 0;
-    nt_pal_all();
+    if (zebes_boss_line()) zebes_boss_line_dirty();
   }
   boss_flash_req = 0;
 }

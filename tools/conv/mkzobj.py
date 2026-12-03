@@ -1250,7 +1250,11 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
             ox = ox - 0x10000 if ox & 0x8000 else ox
             oy = oy - 0x10000 if oy & 0x8000 else oy
             recs += [(y + oy, sz, at, x + ox) for (y, sz, at, x) in sub]
+        # (tiles | 0x2000: la lista extendida puede tener también una clave de spritemap normal con la misma
+        # dirección, paleta y tiles (Spore Spawn A5:EE6F; zdraw.log las trae de las dos clases): sin la marca, el
+        # entero chocaba con ella, no se armaba y DrawEnemyExtSpritemap dibujaba la normal (la vaina no se veía))
         zk = zkey(("e",) + xk[1:])
+        zk = zk[:2] + (zk[2] | 0x2000,)
         if not ok or not recs or zk in have_k:
             continue
         off = len(recs_all)

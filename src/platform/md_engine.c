@@ -1345,8 +1345,9 @@ void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, u
 uint8 DrawEnemyExtSpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, uint16 tiles) {
   (void)bank;
   /* Zebes (mkzobj.py, docs/44 punto B): el cuerpo entero si la sala lo tiene; el destello (paleta 0) y el congelado
-     (0x0C00) van pieza por pieza, como hasta ahora (DrawEnemySpritemap los resuelve) */
-  if (md_zebes) return zebes_has_whole && pal && pal != 0x0C00 && zebes_obj_draw(sm, pal, tiles, (int16)x, (int16)y);
+     (0x0C00) van pieza por pieza, como hasta ahora (DrawEnemySpritemap los resuelve). Clave con tiles | 0x2000
+     (mkzobj.py: no choca con un spritemap normal de la misma dirección) */
+  if (md_zebes) return zebes_has_whole && pal && pal != 0x0C00 && zebes_obj_draw(sm, pal, tiles | 0x2000, (int16)x, (int16)y);
   return drawkey(7, sm, pal, tiles, (int16)x, (int16)y);
 }
 

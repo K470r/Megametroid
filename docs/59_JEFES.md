@@ -1052,13 +1052,20 @@ SNES), `VIDA=-` (sin tocar la vida), `SXY=n:x:y` o `SXY=-` (otra posición de Sa
 con misiles **a la boca** (abierta, arriba del brazo: en la entrada, saltos con disparos a distintas alturas); con
 `MD_TEST_POKES`/`HL_POKE_AT` se lo acerca al puente (x = 0x5F0-0x63C, `scrolls[4..7]` azules, Samus y la cámara al
 lado) para no gastar miles de cuadros. Se ve igual que en el SNES (cuerpo, brazos, destello, nubes de polvo).
-- **Encontrado y arreglado**: en ~1 de cada 80 cuadros las garras y patas salían verdes y magenta. Causa: `bc_vblank`
-  (la caché de los tiles del cuerpo) subía hasta 96 tiles por cuadro sin mirar el vblank que quedaba; si la DMA se
-  pasaba a la imagen iba unas diez veces más lenta y el vblank duraba hasta la mitad de la imagen siguiente (una vez,
-  7 cuadros). Sin las interrupciones de línea de ese cuadro la línea 3 quedaba con los colores del HUD (verde, magenta)
-  y sin la lava. Ahora para cuando quedan menos de 20 líneas (`BC_VB_KEEP`); lo que falta va el cuadro siguiente (las
-  filas del cuerpo ya esperaban a sus tiles). El caso atómico (`bc_atomic`, el mapa que se ve perdió tiles) sigue
-  todo junto. En 9000 cuadros: de 112 cuadros verdes a ninguno (quedan 7 seguidos en el salto de cámara del poke de la
-  prueba: la ventana entera se redibuja, cosa de la prueba). Medido con eventos de las interrupciones en un anillo de
-  la RAM (instrumentación temporal, no subida).
-- Regresión: las mismas diferencias que main desde el cuadro 10083 (Ceres 462, Zebes 908; ver docs/44).
+- La caída a la lava, el derretido, y con Samus a la izquierda (x < 640, `Crocomire_Func_68`; en la prueba `SXY` la
+  pone en x = 820 después de la caída) el esqueleto que rompe la pared de púas: igual que en el SNES, cuadro a cuadro
+  (los trozos de la pared, el esqueleto, su derrumbe). Diferencia: algo menos de polvo gris en la base del esqueleto.
+  En el SNES el fondo queda viejo tras el salto de cámara del poke (los ladrillos del puente): cosa de la prueba.
+- **Pendiente: cuadros sueltos con las garras verdes y magenta** (24 de 9000 en la prueba; 14 de ellos en los dos
+  saltos de cámara de la propia prueba). Medido con eventos de las interrupciones en un anillo de la RAM
+  (instrumentación temporal, no subida): en esos cuadros el trabajo del vblank se pasa a la imagen (hasta la línea
+  ~0xD0, o varios cuadros al redibujar la ventana entera) y, con las interrupciones de línea apagadas mientras escribe
+  el VDP, la línea 3 se queda con los colores del HUD y no se pinta la lava. Lo que se pasa es la subida **atómica** de
+  la caché del cuerpo (`bc_atomic`: el mapa que se ve perdió tiles; todos los pendientes y las filas en un vblank, que
+  no caben: ~100 DMA de 32 bytes con su preparación, empezando en la línea ~0xED). Limitar `bc_vblank` por las líneas
+  que quedan no sirve (probado: el caso no atómico ya entraba; con el límite alto el cuerpo dejaba de dibujarse). Ideas:
+  subir antes, en cuadros anteriores, los tiles que van a lugares que no se ven y dejar para el vblank atómico solo
+  los que reemplazan lugares visibles; o dejar pasar las interrupciones de línea entre DMA cuando el vblank ya está en
+  la imagen.
+- Regresión (con el límite probado): las mismas diferencias que main desde el cuadro 10083 (Ceres 462, Zebes 908; ver
+  docs/44).

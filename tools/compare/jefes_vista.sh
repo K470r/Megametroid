@@ -41,11 +41,16 @@ FIN
   HLSXY=""; XYFL=""
   [ "$XYN" != "-" ] && { HLSXY="HL_SETXY=$XYN:$X:$Y"; XYFL="-DMD_TEST_SETXY_AT=$((FROM + XYN - T0)) -DMD_TEST_SETXY_X=$X -DMD_TEST_SETXY_Y=$Y"; }
   case "$FL" in *SETXY_SCROLL*) HLSXY="$HLSXY HL_SETXY_SCROLL=1" ;; esac
-  BEAMS=""; case "$FL" in *MD_TEST_BEAMS=0x100B*) BEAMS="HL_POKE=9A6:100B,9A8:100B" ;; esac
+  # el SNES como la ROM de prueba: rayos (HL_POKE 09A6/09A8), energía 999 (09C2/09C4) e invencible solo si la Genesis
+  # lo es (MD_TEST_GOD; sin él, Samus recibe daño en las dos)
+  HP=""; case "$FL" in *MD_TEST_BEAMS=0x100B*) HP="9A6:100B,9A8:100B" ;; esac
+  case "$FL" in *0x9C2,0x3E7*) HP="${HP:+$HP,}9C2:3E7,9C4:3E7" ;; esac
+  BEAMS=""; [ -n "$HP" ] && BEAMS="HL_POKE=$HP"
+  GOD=""; case "$FL" in *MD_TEST_GOD*) GOD="HL_GOD=1" ;; esac
   G0=${DESDE:-13500}; GN=${N:-3000}; ST=${PASO:-6}
   # SNES (los cuadros del motor de la ventana, con margen)
   S0=$((T0 + G0 - 1200)); S1=$((T0 + G0 + GN))
-  env HL_WARP=$WARP_N:$DOOR HL_ENEMIES=1 HL_GOD=1 $HLSXY $BEAMS HL_POKE_AT=$((PN + T0 - FROM)):F8C:$VIDA $HLX \
+  env HL_WARP=$WARP_N:$DOOR HL_ENEMIES=1 $GOD $HLSXY $BEAMS HL_POKE_AT=$((PN + T0 - FROM)):F8C:$VIDA $HLX \
     HL_SHOTS=$S0,1,$S1,$W/snes/a setarch -R work/inputs/hlref sm/sm.smc $W/in.txt /dev/null $FROM > $W/snes.log 2>&1
   # Genesis
   python3 - $W/in.txt $T0 res/gen/md/test_input.s <<'P'

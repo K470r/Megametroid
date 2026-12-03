@@ -14,7 +14,7 @@ from pathlib import Path
 signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # (con | head)
 
 W = Path(__file__).resolve().parents[3] / "work" / "perf" / "jefes"
-IDLE = {"md_cone_idle", "md_wait_free"}
+IDLE = {"md_cone_idle", "md_wait_free", "md_test_halt"}
 
 
 def resumen(nombre):

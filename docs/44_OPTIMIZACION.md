@@ -258,6 +258,12 @@ repiten.
    Lo que queda en `EnemyMain` es repartido (choques de los enemigos de varias cajas, instrucciones): poco más que
    sacar sin rehacerlo entero.
 
+6. **`HdmaObjectHandler`**: lo pesado es la onda de la lava y el ácido (`HdmaobjPreInstr_LavaAcidBG2YScroll`, funciones 2
+   y 3): 16 palabras por cuadro leídas del banco 88 una a una. Ahora es un bucle de 16 (`LavaWave16`) que lee la tabla
+   directo cuando está alineada. Medido (`em1` / `hd1`): Golden Torizo -0,8 % (perdidos 974 -> 930), Ridley -0,8 %
+   (3508 -> 3420); el resto igual (Mother Brain +0,3 %, ruido del reparto de cuadros). Regresión y `host/check`
+   iguales que antes. Lo demás del manejador (despacho por cuadro, bucle de los seis canales) pesa poco.
+
 Lo que sigue (por peso): `EnemyMain` (en Kraid 13,8 mil ciclos por cuadro con ~8 enemigos: casi todo es el bucle
 mismo, ~775 ciclos por enemigo, y las instrucciones de los enemigos), `HdmaObjectHandler`, proyectiles (`md_draw_eprojs_asm`,
 `EprojRunAll`), estelas de las explosiones de Samus (`DrawPlayerExplosions2`, ~6,7 mil ciclos en Botwoon), la onda de

@@ -1056,17 +1056,26 @@ lado) para no gastar miles de cuadros. Se ve igual que en el SNES (cuerpo, brazo
   pone en x = 820 después de la caída) el esqueleto que rompe la pared de púas: igual que en el SNES, cuadro a cuadro
   (los trozos de la pared, el esqueleto, su derrumbe). Diferencia: algo menos de polvo gris en la base del esqueleto.
   En el SNES el fondo queda viejo tras el salto de cámara del poke (los ladrillos del puente): cosa de la prueba.
-- **Pendiente: cuadros sueltos con las garras verdes y magenta** (24 de 9000 en la prueba; 14 de ellos en los dos
-  saltos de cámara de la propia prueba). Medido con eventos de las interrupciones en un anillo de la RAM
-  (instrumentación temporal, no subida): en esos cuadros el trabajo del vblank se pasa a la imagen (hasta la línea
-  ~0xD0, o varios cuadros al redibujar la ventana entera) y, con las interrupciones de línea apagadas mientras escribe
-  el VDP, la línea 3 se queda con los colores del HUD y no se pinta la lava. Lo que se pasa es la subida **atómica** de
-  la caché del cuerpo (`bc_atomic`: el mapa que se ve perdió tiles; todos los pendientes y las filas en un vblank, que
-  no caben: ~100 DMA de 32 bytes con su preparación, empezando en la línea ~0xED). Limitar `bc_vblank` por las líneas
-  que quedan no sirve (probado: el caso no atómico ya entraba; con el límite alto el cuerpo dejaba de dibujarse). Ideas:
-  subir antes, en cuadros anteriores, los tiles que van a lugares que no se ven y dejar para el vblank atómico solo
-  los que reemplazan lugares visibles; o dejar pasar las interrupciones de línea entre DMA cuando el vblank ya está en
-  la imagen.
+- **Garras verdes y magenta (arreglado casi del todo, 2026-12-03)**. Medido con un anillo en la RAM (línea del VDP en
+  cada parte del vblank, en los cuadros en que termina dentro de la imagen; instrumentación temporal): en la pelea no
+  era la subida atómica (ninguna en la prueba) sino la normal, `bc_vblank(96)`: una DMA de 32 bytes por tile y un
+  recorrido de los 281 lugares bit por bit. Empezaba en la línea ~0xE9 y terminaba entre la 0x0A y la 0x79 de la
+  imagen siguiente (la DMA que cae en la imagen va mucho más lenta); sin la interrupción de la línea 31, la línea 3 se
+  quedaba con los colores del HUD y sin la lava. Ahora:
+  - `bc_vblank` salta los bytes sin pendientes y junta en una DMA (`vdp_dma_lean`) los lugares seguidos con tiles
+    seguidos (casi siempre: en la boca, 12 tiles en 1 o 2 DMA);
+  - la subida normal para en la línea 16 de la imagen siguiente (`BC_STOP`: esas líneas las tapa el HUD y la
+    interrupción de la línea 31 sigue a tiempo); lo que falta, el cuadro siguiente (las filas esperan a sus tiles).
+    Si las filas ya esperaron dos cuadros, todo de una vez como antes (contador en los bits 2-3 de `bc_atomic`: la
+    RAM está justa). Con solo el límite (sin ese tope) la boca se abría hasta 14 cuadros tarde;
+  - `md_vblank`: si al terminar ya pasó la línea 30, pone ahí los colores del primer paso (los objetos o el líquido) y
+    apaga las interrupciones de línea hasta el vblank (antes la línea 3 seguía con los del HUD todo el cuadro; también
+    en los vblank que llegan tarde, a mitad de la imagen).
+  En la prueba (9000 cuadros): de 10 cuadros verdes sueltos en la pelea a 3 (más los 14 de los dos saltos de cámara de
+  la prueba, que redibujan la ventana entera). Comparado cuadro del motor a cuadro del motor con la versión anterior:
+  el cuerpo igual (la boca no se atrasa); solo cambia el destello del golpe (paridad) y los cuadros verdes de antes.
+  Queda: la DMA en el vblank del emulador rinde mucho menos que la cuenta (~1,5 líneas por tile en la pelea, aunque
+  384 bytes desde la ROM o la RAM tardan 3 líneas en una prueba aislada): no se encontró por qué.
 - Regresión (con el límite probado): las mismas diferencias que main desde el cuadro 10083 (Ceres 462, Zebes 908; ver
   docs/44).
 

@@ -3580,6 +3580,21 @@ void md_vblank(uint16_t late) {
     for (uint16 i = 0; i < 15; i++) VDP_DATA = cram[49 + i];
     vdp_reg(0x0A, 31);   /* cambio de colores en la línea 32 (la primera del juego): no en el HUD */
     vdp_reg(0x00, 0x14);
+    /* el vblank se pasó de la línea 30 (la DMA de un cuadro pesado, como el cuerpo de Crocomire al abrir la boca): la
+       interrupción de la línea 31 ya no salta en este cuadro y la línea 3 se quedaba con los colores del HUD hasta el
+       vblank siguiente (las garras verdes y magenta, docs/59). Sus colores ya, y sin las interrupciones de línea hasta
+       el vblank (el resto de la cadena del líquido: la franja de la superficie, en este cuadro no) */
+    uint8 vc = VDP_VCOUNT >> 8;
+    if (vc >= 30 && vc < 0xE0 && want != 2) {
+      vdp_reg(0x00, 0x04);
+      if (want == 3) {
+        const LqStep *p = lq_steps;
+        if (p->col) { VDP_CTRL32 = p->cmd; for (uint16 i = 0; i < p->n; i++) VDP_DATA = p->col[i]; }
+      } else {
+        VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
+        for (uint16 i = 0; i < 15; i++) VDP_DATA = zobj_col[i];
+      }
+    }
   } else {
     if (cv_active) { SYS_setHIntCallback(md_hint); cv_active = 0; }
     if (zobj_hint) { SYS_setHIntCallback(md_hint); zobj_hint = 0; vdp_reg(0x00, 0x04); }

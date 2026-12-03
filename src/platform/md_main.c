@@ -38,9 +38,13 @@ void md_vint(void);
 #define SNES_R 0x0010
 
 #ifdef MD_TEST_INPUT
-extern const u16 kTestRle[];   /* (cuadros, botones) por tramos */
+extern const u16 kTestRle[];   /* por tramos: botones | largo (rle_test_input.py) */
 extern const u16 kTestInputLen;
 static u16 test_pos;
+volatile u16 md_test_halt_at;                   /* (jefes.sh: cuadro del motor donde detenerse; 0: nunca) */
+static void __attribute__((noinline, used)) md_test_halt(void) {
+  __asm__ volatile("move.w #0x2700,%%sr\n1: bra.s 1b" ::: "memory");   /* (ni el vblank: el perfil queda limpio) */
+}
 #endif
 
 extern u16 game_state;                          /* el motor (vars.c) */
@@ -131,11 +135,15 @@ static u16 read_joy(void) {
   }
 #endif
   if (test_pos < kTestInputLen) {               /* por tramos (tools/conv/rle_test_input.py): cuadros, botones */
-    static u16 rle_i, rle_left, rle_v;
-    if (!rle_left) { rle_left = kTestRle[2 * rle_i]; rle_v = kTestRle[2 * rle_i + 1]; rle_i++; }
+    static u16 rle_i, rle_left;                  /* (los botones del tramo se releen: la RAM de prueba va justa) */
+    if (!(rle_left & 0x7FFF)) {                  /* largo en los 4 bits bajos; 0: en la palabra siguiente (bit 15 en
+                                                    rle_left: la cabeza está dos palabras atrás) */
+      rle_left = kTestRle[rle_i++] & 15;
+      if (!rle_left) rle_left = kTestRle[rle_i++] | 0x8000;
+    }
     rle_left--;
     test_pos++;
-    return rle_v;
+    return kTestRle[rle_i - ((rle_left & 0x8000) ? 2 : 1)] & 0xFFF0;
   }
 #endif
   u16 pad = JOY_readJoypad(JOY_1);
@@ -339,6 +347,13 @@ static u16 play_game(u16 mode) {
     md_publish();
 #ifdef MD_STOP_AT
     { extern volatile u16 md_frame_count; if (md_frame_count == MD_STOP_AT) for (;;) SYS_doVBlankProcess(); }
+#endif
+#ifdef MD_TEST_INPUT
+    /* medición (tools/perf/jefes/jefes.sh): la ROM de prueba se detiene al terminar el cuadro del motor que el
+       emulador escribe en md_test_halt_at (poke), sin interrupciones: el perfil de una corrida hasta otro cuadro,
+       restado, da justo esos cuadros del motor; los de la consola, del tiempo detenido en md_test_halt */
+    { extern volatile u16 md_frame_count, md_test_halt_at;
+      if (md_test_halt_at && md_frame_count == md_test_halt_at) md_test_halt(); }
 #endif
   }
 }

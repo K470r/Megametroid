@@ -153,6 +153,10 @@ static void bt_dma(void) {                        /* los tiles que solo usa el c
 static uint16 BC_N;                               /* lugares de la sala (177 o 281) */
 static uint16 bc_rr, bc_npend;
 static uint8 bc_atomic;                           /* se reemplazaron lugares que se ven: tiles y filas en un vblank */
+/* (en bc_atomic: la RAM está justa) bit 0: se reemplazaron lugares que se ven; BC_W1 (bits 2-3): cuadros en que las
+   filas esperaron porque los tiles no entraron en el vblank (con dos, todo de una vez como antes) */
+#define BC_W1 4
+#define BC_WMASK 12
 static uint8 bb_redo;                             /* volver a convertir (la caché se vació) */
 static inline uint16 bc_tile(uint16 s) {
   return s < 123 ? ZEBES_BOSS_HI_TILE + s : s < 177 ? 1802 + (s - 123) : (MD_VRAM_PLANE_A + 36 * 128) / 32 + (s - 177);
@@ -166,16 +170,42 @@ static void bc_reset(void) {
   memset(bc_next, 0, BC_B);
   bc_npend = 0; bc_rr = 0; bc_atomic = 0;
 }
-static void bc_vblank(uint16 max) {               /* tiles pendientes de la caché (desde la ROM, página de los jefes) */
+/* tiles pendientes de la caché (desde la ROM, página de los jefes), en orden de lugar: se saltan los bytes sin
+   pendientes y los lugares seguidos con tiles seguidos del cuerpo van en una DMA (los lugares se reparten en orden al
+   convertir: casi siempre lo son). stop: si no es 0, para al llegar a esa línea de la imagen siguiente (lo que falta,
+   en el cuadro que sigue: las filas del cuerpo esperan a sus tiles). Las líneas de arriba las tapa el HUD (la ventana)
+   y la interrupción de la línea 31 sigue a tiempo; antes subía hasta 96 sin mirar: la DMA que cae en la imagen va
+   mucho más lenta, el vblank llegaba hasta la mitad de la imagen y la línea 3 se quedaba con los colores del HUD
+   (las garras de Crocomire verdes y magenta, docs/59) */
+#define BC_STOP 16
+static void bc_vblank(uint16 max, uint8 stop) {
   uint8 lp = md_cur_page;
   map_page(ZEBES_BOSS_PAGE);
-  for (uint16 s = 0; s < BC_N && bc_npend && max; s++)
-    if (bc_pend[s >> 3] & (1 << (s & 7))) {
-      bc_pend[s >> 3] &= ~(1 << (s & 7));
+  const uint16 *tl = zbb->tiles;
+  const uint16 *rs = 0; uint16 rt = 0, rn = 0;    /* la racha en curso: origen, destino (bytes de la VRAM), tiles */
+  for (uint16 bi = 0; bi < BC_B && bc_npend && max; bi++) {
+    uint8 m = bc_pend[bi];
+    if (!m) continue;
+    for (uint16 j = 0; m && max; j++) {
+      if (!(m & (1 << j))) continue;
+      if (stop) { uint8 v = *(volatile uint8 *)0xC00008; if (v >= stop && v < 0xE0) goto fin; }
+      m &= ~(1 << j);
+      bc_pend[bi] = m;
       bc_npend--;
-      uint16 k = bc_s2k[s];
-      if (k) { vdp_dma_vram(zbb->tiles + (k - 1) * 16, bc_tile(s) * 32, 16); max--; }
+      uint16 s = bi * 8 + j, k = bc_s2k[s];
+      if (!k) continue;
+      const uint16 *src = tl + (k - 1) * 16;
+      uint16 to = bc_tile(s) * 32;
+      if (rn && src == rs + rn * 16 && to == (uint16)(rt + rn * 32)) rn++;
+      else {
+        if (rn) vdp_dma_lean(rs, rt, rn * 16);
+        rs = src; rt = to; rn = 1;
+      }
+      max--;
     }
+  }
+fin:
+  if (rn) vdp_dma_lean(rs, rt, rn * 16);
   map_page(lp);
 }
 /* Crocomire derritiéndose (Crocomire_Func_67 $A4:96C8): en el SNES borra, columna por columna (v = 0..127, en orden
@@ -392,8 +422,12 @@ static uint8 wall_on, wall_pend, kq_r, kq_w, kq_conv;
 static uint8 mouth_cur, mouth_pend;     /* cuadro de la boca de Kraid que está en la VRAM / por subir (1 + cuadro; 0: ninguno) */
 static void kq_frame(void);
 static void kq_vblank(void);
+/* spritemaps extendidos enteros (mkzobj.py, docs/44 punto B): solo en las salas que los tienen (zo->stream & 2,
+   mkzobj.WHOLE_ROOMS); en las demás ni se buscan (zebes_has_whole) */
+uint8 zebes_has_whole;                     /* zo->stream & 2 de la sala (frz_setup): md_engine.c lo mira antes */
 static void frz_setup(void) {             /* al entrar a la sala: el depósito de los congelados o de los objetos */
-  if (zo && zo->stream) {
+  zebes_has_whole = zo && (zo->stream & 2);
+  if (zo && (zo->stream & 1)) {
     /* (Kraid: + 3200, su sala no tiene líquido; las demás, como Draygon con su agua: + 1024, libre sin la cola de Kraid
        ni la caché del cuerpo) */
     uint8 *m = (uint8 *)cinematic_text_tilemap + (zw ? 3200 : room_ptr == 0xDD58 ? 2048 : 1024);   /* (Mother Brain: su mapa del BG2 es de 2 KB) */
@@ -707,7 +741,7 @@ void zebes_load_vram(uint16 ax, uint16 ay, uint16 bx, uint16 by) {
       uint16 n = enemy_bg2_tilemap_size >> 1;
       if (n > BB_MAX) n = BB_MAX;
       bb_convert(n, 0xFFFFFFFF);
-      if (zbb->cache) bc_vblank(BC_N);
+      if (zbb->cache) bc_vblank(BC_N, 0);
       bb_n = n & ~31; bb_rows = 0xFFFFFFFF;
       bb_vblank();
     }
@@ -723,7 +757,7 @@ void zebes_load_vram(uint16 ax, uint16 ay, uint16 bx, uint16 by) {
       uint16 n = enemy_bg2_tilemap_size >> 1;
       if (n > BB_MAX) n = BB_MAX;
       bb_convert(n, 0xFFFFFFFF);
-      if (zbb->cache) bc_vblank(BC_N);
+      if (zbb->cache) bc_vblank(BC_N, 0);
       bb_n = n & ~31; bb_rows = 0xFFFFFFFF;
       bb_vblank();
     }
@@ -1102,7 +1136,7 @@ static void bb_convert(uint16 n, uint32 rows) {   /* rows: filas (de 32) que cam
         while (t-- && ((bc_used[bc_rr >> 3] | bc_shown[bc_rr >> 3]) & (1 << (bc_rr & 7))))
           if (++bc_rr >= BC_N) bc_rr = 0;
         if (t == 0xFFFF) {                        /* no hay: uno que esta subida no use (y todo en un vblank) */
-          bc_atomic = 1;
+          bc_atomic |= 1;
           t = BC_N;
           while (t-- && (bc_used[bc_rr >> 3] & (1 << (bc_rr & 7))))
             if (++bc_rr >= BC_N) bc_rr = 0;
@@ -1140,6 +1174,28 @@ static void bb_convert(uint16 n, uint32 rows) {   /* rows: filas (de 32) que cam
     }
   }
   map_page(lp);
+}
+
+/* (docs/44, punto A) sin copiar el cuerpo de este cuadro: tilemap_stuff tiene las filas que subió? (si no se puede
+   saber, 0: el motor rehace la copia). nt_enemy_bg2_covers: las primeras rows filas entran en las que se suman. */
+static uint16 bb_words(void) {
+  uint16 n = enemy_bg2_tilemap_size >> 1;
+  return n > BB_MAX ? BB_MAX : n;
+}
+uint8 nt_enemy_bg2_covers(uint8 rows) {
+  return md_zebes && zbb && rows <= (bb_words() >> 5);
+}
+uint8 nt_enemy_bg2_unchanged(void) {
+  if (!md_zebes || !zbb || bb_hide || !bb_ever || bb_redo) return 0;
+  uint16 n = bb_words();
+  if (bb_sum != n) return 0;
+  const uint32 *t = (const uint32 *)tilemap_stuff;
+  for (uint16 r = 0; r < (n >> 5); r++) {
+    uint32 s1 = r, s2 = 0;
+    for (uint16 i = 0; i < 16; i++) { s1 += *t++; s2 += s1; }
+    if ((s2 ^ (s1 << 16 | s1 >> 16)) != bb_rsum[r]) return 0;
+  }
+  return 1;
 }
 
 void nt_enemy_bg2_transfer(void) {
@@ -1278,8 +1334,12 @@ void zebes_vblank(void) {
   }
   if (bt_pending) { bt_pending = 0; bt_dma(); }
   if (bc_npend && zbb) {                         /* (las filas esperan a que estén sus tiles) */
-    if (bc_atomic && bb_n) { bc_atomic = 0; bc_vblank(BC_N); }   /* el mapa que se ve ya perdió tiles: todo junto */
-    else bc_vblank(96);
+    if ((bc_atomic & 1) && bb_n) { bc_atomic &= ~1; bc_vblank(BC_N, 0); }   /* el mapa que se ve ya perdió tiles: todo
+                                                                            junto */
+    else if ((bc_atomic & BC_WMASK) >= 2 * BC_W1) bc_vblank(96, 0);   /* (las filas ya esperaron dos cuadros) */
+    else bc_vblank(96, BC_STOP);
+    if (bc_npend && bb_n) { if ((bc_atomic & BC_WMASK) < 2 * BC_W1) bc_atomic += BC_W1; }
+    else bc_atomic &= ~BC_WMASK;
   }
   if (bb_n && !bc_npend) bb_vblank();
   if (melt_n) melt_vblank();
@@ -1877,7 +1937,7 @@ __asm__(
   "    cmp.w 4(%a1),%d4\n"
   "    bne 89f\n"
   "2:  move.l 6(%a1),%d0\n"                   /* rec */
-  "    beq 89f\n"
+  "    beq 88f\n"                              /* (sin registros, ya buscado: 0, como el camino lento) */
   "    movea.l %d0,%a1\n"
   "    sub.l 20(%a0),%d0\n"                   /* - zo->recs */
   "    asr.l #1,%d0\n"
@@ -1916,6 +1976,9 @@ __asm__(
   "    moveq #1,%d0\n"
   "    rts\n"
   "80: moveq #0,%d0\n"
+  "    rts\n"
+  "88: movem.l (%sp)+,%d2-%d4\n"
+  "    moveq #0,%d0\n"
   "    rts\n"
   "89: movem.l (%sp)+,%d2-%d4\n"
   "90: jmp zebes_obj_draw_slow\n");

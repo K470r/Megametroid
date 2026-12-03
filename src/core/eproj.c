@@ -699,6 +699,11 @@ uint16 CheckIfEprojIsOffScreen(uint16 k) {  // 0x86E6E0
 }
 
 static void CallEprojPreInstr(uint16 f, uint16 k);
+/* las traducidas (port_gen.c), la función recordada por proyectil (el caso por defecto de CallEprojPreInstr: las del
+   switch no se recuerdan, así que ep_pf igual a f es siempre una de ellas). EprojRunAll (ensamblador) la llama
+   directo, sin ep_preinstr_c: su switch grande guarda todos los registros (~180 ciclos por llamada; docs/44) */
+uint16 ep_pf[18];
+PortFnK ep_pfn[18];
 void ep_preinstr_c(uint16 f, uint16 k) { CallEprojPreInstr(f, k); }   /* (EprojRunAll en ensamblador) */
 static void CallEprojPreInstr(uint16 f, uint16 k) {
   int v1 = k >> 1;
@@ -767,11 +772,9 @@ static void CallEprojPreInstr(uint16 f, uint16 k) {
   }
   case 0xA3A3: bg2_y_scroll = 0; break;             // EprojPreInstr_PrePhantomRoom
   default: {                                        /* traducidas (port_gen.c): la función recordada por proyectil */
-    static uint16 pf[18];
-    static PortFnK pfn[18];
     PortFnK fn;
-    if (pf[v1] == f) fn = pfn[v1];
-    else { fn = port_FindCallEprojPreInstr(0x860000 | f); pf[v1] = f; pfn[v1] = fn; }
+    if (ep_pf[v1] == f) fn = ep_pfn[v1];
+    else { fn = port_FindCallEprojPreInstr(0x860000 | f); ep_pf[v1] = f; ep_pfn[v1] = fn; }
     if (!fn) nt_unimpl_v("CallEprojPreInstr (proyectil enemigo sin portar)", f);
     else if (fn != port_nop_k) fn(k);
     break;
@@ -865,10 +868,16 @@ __asm__(
   "    bpl 99f\n"
   "    movem.l %d2-%d7/%a2-%a3,-(%sp)\n"     /* (una vez: los cuerpos de H y V los usan) */
   "    movea.w #34,%a3\n"                     /* i */
-  "1:  move.w %a3,eproj_index\n"
-  "    lea eproj_id,%a0\n"
+  "1:  lea eproj_id,%a0\n"
   "    tst.w (%a0,%a3.w)\n"
-  "    beq 9f\n"
+  "    bne 7f\n"
+  "    subq.w #2,%a3\n"                      /* vacío: sin escribir eproj_index (nadie lo lee hasta el próximo) */
+  "    move.w %a3,%d0\n"
+  "    bpl 1b\n"
+  "    clr.w eproj_index\n"                    /* (como el original: el último lugar, el 0, estaba vacío) */
+  "    movem.l (%sp)+,%d2-%d7/%a2-%a3\n"
+  "    rts\n"
+  "7:  move.w %a3,eproj_index\n"
   "    lea eproj_pre_instr,%a0\n"
   "    move.w (%a0,%a3.w),%d0\n"
   "    cmp.w #0x9D56,%d0\n"
@@ -896,7 +905,22 @@ __asm__(
   "3:  lea eproj_id,%a0\n"
   "    clr.w (%a0,%a3.w)\n"
   "    bra 6f\n"
-  "5:  move.l %a3,-(%sp)\n"                  /* ep_preinstr_c(f, k) */
+  "5:  lea ep_pf,%a0\n"                     /* la recordada (ep_pf/ep_pfn): directa */
+  "    cmp.w (%a0,%a3.w),%d0\n"
+  "    bne 4f\n"
+  "    move.w %a3,%d1\n"
+  "    add.w %d1,%d1\n"
+  "    lea ep_pfn,%a0\n"
+  "    move.l (%a0,%d1.w),%d1\n"
+  "    beq 4f\n"
+  "    cmp.l #port_nop_k,%d1\n"
+  "    beq 6f\n"
+  "    movea.l %d1,%a0\n"
+  "    move.l %a3,-(%sp)\n"
+  "    jsr (%a0)\n"
+  "    addq.l #4,%sp\n"
+  "    bra 6f\n"
+  "4:  move.l %a3,-(%sp)\n"                  /* ep_preinstr_c(f, k) */
   "    moveq #0,%d1\n"
   "    move.w %d0,%d1\n"
   "    move.l %d1,-(%sp)\n"

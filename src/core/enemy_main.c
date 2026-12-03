@@ -40,6 +40,30 @@ static inline const uint8 *BankBase(uint8 bank) {
 /* palabra de cualquier banco de datos ya preparado (RomPtrWithBank del decomp: WriteColorsToPalette $A9:D2E4) */
 uint16 nt_bank_w(uint8 bank, uint16 a) { return BankW(bank, a); }
 
+/* $A9:D2E4 / D2F6, a mano (traducidas, cada color eran dos llamadas, nt_bank_w y nt_pal_dirty: Mother Brain las
+   llama muchas veces por cuadro, ~5 % del cuadro; docs/44). Solo se avisan los colores que cambian: la Genesis rehace
+   los avisados, y uno igual queda igual */
+void WriteColorsToPalette(uint16 k, uint8 db, uint16 j, uint16 a) {  // 0xA9D2E4
+  const uint8 *b = BankBase(db);
+  uint16 n = a;
+  do {
+    uint8 i = (uint8)(k >> 1);
+    uint16 v = BANKB_W(b, j);
+    if (palette_buffer[i] != v) { palette_buffer[i] = v; nt_pal_dirty(i, i); }
+    k += 2;
+    j += 2;
+  } while (--n);
+}
+void WriteColorsToTargetPalette(uint8 db, uint16 k, uint16 j, uint16 a) {  // 0xA9D2F6
+  const uint8 *b = BankBase(db);
+  uint16 n = a;
+  do {
+    target_palettes[k >> 1] = BANKB_W(b, j);
+    k += 2;
+    j += 2;
+  } while (--n);
+}
+
 /* Definición de enemigo por su dirección: búsqueda binaria (mkdata.py los deja ordenados), con una caché de las
    últimas: el bucle de enemigos la pide muchas veces por cuadro y con todos los enemigos de Zebes la búsqueda son
    8 pasos (en la Genesis se notaba en la pelea con Ridley). */
@@ -115,7 +139,25 @@ void CallEnemyAi(uint8 bank, uint16 f) {
 /* tilemap de un spritemap extendido (0xFFFE): bloques (destino en la RAM, palabras, datos) hasta 0xFFFF, casi siempre
    en tilemap_stuff (7E:2000, el BG2 de los jefes grandes: Phantoon, Draygon, Crocomire); la NMI lo sube a la VRAM
    (QueueEnemyBG2TilemapTransfers; en la Genesis, la plataforma) */
-void ProcessExtendedTilemap(uint8 db, uint16 r22) {  // 0xA096CA
+/* Genesis (docs/44, punto A): el jefe copia casi siempre los mismos trozos (Crocomire: ~1000 palabras por cuadro).
+   Si la secuencia de trozos (banco, spritemap) del cuadro es la del anterior, la copia daría lo mismo que ya hay,
+   salvo que otro código haya escrito en tilemap_stuff entre medio (Crocomire_Func_57; Ridley lo usa como variables).
+   Entonces no se copia, y en QueueEnemyBG2TilemapTransfers (entre el dibujo y la subida no corre nada) la plataforma
+   compara las filas con las que subió (nt_enemy_bg2_unchanged): si alguna cambió, se rehace la secuencia entera.
+   Solo con trozos que caen enteros en las filas que la plataforma suma. */
+#define EXT_SEQ 4                                 /* (Crocomire copia hasta 4 trozos por cuadro, Phantoon 2) */
+/* (la RAM de la partida está justa, docs/60: 12 bytes. Una sola lista: la del cuadro anterior se pisa al comparar;
+   los lugares de más quedan en 0. Un solo banco por cuadro: con trozos de dos bancos no se salta) */
+static struct {
+  uint16 sm[EXT_SEQ];
+  uint8 bank, n, fl;
+  uint8 rows;                                     /* filas de 32 palabras que tapa lo copiado en este cuadro */
+} ext;
+#define EXT_DIFF 1                                /* (ext.fl) la secuencia ya se apartó de la del cuadro anterior */
+#define EXT_SKIPPED 2                             /* se saltó algún trozo */
+#define EXT_OUT 4                                 /* algún trozo no se puede saltar el próximo cuadro */
+#define EXT_PREV_OK 8                             /* la secuencia anterior se puede volver a saltar */
+static void ext_copy(uint8 db, uint16 r22) {
   /* (la copia del banco una vez: Crocomire copia ~1000 palabras por cuadro; las que van a tilemap_stuff, con lectura de
      palabra y vuelta de bytes cuando la dirección es par, sin mirar el banco en cada una) */
   const uint8 *b = BankBase(db);
@@ -137,9 +179,11 @@ void ProcessExtendedTilemap(uint8 db, uint16 r22) {  // 0xA096CA
       } else {
         for (uint16 i = 0; i < n; i++) { uint8 lo = s[2 * i], hi = s[2 * i + 1]; __asm__("" : "+d"(hi)); t[i] = (uint16)(lo | hi << 8); }
       }
+      { uint8 r = (uint8)((o + 2 * n + 63) >> 6); if (r > ext.rows) ext.rows = r; }
       p += 2 * n;
       continue;
     }
+    ext.fl |= EXT_OUT;                            /* (fuera de tilemap_stuff o por palabras sueltas: sin saltar) */
     for (uint16 i = 0; i < n; i++, p += 2, dst += 2) {
       uint16 w = BANKB_W(b, p);
       if ((uint16)(dst - 0x2000) < 0x1000)
@@ -148,7 +192,41 @@ void ProcessExtendedTilemap(uint8 db, uint16 r22) {  // 0xA096CA
         nt_ram_set_w(dst, w);
     }
   }
+}
+
+void ProcessExtendedTilemap(uint8 db, uint16 r22) {  // 0xA096CA
+  uint8 i = ext.n;
+  if (i >= EXT_SEQ || (i && db != ext.bank)) {    /* (más trozos que lugares u otro banco: sin saltar; lo saltado se
+                                                     copia ya, en orden, porque al final no se podría rehacer) */
+    if (ext.fl & EXT_SKIPPED)
+      for (uint8 j = 0; j < i; j++) ext_copy(ext.bank, ext.sm[j]);
+    ext.fl = (ext.fl & ~EXT_SKIPPED) | EXT_DIFF | EXT_OUT;
+    ext_copy(db, r22);
+  } else if (!(ext.fl & EXT_DIFF) && (ext.fl & EXT_PREV_OK) && ext.sm[i] == r22 && ext.bank == db) {
+    ext.fl |= EXT_SKIPPED;                        /* (lo saltado está en las filas que suma la plataforma) */
+    ext.n++;
+  } else {
+    ext.fl |= EXT_DIFF;
+    ext.sm[i] = r22; ext.bank = db; ext.n++;
+    ext_copy(db, r22);
+  }
   ++nmi_flag_bg2_enemy_vram_transfer;
+}
+
+/* (QueueEnemyBG2TilemapTransfers) los trozos saltados: rehacer la secuencia si tilemap_stuff no es lo que se subió
+   (devuelve 1 si quedó igual a lo subido: no hay nada que subir); después, esta secuencia pasa a ser la anterior */
+uint8 ext_tilemap_frame_end(uint8 transfer) {
+  uint8 same = 0;
+  if ((ext.fl & EXT_SKIPPED) && !(transfer && (same = nt_enemy_bg2_unchanged()))) {
+    for (uint8 i = 0; i < ext.n; i++) ext_copy(ext.bank, ext.sm[i]);
+  }
+  for (uint8 i = ext.n; i < EXT_SEQ; i++) ext.sm[i] = 0;   /* (0: ningún spritemap; el cuadro que sigue no salta ahí) */
+  /* (lo saltado vale lo de la vez que se copió: las filas que tapa siguen siendo las de entonces) */
+  if (!(ext.fl & EXT_PREV_OK) || (ext.fl & EXT_DIFF)) ext.fl = (ext.fl & ~EXT_PREV_OK) |
+      (ext.n && !(ext.fl & EXT_OUT) && nt_enemy_bg2_covers(ext.rows) ? EXT_PREV_OK : 0);
+  ext.fl &= EXT_PREV_OK;
+  ext.n = 0; ext.rows = 0;
+  return same;
 }
 
 /* ------------------------------------------------------------------ carga ($A0:8A1E) */
@@ -700,15 +778,14 @@ void SamusProjectileInteractionHandler(void) {  // 0xA09785 (los disparos contra
 }
 
 /* ------------------------------------------------------------------ cuadro de los enemigos ($A0:8FD4) */
-static uint16 EnemyWithNormalSpritesIsOffScreen(void) {  // 0xA0ADE7
-  EnemyData *E = gEnemyData(cur_enemy_index);
+static inline uint16 EnemyWithNormalSpritesIsOffScreen(const EnemyData *E) {  // 0xA0ADE7
   return (int16)(E->x_width + E->x_pos - layer1_x_pos) < 0 || (int16)(E->x_width + layer1_x_pos + 256 - E->x_pos) < 0 ||
          (int16)(E->y_pos + 8 - layer1_y_pos) < 0 || (int16)(layer1_y_pos + 248 - E->y_pos) < 0;
 }
 
-static void DrawOneEnemy(void) {  // 0xA09423
-  uint16 l = gEnemyData(cur_enemy_index)->layer & 7;
-  enemy_drawing_queue[(uint16)(enemy_drawing_queue_sizes[l] + kEnemyLayerToQueuePtr[l] - kEnemyLayerToQueue_0) >> 1] = cur_enemy_index;
+static inline void DrawOneEnemy(const EnemyData *E, uint16 ci) {  // 0xA09423
+  uint16 l = E->layer & 7;
+  enemy_drawing_queue[(uint16)(enemy_drawing_queue_sizes[l] + kEnemyLayerToQueuePtr[l] - kEnemyLayerToQueue_0) >> 1] = ci;
   enemy_drawing_queue_sizes[l] += 2;
 }
 
@@ -860,7 +937,8 @@ void EnemyMain(void) {  // 0xA08FD4
           /* la IA de este lugar ya resuelta (docs/60: RAM del plan): mismo enemigo y mismo bit -> la misma función;
              si no, la definición y CallEnemyAi, y se guarda si es una traducida (no los casos del switch ni el
              gancho, que se deciden en cada llamada) */
-          AiSlot *S = &ai_slot[cur_enemy_index >> 6];
+          _Static_assert(sizeof(AiSlot) == 8, "AiSlot: 8 bytes");
+          AiSlot *S = (AiSlot *)((uint8 *)ai_slot + ((v1 >> 3) & 0x1F8));   /* (la caché: cualquier lugar fijo sirve) */
           if (S->fn && S->ptr == E->enemy_ptr && S->bits == v6 && S->bank == E->bank) {
             if (S->fn != port_nop_v) S->fn();
           } else {
@@ -885,8 +963,12 @@ void EnemyMain(void) {  // 0xA08FD4
       }
       if ((E->extra_properties & 1) && (E->flash_timer == 1 || E->frozen_timer == 1))
         nt_unimpl("EnemyDeathAnimation");
-      if (((E->extra_properties & 4) || !EnemyWithNormalSpritesIsOffScreen()) && !(E->properties & 0x300))
-        DrawOneEnemy();
+      {
+        uint16 ci = cur_enemy_index;                     /* (el original la vuelve a leer aquí: una vez) */
+        EnemyData *Ec = gEnemyData(ci);
+        if (((E->extra_properties & 4) || !EnemyWithNormalSpritesIsOffScreen(Ec)) && !(E->properties & 0x300))
+          DrawOneEnemy(Ec, ci);
+      }
 LABEL_32:
       if (E->flash_timer && !(debug_time_frozen_for_enemies | time_is_frozen_flag)) {
         if (sign16(--E->flash_timer - 8))
@@ -922,18 +1004,55 @@ static void WriteEnemyOams(void) {  // 0xA0944A
     palette_index = E->palette_index;
   if (E->extra_properties & 4) {
     /* capa de la Genesis: si tiene el spritemap extendido entero ya preparado (Ridley), lo dibuja de una vez */
-    if (DrawEnemyExtSpritemap(E->bank, E->spritemap_pointer, x2, y2, palette_index, E->vram_tiles_index))
+    uint8 whole = DrawEnemyExtSpritemap(E->bank, E->spritemap_pointer, x2, y2, palette_index, E->vram_tiles_index);
+    if (whole && !(E->extra_properties & 0x8000))   /* (dibujado entero; con 0x8000 quedan los trozos del BG2) */
       return;
     const uint8 *bb_ = BankBase(E->bank);
     uint16 n = (uint8)RW(E->spritemap_pointer);       /* el original lee un byte */
     uint16 ep = E->spritemap_pointer + 2;
+    /* las piezas son de 8 bytes: si la primera cae en una dirección par de la copia del banco, todas; entonces cada
+       palabra del SNES es una lectura de palabra y un giro de bytes (en vez de dos lecturas de byte; docs/44) */
+    const uint8 *q = bb_ + (uint16)(ep - 0x8000);
+    if (!((uintptr_t)q & 1)) {
+      do {
+        uint16 sm = nt_le16_al(q + 4);
+        uint16 x = x2 + nt_le16_al(q), y = y2 + nt_le16_al(q + 2);
+        if (RW(sm) == 0xFFFE) {
+          if (E->extra_properties & 0x8000)
+            ProcessExtendedTilemap(E->bank, sm);
+        } else if (!whole && !((x + 128) & 0xFE00) && !((y + 128) & 0xFE00)) {
+          DrawEnemySpritemap(E->bank, sm, x, y, palette_index, E->vram_tiles_index);
+        }
+        q += 8;
+      } while (--n);
+      return;
+    }
+#ifdef NT_SSF2
+    {  /* (impar: las palabras en q - 1, q + 1, q + 3, q + 5 tienen los 6 bytes; cada valor, el byte bajo de una con el
+          alto de la siguiente: cuatro lecturas de palabra por pieza) */
+      const uint16 *w = (const uint16 *)(q - 1);
+      do {
+        uint16 A = w[0], B = w[1], C = w[2], D = w[3];
+        uint16 sm = (uint16)((C & 0xFF) | (D & 0xFF00));
+        uint16 x = x2 + (uint16)((A & 0xFF) | (B & 0xFF00)), y = y2 + (uint16)((B & 0xFF) | (C & 0xFF00));
+        if (RW(sm) == 0xFFFE) {
+          if (E->extra_properties & 0x8000)
+            ProcessExtendedTilemap(E->bank, sm);
+        } else if (!whole && !((x + 128) & 0xFE00) && !((y + 128) & 0xFE00)) {
+          DrawEnemySpritemap(E->bank, sm, x, y, palette_index, E->vram_tiles_index);
+        }
+        w += 4;
+      } while (--n);
+      return;
+    }
+#endif
     do {
       uint16 sm = RW(ep + 4);
       uint16 x = x2 + RW(ep), y = y2 + RW(ep + 2);
       if (RW(sm) == 0xFFFE) {
         if (E->extra_properties & 0x8000)
           ProcessExtendedTilemap(E->bank, sm);
-      } else if (!((x + 128) & 0xFE00) && !((y + 128) & 0xFE00)) {
+      } else if (!whole && !((x + 128) & 0xFE00) && !((y + 128) & 0xFE00)) {
         DrawEnemySpritemap(E->bank, sm, x, y, palette_index, E->vram_tiles_index);
       }
       ep += 8;

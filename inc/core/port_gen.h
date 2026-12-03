@@ -20,8 +20,8 @@ extern uint8 md_cur_page;
 #else
 #define NT_BOSS
 #endif
-static inline uint16 BW_86(uint16 a) { const uint8 *p = kBank86B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_86(uint16 a) { return kBank86B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_86(uint16 a) { const uint8 *p = kBank86B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_86(uint16 a) { return kBank86B[(uint16)(a - 0x8000)]; }
 #define IW_86(a) BW_86(a)
 static inline uint16 BW_8B(uint16 a) { return B8BW(a); }
 static inline uint8 BB_8B(uint16 a) { return B8BB(a); }
@@ -29,56 +29,56 @@ static inline uint8 BB_8B(uint16 a) { return B8BB(a); }
 static inline uint16 BW_8C(uint16 a) { return B8CW(a); }
 static inline uint8 BB_8C(uint16 a) { return B8CB(a); }
 #define IW_8C(a) BW_8C(a)
-static inline uint16 BW_91(uint16 a) { const uint8 *p = kBank91B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_91(uint16 a) { return kBank91B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_91(uint16 a) { const uint8 *p = kBank91B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_91(uint16 a) { return kBank91B[(uint16)(a - 0x8000)]; }
 #define IW_91(a) BW_91(a)
-static inline uint16 BW_94(uint16 a) { const uint8 *p = kBank94B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_94(uint16 a) { return kBank94B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_94(uint16 a) { const uint8 *p = kBank94B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_94(uint16 a) { return kBank94B[(uint16)(a - 0x8000)]; }
 #define IW_94(a) BW_94(a)
-static inline uint16 BW_A0(uint16 a) { const uint8 *p = kBankA0B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A0(uint16 a) { return kBankA0B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A0(uint16 a) { const uint8 *p = kBankA0B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A0(uint16 a) { return kBankA0B[(uint16)(a - 0x8000)]; }
 #define IW_A0(a) BW_A0(a)
-static inline uint16 BW_A1(uint16 a) { const uint8 *p = kBankA1B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A1(uint16 a) { return kBankA1B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A1(uint16 a) { const uint8 *p = kBankA1B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A1(uint16 a) { return kBankA1B[(uint16)(a - 0x8000)]; }
 #define IW_A1(a) BW_A1(a)
-static inline uint16 BW_A2(uint16 a) { const uint8 *p = kBankA2B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A2(uint16 a) { return kBankA2B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A2(uint16 a) { const uint8 *p = kBankA2B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A2(uint16 a) { return kBankA2B[(uint16)(a - 0x8000)]; }
 #define IW_A2(a) BW_A2(a)
-static inline uint16 BW_A3(uint16 a) { const uint8 *p = kBankA3B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A3(uint16 a) { return kBankA3B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A3(uint16 a) { const uint8 *p = kBankA3B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A3(uint16 a) { return kBankA3B[(uint16)(a - 0x8000)]; }
 #define IW_A3(a) BW_A3(a)
-static inline uint16 BW_A4(uint16 a) { const uint8 *p = kBankA4B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A4(uint16 a) { return kBankA4B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A4(uint16 a) { const uint8 *p = kBankA4B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A4(uint16 a) { return kBankA4B[(uint16)(a - 0x8000)]; }
 #define IW_A4(a) BW_A4(a)
-static inline uint16 BW_A5(uint16 a) { const uint8 *p = kBankA5B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A5(uint16 a) { return kBankA5B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A5(uint16 a) { const uint8 *p = kBankA5B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A5(uint16 a) { return kBankA5B[(uint16)(a - 0x8000)]; }
 #define IW_A5(a) BW_A5(a)
-static inline uint16 BW_A6(uint16 a) { const uint8 *p = kBankA6B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A6(uint16 a) { return kBankA6B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A6(uint16 a) { const uint8 *p = kBankA6B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A6(uint16 a) { return kBankA6B[(uint16)(a - 0x8000)]; }
 #define IW_A6(a) BW_A6(a)
-static inline uint16 BW_A7(uint16 a) { const uint8 *p = kBankA7B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A7(uint16 a) { return kBankA7B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A7(uint16 a) { const uint8 *p = kBankA7B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A7(uint16 a) { return kBankA7B[(uint16)(a - 0x8000)]; }
 #define IW_A7(a) BW_A7(a)
-static inline uint16 BW_A8(uint16 a) { const uint8 *p = kBankA8B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A8(uint16 a) { return kBankA8B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A8(uint16 a) { const uint8 *p = kBankA8B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A8(uint16 a) { return kBankA8B[(uint16)(a - 0x8000)]; }
 #define IW_A8(a) BW_A8(a)
-static inline uint16 BW_A9(uint16 a) { const uint8 *p = kBankA9B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_A9(uint16 a) { return kBankA9B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_A9(uint16 a) { const uint8 *p = kBankA9B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_A9(uint16 a) { return kBankA9B[(uint16)(a - 0x8000)]; }
 #define IW_A9(a) BW_A9(a)
-static inline uint16 BW_AA(uint16 a) { const uint8 *p = kBankAAB + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_AA(uint16 a) { return kBankAAB[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_AA(uint16 a) { const uint8 *p = kBankAAB + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_AA(uint16 a) { return kBankAAB[(uint16)(a - 0x8000)]; }
 #define IW_AA(a) BW_AA(a)
-static inline uint16 BW_AD(uint16 a) { const uint8 *p = kBankADB + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_AD(uint16 a) { return kBankADB[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_AD(uint16 a) { const uint8 *p = kBankADB + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_AD(uint16 a) { return kBankADB[(uint16)(a - 0x8000)]; }
 #define IW_AD(a) BW_AD(a)
-static inline uint16 BW_B2(uint16 a) { const uint8 *p = kBankB2B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_B2(uint16 a) { return kBankB2B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_B2(uint16 a) { const uint8 *p = kBankB2B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_B2(uint16 a) { return kBankB2B[(uint16)(a - 0x8000)]; }
 #define IW_B2(a) BW_B2(a)
-static inline uint16 BW_B3(uint16 a) { const uint8 *p = kBankB3B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_B3(uint16 a) { return kBankB3B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_B3(uint16 a) { const uint8 *p = kBankB3B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_B3(uint16 a) { return kBankB3B[(uint16)(a - 0x8000)]; }
 #define IW_B3(a) BW_B3(a)
-static inline uint16 BW_B4(uint16 a) { const uint8 *p = kBankB4B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
-static inline uint8 BB_B4(uint16 a) { return kBankB4B[(uint16)(a - 0x8000)]; }
+static inline __attribute__((always_inline)) uint16 BW_B4(uint16 a) { const uint8 *p = kBankB4B + (uint16)(a - 0x8000); uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }
+static inline __attribute__((always_inline)) uint8 BB_B4(uint16 a) { return kBankB4B[(uint16)(a - 0x8000)]; }
 #define IW_B4(a) BW_B4(a)
 typedef struct EnemyDef {
   uint16 tile_data_size;

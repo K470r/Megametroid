@@ -176,8 +176,12 @@ void DrawSamusEnemiesAndProjectiles(void) {  // 0xA0884D
   CallEnemyGfxDrawnHook();                               // enemy_gfx_drawn_hook
 }
 
+uint8 ext_tilemap_frame_end(uint8 transfer);     /* enemy_main.c (docs/44, punto A) */
 void QueueEnemyBG2TilemapTransfers(void) {  // 0xA09726 (la transferencia a la VRAM la hace la Genesis)
-  if (nmi_flag_bg2_enemy_vram_transfer && !(debug_time_frozen_for_enemies | time_is_frozen_flag))
+  uint8 tr = nmi_flag_bg2_enemy_vram_transfer && !(debug_time_frozen_for_enemies | time_is_frozen_flag);
+  /* (antes de subir: rehace la copia saltada si hace falta; si todo quedó como lo subido, no hay nada que subir) */
+  if (ext_tilemap_frame_end(tr)) tr = 0;
+  if (tr)
     nt_enemy_bg2_transfer();
   nmi_flag_bg2_enemy_vram_transfer = 0;
 }

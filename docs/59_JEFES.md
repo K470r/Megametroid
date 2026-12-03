@@ -1041,3 +1041,58 @@ sala (`cinematic_text_tilemap` + 3648), colores de a uno; cuando la entrada toma
 Lado a lado: el Torizo se pudre igual cuadro a cuadro; en la sala de la bebé los cadáveres y la bebé se ven con sus
 colores y se pudren; Mother Brain igual salvo los últimos cuadros (un poco más de restos: 9 tiles por cuadro).
 Queda: el sidehopper que la bebé chupa sale verdoso (el SNES gris: sus colores se juntan con otros).
+
+## Revisión de los jefes contra el SNES (2026-12-03)
+
+`tools/compare/jefes_vista.sh` (cada jefe en su pelea, Genesis | SNES del mismo cuadro del motor; `vista_grid.py`
+arma la grilla). Variables nuevas: `EXTRA` (más -D para la Genesis), `HLPOKE` (palabras de la RAM al empezar en el
+SNES), `VIDA=-` (sin tocar la vida), `SXY=n:x:y` o `SXY=-` (otra posición de Samus o ninguna).
+
+**Crocomire**: con `SXY=-` (Samus entra por la puerta 93D2 y camina) la pelea empieza igual en las dos. Se lo empuja
+con misiles **a la boca** (abierta, arriba del brazo: en la entrada, saltos con disparos a distintas alturas); con
+`MD_TEST_POKES`/`HL_POKE_AT` se lo acerca al puente (x = 0x5F0-0x63C, `scrolls[4..7]` azules, Samus y la cámara al
+lado) para no gastar miles de cuadros. Se ve igual que en el SNES (cuerpo, brazos, destello, nubes de polvo).
+- La caída a la lava, el derretido, y con Samus a la izquierda (x < 640, `Crocomire_Func_68`; en la prueba `SXY` la
+  pone en x = 820 después de la caída) el esqueleto que rompe la pared de púas: igual que en el SNES, cuadro a cuadro
+  (los trozos de la pared, el esqueleto, su derrumbe). Diferencia: algo menos de polvo gris en la base del esqueleto.
+  En el SNES el fondo queda viejo tras el salto de cámara del poke (los ladrillos del puente): cosa de la prueba.
+- **Garras verdes y magenta (arreglado casi del todo, 2026-12-03)**. Medido con un anillo en la RAM (línea del VDP en
+  cada parte del vblank, en los cuadros en que termina dentro de la imagen; instrumentación temporal): en la pelea no
+  era la subida atómica (ninguna en la prueba) sino la normal, `bc_vblank(96)`: una DMA de 32 bytes por tile y un
+  recorrido de los 281 lugares bit por bit. Empezaba en la línea ~0xE9 y terminaba entre la 0x0A y la 0x79 de la
+  imagen siguiente (la DMA que cae en la imagen va mucho más lenta); sin la interrupción de la línea 31, la línea 3 se
+  quedaba con los colores del HUD y sin la lava. Ahora:
+  - `bc_vblank` salta los bytes sin pendientes y junta en una DMA (`vdp_dma_lean`) los lugares seguidos con tiles
+    seguidos (casi siempre: en la boca, 12 tiles en 1 o 2 DMA);
+  - la subida normal para en la línea 16 de la imagen siguiente (`BC_STOP`: esas líneas las tapa el HUD y la
+    interrupción de la línea 31 sigue a tiempo); lo que falta, el cuadro siguiente (las filas esperan a sus tiles).
+    Si las filas ya esperaron dos cuadros, todo de una vez como antes (contador en los bits 2-3 de `bc_atomic`: la
+    RAM está justa). Con solo el límite (sin ese tope) la boca se abría hasta 14 cuadros tarde;
+  - `md_vblank`: si al terminar ya pasó la línea 30, pone ahí los colores del primer paso (los objetos o el líquido) y
+    apaga las interrupciones de línea hasta el vblank (antes la línea 3 seguía con los del HUD todo el cuadro; también
+    en los vblank que llegan tarde, a mitad de la imagen).
+  En la prueba (9000 cuadros): de 10 cuadros verdes sueltos en la pelea a 3 (más los 14 de los dos saltos de cámara de
+  la prueba, que redibujan la ventana entera). Comparado cuadro del motor a cuadro del motor con la versión anterior:
+  el cuerpo igual (la boca no se atrasa); solo cambia el destello del golpe (paridad) y los cuadros verdes de antes.
+  Queda: la DMA en el vblank del emulador rinde mucho menos que la cuenta (~1,5 líneas por tile en la pelea, aunque
+  384 bytes desde la ROM o la RAM tardan 3 líneas en una prueba aislada): no se encontró por qué.
+- Regresión (con el límite probado): las mismas diferencias que main desde el cuadro 10083 (Ceres 462, Zebes 908; ver
+  docs/44).
+
+**Mother Brain** (`VIDA=- HLPOKE="9C6:63,9C8:63,9CA:63,9CC:63,9CE:63,9D0:63,9D2:2,D820:4" HLX="HL_WARP_ALIGN=1
+HL_POKE_AT=1800:FCC:12C,8450:FCC:64,8450:9C2:3E7" N=16500 PASO=60 DESDE=13500 sh tools/compare/jefes_vista.sh
+motherbrain`): las fases 1 a 3, el rayo arco iris, la bebé (llega, chupa, el destello blanco, muere), el hiperrayo,
+la muerte (cerebro en la lava, cadáver) y la huida se ven como en el SNES. El destello blanco de la bebé cae a veces en
+el cuadro par en una y en el impar en la otra (no es un fallo). El contador de la huida está en su lugar.
+- **Arreglado: los restos de la puerta que explota** al empezar la huida (proyectil $86:CB21, spritemaps $8D:969B-96CC)
+  salían como una columna de anillos grandes. `MotherBrain_Phase3_Death_16_StartEscape` sube con
+  `ProcessSpriteTilesTransfers` la tabla $A9:902F ($AB:F400 -> tiles 0x100-0x11F) y la conversión los tomaba con la VRAM
+  de la carga de la sala (el cuerpo). Ahora `mkzobj.EPROJ_VRAM_COPIES` convierte los proyectiles que usan esos tiles con
+  la VRAM de después de la copia (lo vio un volcado de la VRAM del SNES con `HL_VRAM` en el cuadro de la huida).
+- Pendiente (colores): esos restos son rojo oscuro en el SNES (la paleta 1 de sprites, que la misma función cambia a
+  `kMotherBrainPalette_5`) y en la Genesis salen amarillentos: van en la línea de los objetos y sus índices se juntan
+  con otros. Llevarlos a la línea del jefe (donde 145-159 son de BOSS_KEEP) no sirve: en la huida los colores 1 y 3 de
+  esa línea son los del texto TIME BOMB SET (`zebes_esc_text_on`) y salían verde lima (probado y deshecho).
+- Pendiente (colores): los anillos de las explosiones (DustCloudExplosion, paleta 5: 209-215) son amarillos y morados en
+  el SNES y en la Genesis más grises/oliva: en la línea de los objetos de esa sala el amarillo (210, 211) se junta con
+  242 y el marrón (212, 215) con 248/249 (`MM_ZOBJ_REP`); con todo lo de la pelea no hay lugares para ellos.

@@ -451,9 +451,10 @@ def main():
             h.append('static inline uint8 BB_%02X(uint16 a) { return %sB(a); }' % (b, COLD[b]))
             h.append('#define IW_%02X(a) BW_%02X(a)' % (b, b))
             continue
-        h.append('static inline uint16 BW_%02X(uint16 a) { const uint8 *p = kBank%02XB + (uint16)(a - 0x8000); '
+        # (siempre en línea: port_gen.c va con -Os y gcc las dejaba como función, una llamada por palabra; docs/44)
+        h.append('static inline __attribute__((always_inline)) uint16 BW_%02X(uint16 a) { const uint8 *p = kBank%02XB + (uint16)(a - 0x8000); '
                  'uint8 hi = p[1]; __asm__("" : "+r"(hi)); return (uint16)(p[0] | hi << 8); }' % (b, b))
-        h.append('static inline uint8 BB_%02X(uint16 a) { return kBank%02XB[(uint16)(a - 0x8000)]; }' % (b, b))
+        h.append('static inline __attribute__((always_inline)) uint8 BB_%02X(uint16 a) { return kBank%02XB[(uint16)(a - 0x8000)]; }' % (b, b))
         h.append('#define IW_%02X(a) BW_%02X(a)' % (b, b))
     # estructuras de la ROM (ida_types.h del decomp): copia con los mismos campos
     it = open(os.path.join(SRC, 'ida_types.h')).read()

@@ -784,6 +784,26 @@ static void HdmaobjPreInstr_LavaAcidBG3YScroll(uint16 k) {  // 0x88B3B0
   hdma_object_table_pointers[(uint8)hdma_object_index >> 1] = 3 * (((v8 ^ 0x1FF) + 1) & 0x3FF) + 0xB62A;
 }
 
+/* los 16 pasos de la onda: g_word_7E9C46[v4] = ($88:tab + v3) + add, los dos índices bajando de a 2 (en anillo de 32
+   bytes). La tabla se toma una vez; en dirección par, cada palabra es una lectura de palabra y el giro de bytes
+   (docs/44: era el 40 % de HdmaObjectHandler en las salas con lava o ácido) */
+static void LavaWave16(uint16 tab, uint8 v3, uint8 v4, uint16 add) {
+  const uint8 *t = kBank88B + (uint16)(tab - 0x8000);
+  if (!((size_t)t & 1)) {
+    for (int n = 0; n < 16; n++) {
+      g_word_7E9C46[v4 >> 1] = (nt_le16_al(t + v3) + add) & 0x1FF;
+      v3 = (v3 - 2) & 0x1E;
+      v4 = (v4 - 2) & 0x1E;
+    }
+  } else {
+    for (int n = 0; n < 16; n++) {
+      g_word_7E9C46[v4 >> 1] = (bankb_w(kBank88B, tab + v3) + add) & 0x1FF;
+      v3 = (v3 - 2) & 0x1E;
+      v4 = (v4 - 2) & 0x1E;
+    }
+  }
+}
+
 static void HdmaobjPreInstr_LavaAcidBG2YScroll(uint16 k) {  // 0x88B4D5
   int v = k >> 1;
   g_word_7E9C44 = reg_BG2VOFS;
@@ -795,11 +815,7 @@ static void HdmaobjPreInstr_LavaAcidBG2YScroll(uint16 k) {  // 0x88B4D5
       }
       uint8 v3 = ((uint8)hdma_object_A[v] + 2 * (reg_BG2VOFS & 0xF)) & 0x1E;
       uint8 v4 = (2 * (reg_BG2VOFS & 0xF) + 30) & 0x1E;
-      for (int n = 0; n < 16; n++) {
-        g_word_7E9C46[v4 >> 1] = (B88W(0xB60A + v3) + reg_BG2VOFS) & 0x1FF;
-        v4 = (v4 - 2) & 0x1E;
-        v3 = (v3 - 2) & 0x1E;
-      }
+      LavaWave16(0xB60A, v3, v4, reg_BG2VOFS);
     } else {                                               // Handle_LavaAcidBG2YScroll_Func2
       if (hdma_object_B[v]-- == 1) {
         hdma_object_B[v] = 6;
@@ -807,11 +823,7 @@ static void HdmaobjPreInstr_LavaAcidBG2YScroll(uint16 k) {  // 0x88B4D5
       }
       uint8 v3 = (uint8)hdma_object_A[v];
       uint8 v4 = 30;
-      for (int n = 0; n < 16; n++) {
-        g_word_7E9C46[v4 >> 1] = (B88W(0xB589 + v3) + reg_BG2HOFS) & 0x1FF;
-        v3 = (v3 - 2) & 0x1E;
-        v4 = (v4 - 2) & 0x1E;
-      }
+      LavaWave16(0xB589, v3, v4, reg_BG2HOFS);
     }
   } else {                                                 // Handle_LavaAcidBG2YScroll_Func1
     for (int i = 0; i < 16; i++)

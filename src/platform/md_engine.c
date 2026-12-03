@@ -137,6 +137,15 @@ static void ring_follow(void) {                 /* md_frame: filas que entran en
   while (ring_top > want && ring_n < 64) { ring_top--; ring_q[ring_n++] = ring_top; }
 }
 static uint16 rot_h[224 * 2];                  /* tabla de scroll horizontal: plano A y B por línea */
+/* la tabla de Draygon casi no cambia entre cuadros (docs/44). rot_hf: RH_DG rot_h tiene una de Draygon (otro que
+   escriba rot_h lo borra), RH_DIRTY cambió desde la última subida, RH_SHOWN la del VDP es la de Draygon (el vblank no
+   la sube si no cambió). (La RAM de la partida está justa: un byte y la tabla misma como clave) */
+#define RH_DG 1
+#define RH_DIRTY 2
+#define RH_SHOWN 4
+#define RH_SEG 8                                 /* (la de rot_h tiene el tramo con el BG2) */
+static uint8 rot_hf;
+#define rot_h_dg_clear() (rot_hf &= ~RH_DG)
 static uint16 rot_v[16 * 2];                   /* scroll vertical por columna de 16 píxeles: A y B */
 /* brillo (INIDISP del SNES) al final de la huida: la Genesis escala los colores */
 static uint8 md_bright = 15, md_bright_shown = 15;
@@ -1344,7 +1353,10 @@ void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, u
    ya juntadas en sprites grandes), se dibuja de una vez; si no, el motor dibuja cada spritemap */
 uint8 DrawEnemyExtSpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, uint16 tiles) {
   (void)bank;
-  if (md_zebes) return 0;                       /* (las claves de tipo 7 son las de Ceres; en Zebes, pieza por pieza) */
+  /* Zebes (mkzobj.py, docs/44 punto B): el cuerpo entero si la sala lo tiene; el destello (paleta 0) y el congelado
+     (0x0C00) van pieza por pieza, como hasta ahora (DrawEnemySpritemap los resuelve). Clave con tiles | 0x2000
+     (mkzobj.py: no choca con un spritemap normal de la misma dirección) */
+  if (md_zebes) return zebes_has_whole && pal && pal != 0x0C00 && zebes_obj_draw(sm, pal, tiles | 0x2000, (int16)x, (int16)y);
   return drawkey(7, sm, pal, tiles, (int16)x, (int16)y);
 }
 
@@ -2388,6 +2400,7 @@ static void circ_frame(void) {
   }
   cv_key[0] = power_bomb_explosion_radius; cv_key[1] = power_bomb_explosion_x_pos_plus_0x100; cv_key[2] = (uint16)cy;
   cv_new = 1;
+  rot_h_dg_clear();
   if (ha != cv_ha) { cv_ha = ha; for (uint16 g = 0; g < 224; g++) rot_h[2 * g] = ha; }
   /* línea g de la Genesis = línea g + 1 del SNES (el scroll de 2). La tabla del SNES va por distancia al centro:
      arriba (g < cy) idx = cy - 1 - g, abajo idx = g - cy; solo hay 192 */
@@ -2822,10 +2835,24 @@ static uint8 draygon_bg2(uint16 *h, uint16 ax, uint16 bx) {
   default: return 0;
   }
   uint16 a = (uint16)-ax, b = (uint16)-bx, bh = (uint16)-256;
-  for (int16 g = 0; g < 224; g++) {
-    int16 l = g < 2 ? 0 : g - 2;                 /* (la imagen de la Genesis va 2 líneas más abajo, como phantoon_wave) */
-    *h++ = a; *h++ = (l >= a0 && l < a1) ? b : bh;
-  }
+  /* (la imagen de la Genesis va 2 líneas más abajo, como phantoon_wave: la línea g muestra la l = max(g - 2, 0)) Las
+     líneas con el BG2 son un solo tramo [g0, g1): se llena de a tramos, una palabra larga (plano A, plano B) por
+     línea, en vez de elegir línea por línea (~110 ciclos cada una: 25 mil por cuadro; docs/44) */
+  int16 g0 = 224, g1 = 224;
+  if (a1 > a0 && a0 < 222) { g0 = a0 ? a0 + 2 : 0; g1 = a1 + 2 > 224 ? 224 : a1 + 2; }
+  uint32 *p = (uint32 *)h, vb = ((uint32)a << 16) | b, vh = ((uint32)a << 16) | bh;
+  /* la misma que ya está: una tabla de Draygon es vh, vb en [g0, g1), vh. Sin tramo (o vb == vh) es toda vh; con
+     tramo (vb != vh) los dos bordes del tramo dicen dónde está */
+  uint8 seg = g0 < g1 && vb != vh;
+  if ((rot_hf & RH_DG) && seg == !!(rot_hf & RH_SEG) && p[0] == (g0 ? vh : vb) &&
+      (!seg || (p[g0] == vb && p[g1 - 1] == vb && (!g0 || p[g0 - 1] == vh) && (g1 >= 224 || p[g1] == vh))))
+    return 1;
+  int16 g = 0;
+  for (; g < g0; g++) *p++ = vh;
+  for (; g < g1; g++) *p++ = vb;
+  for (; g < 224; g++) *p++ = vh;
+  rot_hf = (uint8)((rot_hf & ~RH_SEG) | RH_DG | RH_DIRTY | (seg ? RH_SEG : 0));
+  /* (después de llenarla: si el vblank la corta, la sube entera después) */
   return 1;
 }
 
@@ -3235,13 +3262,15 @@ void md_post(void) {
                 g_room->b_mode == 1 ? scroll_bx : scroll_bx - nt_shake_bg2x,
                 g_room->b_mode == 1 ? scroll_by : scroll_by - nt_shake_bg2y);
     pw_on = 0; dg_on = 0;
-    if (zebes_sky_on()) zebes_sky_lines(rot_h, scroll_ax, scroll_ay);
+    if (zebes_sky_on()) { rot_h_dg_clear(); zebes_sky_lines(rot_h, scroll_ax, scroll_ay); }
     else if (!(pw_on = phantoon_wave(rot_h, scroll_ax))) pw_on = dg_on = draygon_bg2(rot_h, scroll_ax, scroll_bx);
+    else rot_h_dg_clear();
   } else pw_on = dg_on = 0;
   /* modo 7 girado (pozo en la huida) */
   if (g_room->wall) ring_follow();
   rot_on = g_room->wall && reg_M7B != 0;
   if (rot_on) {
+    rot_h_dg_clear();
     int16 hofs = scroll_ax, vofs = scroll_ay;
     int16 B = (int16)reg_M7B, C = (int16)reg_M7C;
     int32 h = -((int32)hofs << 8) - (int32)B * ((int16)(vofs - 2) - (int16)reg_M7Y);   /* línea 0 de la Genesis = línea -2 del SNES */
@@ -3483,6 +3512,8 @@ void md_vblank(uint16_t late) {
     rot_shown = smode;
     vdp_reg(0x0B, smode);
   }
+  uint8 dgs = rot_hf & RH_SHOWN;
+  rot_hf &= ~RH_SHOWN;                        /* (cualquier otro uso de la tabla del VDP: Draygon la sube otra vez) */
   if (cv_line) {                              /* círculo: el scroll horizontal por línea y la tabla nueva */
     if (cv_new || smode_changed) {
       cv_new = 0;
@@ -3494,7 +3525,12 @@ void md_vblank(uint16_t late) {
     VDP_DATA = scroll_ay;
     VDP_DATA = cv_tab[cv_cur][0];
   } else if (zsky) {                          /* cielo de Zebes: el plano B por franjas */
-    vdp_dma_vram(rot_h, MD_VRAM_HSCROLL, 224 * 2);
+    /* (Draygon: solo si su tabla cambió desde la última subida) */
+    if (!(dg_on && (rot_hf & RH_DG) && dgs && !(rot_hf & RH_DIRTY)) || smode_changed) {
+      rot_hf &= ~RH_DIRTY;
+      vdp_dma_vram(rot_h, MD_VRAM_HSCROLL, 224 * 2);
+    }
+    if (dg_on && (rot_hf & RH_DG)) rot_hf |= RH_SHOWN;
     vdp_set_vsram_write(0);
     VDP_DATA = scroll_ay;
     VDP_DATA = dg_on ? scroll_by : scroll_ay;   /* (Draygon: el plano B con su scroll; el cielo y Phantoon, el de A) */
@@ -3544,6 +3580,21 @@ void md_vblank(uint16_t late) {
     for (uint16 i = 0; i < 15; i++) VDP_DATA = cram[49 + i];
     vdp_reg(0x0A, 31);   /* cambio de colores en la línea 32 (la primera del juego): no en el HUD */
     vdp_reg(0x00, 0x14);
+    /* el vblank se pasó de la línea 30 (la DMA de un cuadro pesado, como el cuerpo de Crocomire al abrir la boca): la
+       interrupción de la línea 31 ya no salta en este cuadro y la línea 3 se quedaba con los colores del HUD hasta el
+       vblank siguiente (las garras verdes y magenta, docs/59). Sus colores ya, y sin las interrupciones de línea hasta
+       el vblank (el resto de la cadena del líquido: la franja de la superficie, en este cuadro no) */
+    uint8 vc = VDP_VCOUNT >> 8;
+    if (vc >= 30 && vc < 0xE0 && want != 2) {
+      vdp_reg(0x00, 0x04);
+      if (want == 3) {
+        const LqStep *p = lq_steps;
+        if (p->col) { VDP_CTRL32 = p->cmd; for (uint16 i = 0; i < p->n; i++) VDP_DATA = p->col[i]; }
+      } else {
+        VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
+        for (uint16 i = 0; i < 15; i++) VDP_DATA = zobj_col[i];
+      }
+    }
   } else {
     if (cv_active) { SYS_setHIntCallback(md_hint); cv_active = 0; }
     if (zobj_hint) { SYS_setHIntCallback(md_hint); zobj_hint = 0; vdp_reg(0x00, 0x04); }

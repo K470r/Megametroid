@@ -14,6 +14,16 @@ static inline uint16 bankb_w(const uint8 *t, uint16 a) {
   return (uint16)(lo | hi << 8);
 }
 #define BANKB_W(t, a) bankb_w((t), (a))
+/* palabra del SNES (bytes bajo, alto) en una dirección par: una lectura de palabra y el giro de bytes */
+static inline uint16 nt_le16_al(const uint8 *p) {
+#ifdef NT_SSF2
+  uint16 w = *(const uint16 *)p;
+  __asm__("ror.w #8,%0" : "+d"(w));
+  return w;
+#else
+  return (uint16)(p[0] | p[1] << 8);
+#endif
+}
 /* bancos que se leen poco, en la página NT_COLD_PAGE (mkdata.py): en la Genesis la plataforma la pone un momento
    (md_zebes.c); en el PC, directo */
 #ifdef NT_SSF2

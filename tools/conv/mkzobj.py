@@ -592,6 +592,8 @@ def read_logs(paths):
                 k = ("s", f[2], f[3], f[4])                       # objeto de sprite ($B4): spritemap, paleta, tiles
             elif len(f) == 4 and f[1] == "eproj":
                 k = ("p", f[2], f[3])                             # proyectil enemigo: spritemap ($8D), tiles y paleta
+            elif len(f) == 6 and f[1] == "enemyext" and f[4] not in ("0000", FROZEN_PAL):
+                k = ("x", f[2], f[3], f[4], f[5])                 # spritemap extendido entero (convert_state: EXT_KEYS)
             else:
                 continue
             room = int(f[0], 16)
@@ -640,6 +642,38 @@ CODE_VRAM_LISTS = {0xA98D: (0xA4E14A, 0xA4E158, 0xA4E1CC)}
 # empieza)}. En la Genesis no entran juntos el cuerpo vivo de Crocomire y su esqueleto; el SNES tampoco los tiene
 # juntos: Crocomire_Func_71 pisa los tiles del vivo. La Genesis cambia de juego con la primera copia ($AD:A600)
 PHASE_SETS = {0xA99F: (0x1A99F, 0xADA600)}
+
+
+# proyectiles que usan tiles que el código del jefe sube por la cola de VRAM (ProcessSpriteTilesTransfers $A9:C5BE: tablas
+# de (tamaño, origen largo, destino en palabras) terminadas en 0). Mother Brain: al empezar la huida
+# (MotherBrain_Phase3_Death_16_StartEscape) sube $AB:F400 a los tiles 0x100-0x11F, los de los restos de la puerta que
+# explota ($8D:969B-96CC); sin la copia salían con los tiles del cuerpo de la carga (anillos grandes)
+EPROJ_VRAM_COPIES = {0xDD58: 0xA9902F}
+
+
+def eproj_vram_copies(rom, room, keys):
+    a, cps = EPROJ_VRAM_COPIES[room], []
+    while rom.w(a):
+        cps.append((rom.w(a + 2) | rom.d[rom.off(a + 4)] << 16, rom.w(a), rom.w(a + 5)))
+        a += 7
+    cps = tuple(cps)
+    hit = {(dst - SNES_OBJ_BASE) // 16 + j for (_, size, dst) in cps for j in range(size // 32)}
+    out = {}
+    for k_ in keys:
+        if k_[0] != "p":
+            continue
+        sm = 0x8D0000 | int(k_[1], 16)
+        n = rom.w(sm)
+        if not 1 <= n <= 64:
+            continue
+        ts = set()
+        for i in range(n):
+            b = rom.bytes(sm + 2 + 5 * i, 5)
+            t = b[3] | (b[4] & 1) << 8
+            ts |= {t, t + 1, t + 16, t + 17} if b[1] & 0x80 else {t}
+        if ts & hit:
+            out[k_] = cps
+    return out
 
 
 def code_vram_parts(rom, room):
@@ -935,6 +969,8 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
     algunas paletas del SNES van en la línea BOSS_LINE (15 colores; se elige el reparto que menos junta).
     anim: los pasos de los ciclos de color de los enemigos (hook_moments), momentos sobre el último del jefe"""
     compose_min = compose_min or COMPOSE_MIN
+    xkeys = sorted(k for k in keys if k[0] == "x")        # (los spritemaps extendidos: al final, con sus piezas)
+    keys = [k for k in keys if k[0] != "x"]
     vram, pal = enemy_vram(rom, tilesets_ptr)
     if vcopies:                                           # copias de los PLMs (plm_sprite_copies)
         vram = bytearray(vram)
@@ -1187,6 +1223,7 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         if dx >= 0x100:
             dx -= 0x200
         return (y, 0x0500 if big else 0, attr, dx)
+    recs_of = {}
     for k in sorted(pieces):
         recs = []
         maps = [piece_map(pc) for pc in pieces[k]]
@@ -1223,6 +1260,44 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         for r in recs:
             recs_all += list(r)
         index.append(zkey(k) + (off,))
+        recs_of[k] = recs
+    # spritemaps extendidos enteros (docs/44, punto B): WriteEnemyOams ($A0:944A) dibuja cada spritemap de la lista
+    # (desplazamiento x, y; los trozos de tilemap 0xFFFE no son sprites) en orden; aquí sus registros juntos, con los
+    # mismos tiles: la Genesis los dibuja de una vez (DrawEnemyExtSpritemap). Sin todas sus piezas convertidas, no va
+    # (se dibuja pieza por pieza). No en las salas por cuadro (base 0: sus entradas se arman aparte)
+    have_k = {tuple(e[:3]) for e in index}
+    nx = 0
+    for xk in xkeys if base else ():
+        bk_, ext_ = int(xk[1], 16), int(xk[2], 16)
+        recs, ok = [], True
+        for i in range(rom.w((bk_ << 16) | ext_) & 0xFF):
+            e = (bk_ << 16) | (ext_ + 2 + 8 * i)
+            ox, oy, sm = rom.w(e), rom.w(e + 2), rom.w(e + 4)
+            if rom.w((bk_ << 16) | sm) == 0xFFFE:
+                continue
+            sub = recs_of.get(("e", xk[1], "%04X" % sm, xk[3], xk[4]))
+            if sub is None:
+                ok = False
+                break
+            ox = ox - 0x10000 if ox & 0x8000 else ox
+            oy = oy - 0x10000 if oy & 0x8000 else oy
+            recs += [(y + oy, sz, at, x + ox) for (y, sz, at, x) in sub]
+        # (tiles | 0x2000: la lista extendida puede tener también una clave de spritemap normal con la misma
+        # dirección, paleta y tiles (Spore Spawn A5:EE6F; zdraw.log las trae de las dos clases): sin la marca, el
+        # entero chocaba con ella, no se armaba y DrawEnemyExtSpritemap dibujaba la normal (la vaina no se veía))
+        zk = zkey(("e",) + xk[1:])
+        zk = zk[:2] + (zk[2] | 0x2000,)
+        if not ok or not recs or zk in have_k:
+            continue
+        off = len(recs_all)
+        recs_all += list(struct.unpack(">5h", mkmd.rec_header(recs)))
+        for r in recs:
+            recs_all += list(r)
+        index.append(zk + (off,))
+        have_k.add(zk)
+        nx += 1
+    if nx:
+        print(f"  spritemaps extendidos enteros: {nx} de {len(xkeys)}", file=sys.stderr)
     tiles = bank.data()
     # (base 0: objetos por cuadro, STREAM_ROOMS: no van juntos en la VRAM; cada entrada se renumera desde 0 y aquí solo
     # cuenta el número de tile de 11 bits de los registros)
@@ -1235,7 +1310,8 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
     if boss:
         print(f"  jefe: paletas del SNES {sorted(s1)} en la línea {BOSS_LINE} ({len(alive1)} colores, {merged1} fusiones), "
               f"las demás en la {OBJ_LINE} ({len(alive)} colores, {merged} fusiones)", file=sys.stderr)
-    return dict(base=base, tiles=tiles, src=src, keys=sorted(index), recs=[v & 0xFFFF for v in recs_all],
+    # (stream 2: tiene spritemaps extendidos enteros; md_zebes.c zebes_ext_draw solo los busca así)
+    return dict(base=base, tiles=tiles, src=src, keys=sorted(index), recs=[v & 0xFFFF for v in recs_all], stream=2 if nx else 0,
                 merged=merged + merged1, ncolors=len(counts) + sum(len(c) for c in bcounts.values()), nspr=nspr,
                 boss_line=bool(boss), line1_of={i: slot1[r] for i, r in rep1.items()}, corpse=(sorted(cmap, key=lambda e: (e[2], e[1], e[0])), cluts, corpse[0]) if cmap else None,
                 patches=[(src, dst, sorted(pt.items())) for (src, size, dst), pt in zip(vops, patches) if pt])
@@ -1300,6 +1376,11 @@ def frozen_entry(rom, vram, k, islot, common):
 # del juego común (como los congelados: tiles desde 0 y registros) que la Genesis sube cuando se dibuja, a un depósito
 # de lugares en la zona de los objetos (md_zebes.c, frz_*). Kraid: su cuerpo y sus sprites no entran juntos.
 STREAM_ROOMS = {0xA59F, 0xDA60, 0xDD58}
+# salas con los spritemaps extendidos enteros (docs/44, punto B; ciclos de dibujo de enemigos con perfil.sh y en la
+# pelea): Spore Spawn -22 %, Crocomire -9 %, Ridley -27 % (en la pelea -11 %). Sin ellos: Phantoon (CD13) y D913 igual
+# o peor; B62B (piratas: cuadros que el registro no vio, siempre se buscan sin estar) y DE7A/DEA7/DEDE peor; A521 no
+# los arma (faltan piezas de sus piratas)
+WHOLE_ROOMS = {0x9DC7, 0xA98D, 0xB32E}
 STREAM_EPROJ = os.environ.get("MM_STREAM_EPROJ", "1") == "1"   # los proyectiles enemigos también por cuadro (md_zebes.c, zebes_obj_ep_recs)
 
 
@@ -1414,6 +1495,9 @@ def build(rom_path, log_paths, states, frozen=None):
         # las claves son por sala: las de enemigos de otro estado (otro banco: p. ej. 9804 después del Torizo) no van
         bks = pop_banks(rom, st)
         k = {x for x in k if x[0] != "e" or int(x[1], 16) in bks}
+        # spritemaps extendidos enteros solo donde se midió que ganan (WHOLE_ROOMS, docs/44 punto B)
+        if room not in WHOLE_ROOMS:
+            k = {x for x in k if x[0] != "x"}
         # ni las de otro estado con un banco que está en los dos (9F11: Zoomer y caras de 9F3D en el banco de los Roach
         # y las caras de 9F23): su paleta es una línea de la lista de tiles de otro estado que este no usa
         mine = tileset_pals(rom, st)
@@ -1444,6 +1528,9 @@ def build(rom_path, log_paths, states, frozen=None):
         if room in CODE_VRAM_KEYS:                # (copias que hace el código del enemigo: el decomp, CODE_VRAM_KEYS)
             kc = dict(kc or {})
             kc.update(code_vram_copies(rom, room, k))
+        if room in EPROJ_VRAM_COPIES:             # (proyectiles con tiles que el jefe sube a mitad de la pelea)
+            kc = dict(kc or {})
+            kc.update(eproj_vram_copies(rom, room, k))
         if k & TIMER_KEYS:                        # (el contador, con sus tiles)
             kc = dict(kc or {})
             kc.update({tk: TIMER_COPIES for tk in TIMER_KEYS})

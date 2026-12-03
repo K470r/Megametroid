@@ -15,6 +15,42 @@ Crateria + 7 de Brinstar) con la ROM de prueba (entrada grabada `zebes_shoot`) y
 
 Ojo: el perfil cuenta los ciclos en que el 68000 está parado por una DMA dentro de la instrucción que la arranca.
 
+### Los jefes en su pelea: `tools/perf/jefes/` (2026-12-03)
+
+Para decidir entre dos versiones con un número que no cambie de una corrida a otra. Los cuadros perdidos de
+`todas.sh` saltan con cualquier cambio en la disposición del código (Draygon 557 / 30 sin que su dibujo cambiara);
+los ciclos de trabajo por cuadro del motor no: la entrada de prueba se lee por cuadro del motor, así que con la misma
+grabación la pelea es la misma aunque una versión pierda más cuadros. Dos corridas iguales dan los mismos números.
+- `jefes.sh nombre [jefes]`: por jefe compila la ROM de prueba (in_z2.txt + su entrada de `tools/compare`, el salto
+  y la posición como `lado_a_lado.sh`; Spore Spawn, Kraid y Crocomire con un patrón sencillo) y mide una ventana de
+  la pelea con el perfil (dos corridas restadas). `VAR_FL=-D...` para medir una variante; `RESUMEN=1` rehace el
+  resumen. Resultado en `work/perf/jefes/<nombre>/`: `resumen.txt` y un `.rep` por jefe. Unos 10 minutos los diez.
+- `cmp.py a b`: trabajo y dibujo de enemigos por cuadro del motor de las dos, con la diferencia; `cmp.py a b jefe`:
+  las funciones que más cambian.
+- Columnas: cuadros del motor en la ventana, perdidos, trabajo por cuadro del motor (ciclos de la CPU, sin la espera
+  del cuadro; el perfil cuenta ciclos del reloj maestro, 7 por ciclo de la CPU), dibujo de enemigos (zebes_obj*,
+  zfrz_put, DrawEnemy*, md_putrecs*, WriteEnemyOams) y el trabajo como % de un cuadro (127841 ciclos).
+
+Línea base (después del punto B):
+
+| jefe | % de un cuadro | trabajo/cuadro | dibujo de enemigos | perdidos en la ventana |
+|---|---|---|---|---|
+| Draygon | 161 % | 206075 | 35337 | 2398 de 6000 |
+| Botwoon | 157 % | 200988 | 23461 | 2265 de 6000 |
+| Mother Brain | 148 % | 189343 | 45154 | 2740 de 8000 |
+| Ridley | 143 % | 182660 | 27033 | 2629 de 8000 |
+| Golden Torizo | 128 % | 163805 | 23655 | 1256 de 5000 |
+| Kraid | 123 % | 157719 | 27001 | 317 de 1500 |
+| Crocomire | 120 % | 153417 | 19201 | 730 de 4000 |
+| Phantoon | 113 % | 144951 | 21189 | 898 de 6000 |
+| Torizo | 97 % | 123334 | 11360 | 374 de 6000 |
+| Spore Spawn | 93 % | 118455 | 13054 | 8 de 5000 |
+
+Lo que más pesa (perfil de la ventana): Draygon `md_post` (12,6 %), `md_hint_lq` (agua), `zebes_obj_draw_slow`;
+Botwoon los proyectiles (`md_draw_eprojs_asm`, `ep_preinstr_c`) y su propia lógica (`Botwoon_Func_25/23`); Mother
+Brain `md_rbeam_post` (el rayo arco iris), `EnemyMain`, el dibujo pieza por pieza. Ojo: la entrada de Crocomire es
+solo esperar (a media ventana no se ve el jefe en la pantalla); falta una pelea grabada.
+
 ## Lo que se hizo (2026-10-20)
 
 Cuadros perdidos en las 11 peores salas: 143 → 58 (la peor, 990D: 41 → 5).

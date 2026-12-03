@@ -219,9 +219,12 @@ Reglas de Edwin (no negociables):
   a mano en `spritemap_pointer` al congelarse, tablas `addr_off_` y la continuación tras `Sleep`. Además `zcover` +
   `zmiss.py` encontraron 53 claves más (piratas de pared en B3A5/B4AD, caracol de Maridia D5A7, Shaktool,
   proyectiles), agregadas a `zdraw.log`; con otra semilla, 0 faltas.
-- **La planta comesamus (YappingMaw) desaparece al atrapar a Samus**: PENDIENTE. Sus claves están todas (cabeza: 24
-  spritemaps, cuerpo: 4 proyectiles, base: objeto de sprite 56/57); no es una clave que falte. Falta verlo en la
-  Genesis: qué parte se va (cabeza, tallo o base) y en qué sala.
+- **La planta comesamus (A2F7, Brinstar rojo) no se cerraba sobre Samus**: no es un enemigo. Las flores del suelo y del
+  techo son bloques de aire especial (tipo 3) con BTS 0x80/0x81; al estar dentro, `BlockInsideReact_SpecialAir`
+  ($94:9B60) crea el PLM de la tabla del área ($94:9B06): las plantas $84:B6CB/B6CF, que dibujan la flor cerrada con
+  colmillos (bloques 0x180-0x187 y 0x1A0-0x1A7 del tileset, que no están en el mapa de la sala). mkzebes.py no
+  miraba esa tabla y esos bloques no se convertían. **Arreglado (2026-12-03)**: por sala, los bloques de los PLM
+  de esa tabla cuyo BTS aparece en la sala.
 - **Crocomire, el esqueleto**: cuando llega por la izquierda, la pared de picos desaparece y se ve el polvo, pero el
   esqueleto no se ve. Causa (decomp, 2026-12-02): `Crocomire_Func_71` ($A4:990A) copia los tiles del esqueleto de
   $AD:A600-B1FF a la VRAM de sprites ($7600-$79FF y $7E00-$7FFF, `g_word_A499CB/D9`) encima de los del cuerpo vivo y

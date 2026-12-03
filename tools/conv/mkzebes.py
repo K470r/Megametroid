@@ -1413,6 +1413,14 @@ def main():
                 items = room_items(plm_ptr) if plm_ptr else []
                 # rayos X (hdmaobj.c, docs/62): los bloques que pueden mostrar dentro del cono
                 bts_ = d[2 + size:2 + size + n]
+                # aire especial (tipo 3) con BTS >= 0x80: al estar dentro, BlockInsideReact_SpecialAir ($94:9B60) crea
+                # el PLM de la tabla del área ($94:9B06, BTS & 0x7F). En Brinstar, 0x80/0x81: las plantas del suelo y
+                # del techo ($84:B6CB/B6CF), que dibujan la flor cerrada con colmillos (bloques 0x180-0x187 y
+                # 0x1A0-0x1A7, que no están en el mapa de la sala: en la Genesis no salían)
+                for b_ in {bts_[i] & 0x7F for i in range(n) if l1[i] >> 12 == 3 and bts_[i] & 0x80}:
+                    h = w16(0x940000 | (w16(0x949B06 + 2 * area) + 2 * b_))
+                    if 0x8000 <= h and w16(0x840000 | h) in PLM_SETUPS and 0x8000 <= w16(0x840000 | h + 2):
+                        blocks |= {x & 0x3FF for x in plm_blocks(h)}
                 blocks |= xray_blocks(l1, bts_, hb[4] * 16, area, struct.unpack_from('<H', b, 16)[0], bool(items))
                 usage = {}
                 for w_ in list(l1) + list(l2 or []):

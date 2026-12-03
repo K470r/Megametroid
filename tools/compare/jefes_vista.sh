@@ -10,7 +10,9 @@
 # Uso: jefes_vista.sh jefe [jefe...]    (jefes de jefes.sh; motherbrain y crocomire no: su muerte es otra cosa)
 #   VIDA (1), POKE_N (cuadro de la entrada; por omisión 600 después del salto), DESDE (13500: primer cuadro de la
 #   consola de la Genesis capturado), N (3000 cuadros de la consola), PASO (6), EXTRA (más -D para la Genesis),
-#   HLX (más variables para hlref, p. ej. "HL_POKE_AT=..."), PATF (otra entrada en lugar de la del jefe)
+#   HLX (más variables para hlref, p. ej. "HL_POKE_AT=..."), PATF (otra entrada en lugar de la del jefe), HLPOKE
+#   (más palabras de la RAM al empezar en el SNES), VIDA=- (sin tocar la vida), SXY=n:x:y (otra posición de Samus;
+#   SXY=- sin moverla)
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd $ROOT; [ -f work/inputs/env.sh ] && . work/inputs/env.sh
 J=$(sed -n '/^JEFES="/,/"$/p' tools/perf/jefes/jefes.sh | sed 's/^JEFES="//; s/"$//')
@@ -24,6 +26,9 @@ for JF in "$@"; do
 $L
 FIN
   FL=$(echo "$FL" | sed "s/\$GT/$GT/; s/\$KP/$KP/")
+  [ -n "$SXY" ] && IFS=: read -r XYN X Y <<FIN
+$SXY
+FIN
   W=$ROOT/work/vista/$JF; rm -rf $W; mkdir -p $W/gen $W/snes
   case $PAT in
     gen:spore) { echo "300 -"; for i in $(seq 1 200); do echo "2 UX"; echo "18 U"; done; } > $W/in.pat ;;
@@ -36,10 +41,12 @@ FIN
   cat tools/snes_ref/ceres_bot/in_z2.txt $W/in.pat > $W/in.txt
   # la vida: en los -D de la Genesis se suma a MD_TEST_POKES (o se agrega)
   P="{$PN,0xF8C,$VIDA}"
-  case "$FL" in
+  [ "$VIDA" = "-" ] && P=""                       # (VIDA=-: sin tocarla; Crocomire no muere por daño)
+  [ -n "$P" ] && case "$FL" in
     *MD_TEST_POKES=*) FL=$(echo "$FL" | sed "s/-DMD_TEST_POKES=\([^ ]*\)/-DMD_TEST_POKES=\1,$P/") ;;
     *) FL="$FL -DMD_TEST_POKES=$P" ;;
   esac
+  FL="$FL $EXTRA"
   HLSXY=""; XYFL=""
   [ "$XYN" != "-" ] && { HLSXY="HL_SETXY=$XYN:$X:$Y"; XYFL="-DMD_TEST_SETXY_AT=$((FROM + XYN - T0)) -DMD_TEST_SETXY_X=$X -DMD_TEST_SETXY_Y=$Y"; }
   case "$FL" in *SETXY_SCROLL*) HLSXY="$HLSXY HL_SETXY_SCROLL=1" ;; esac
@@ -47,12 +54,13 @@ FIN
   # lo es (MD_TEST_GOD; sin él, Samus recibe daño en las dos)
   HP=""; case "$FL" in *MD_TEST_BEAMS=0x100B*) HP="9A6:100B,9A8:100B" ;; esac
   case "$FL" in *0x9C2,0x3E7*) HP="${HP:+$HP,}9C2:3E7,9C4:3E7" ;; esac
+  [ -n "$HLPOKE" ] && HP="${HP:+$HP,}$HLPOKE"        # (HLPOKE: más palabras al empezar, p. ej. misiles 9C6/9C8)
   BEAMS=""; [ -n "$HP" ] && BEAMS="HL_POKE=$HP"
   GOD=""; case "$FL" in *MD_TEST_GOD*) GOD="HL_GOD=1" ;; esac
   G0=${DESDE:-13500}; GN=${N:-3000}; ST=${PASO:-6}
   # SNES (los cuadros del motor de la ventana, con margen)
   S0=$((T0 + G0 - 1200)); S1=$((T0 + G0 + GN))
-  env HL_WARP=$WARP_N:$DOOR HL_ENEMIES=1 $GOD $HLSXY $BEAMS HL_POKE_AT=$((PN + T0 - FROM)):F8C:$VIDA $HLX \
+  env HL_WARP=$WARP_N:$DOOR HL_ENEMIES=1 $GOD $HLSXY $BEAMS $([ "$VIDA" != "-" ] && echo HL_POKE_AT=$((PN + T0 - FROM)):F8C:$VIDA) $HLX \
     HL_SHOTS=$S0,1,$S1,$W/snes/a setarch -R work/inputs/hlref sm/sm.smc $W/in.txt /dev/null $FROM > $W/snes.log 2>&1
   # Genesis
   python3 - $W/in.txt $T0 res/gen/md/test_input.s <<'P'

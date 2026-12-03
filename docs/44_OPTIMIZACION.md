@@ -85,3 +85,47 @@ Segunda tanda (2026-11-26): **8029** (quieta 3524).
 - `sfx_play`: los últimos 4 efectos buscados (la lista tiene ~60 por página).
 - Ojo al medir: el visor necesita START mantenido 10 cuadros (con 3, en las salas que van atrasadas no llegaba a verlo
   antes de la derecha y no cambiaba de sala).
+
+## Medición del 2026-12-03 y plan para los cuerpos de los jefes
+
+Las 255 salas (`todas.sh`): **8291 cuadros perdidos** (quieta 3620), 162 salas pierden alguno, mediana 2 de 600.
+Desde la segunda tanda (8029) subió ~260: lo agregado después (rayos X, huida, final, jefes) pesa algo. Las peores:
+DC65 249, DD58 Mother Brain 222, A98D Crocomire 216, D408 194, B37A 185, D898 179, AC5A 173, A59F Kraid 166,
+AEB4 166, A8B9 163, B32E Ridley 146, CD13 Phantoon 111, 92B3 118.
+
+Perfil de las salas de jefes (600 cuadros disparando):
+- Crocomire (A98D): `DrawEnemyQueue` 15 % (ahí está `ProcessExtendedTilemap`, inlineada: copia ~1000 palabras del
+  cuerpo al BG2 en cada cuadro), `nt_enemy_bg2_transfer` 4,7 %, `nt_ram_set_w` 1,9 %: ~22 % del cuadro.
+- Ridley (B32E): `zebes_obj_draw` 4,9 %, `md_putrecs_t` 4,6 %, `DrawA6Spritemap` 2,3 %: ~12 % en dibujar el cuerpo
+  pieza por pieza (spritemaps extendidos).
+- Phantoon (CD13): `phantoon_wave` 14 % (la onda: otra cosa). Kraid (A59F): `EnemyMain` 10 %, proyectiles.
+- Mother Brain (DD58): repartido (`EnemyMain` 7 %, colores 4 %, líquido 4 %).
+
+### Punto A: no volver a copiar el BG2 del jefe si no cambió
+
+Hoy `ProcessExtendedTilemap` ($A0:96CA) copia el trozo de tilemap a `tilemap_stuff` en cada cuadro, aunque sea el
+mismo; después `nt_enemy_bg2_transfer` suma cada fila y solo sube las que cambiaron. Se gasta en la copia.
+1. Anotar por cuadro la secuencia de trozos copiados (banco, spritemap). Si es igual a la del cuadro anterior, no
+   copiar.
+2. Seguridad: otro código puede escribir en `tilemap_stuff` entre medio (Crocomire_Func_57; Ridley lo usa como
+   variables). `nt_enemy_bg2_transfer` ya suma las filas: si con la copia saltada alguna fila no coincide con la suma
+   guardada, rehacer la copia de la secuencia y volver a sumar. Entre el dibujo y la NMI no corre lógica del juego,
+   así que el resultado es el del SNES.
+3. Medir el trozo de `DrawEnemyQueue` que es copia (Crocomire, Draygon, Phantoon) y comparar lado a lado
+   (`lado_a_lado.sh`) y con `host/check` (estado igual al del SNES).
+Esperado: la mayor parte del 15 % de Crocomire en los cuadros en que la boca no se mueve.
+
+### Punto B: cuerpos de varias piezas preparados de antemano en Zebes
+
+En Ceres (`mkmd.py`, claves de tipo 7) el cuerpo de Ridley se dibuja de una vez. En Zebes `DrawEnemyExtSpritemap`
+devuelve 0 y cada pieza busca su clave (`zebes_obj_draw`) y arma sus sprites. Spritemaps extendidos dibujados
+(zcover): Phantoon 15, Crocomire 5, Ridley 9, Torizo dorado 46, Spore Spawn 11, Draygon 22, Kraid 22, piratas
+(B2, de 1 a 38 por sala).
+1. `mkzobj.py`: una clave "enemyext" por (banco, spritemap extendido, paleta, tiles) con los registros de todas sus
+   piezas juntos y los desplazamientos sumados (como `key_pieces` de mkmd.py; sin los trozos 0xFFFE). Los mismos
+   tiles: no ocupa VRAM. El congelado y el destello, derivados como hoy.
+2. `DrawEnemyExtSpritemap` en Zebes: buscar esa clave y dibujarla de una vez (un `md_putrecs`); si no está, como hoy.
+3. Primero Ridley (B32E) y Crocomire; después el resto según lo que dé la medición. Juntar piezas en sprites más
+   grandes (como Ceres) solo si hace falta por el límite de sprites por línea: necesita tiles nuevos.
+4. Verificación: zcover + `zmiss.py` (ninguna clave nueva sin convertir), lado a lado en B32E, A98D, CD13.
+Esperado: la mayor parte del ~12 % de Ridley, y algo en Phantoon, Draygon y el Torizo dorado.

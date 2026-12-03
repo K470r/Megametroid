@@ -18,6 +18,7 @@ cd $ROOT; [ -f work/inputs/env.sh ] && . work/inputs/env.sh
 J=$(sed -n '/^JEFES="/,/"$/p' tools/perf/jefes/jefes.sh | sed 's/^JEFES="//; s/"$//')
 GT="-DMD_TEST_GOD -DMD_TEST_ITEMS=0 -DMD_TEST_BEAMS=0x100B -DMD_TEST_POKES={12764,0x9C2,0x3E7},{12764,0x9C4,0x3E7}"
 KP="{12743,0x9C6,50},{12743,0x9C8,50},{12743,0x9CA,20},{12743,0x9CC,20}"
+MBP=$(sed -n 's/^MBP="\(.*\)"$/\1/p' tools/perf/jefes/jefes.sh)
 FROM=23500; WARP_N=21; T0=10757; WA=$((FROM + WARP_N - T0))
 PN=${POKE_N:-$((WA + 600))}; VIDA=${VIDA:-1}
 for JF in "$@"; do
@@ -25,7 +26,7 @@ for JF in "$@"; do
   IFS='|' read -r _ PAT DOOR X Y XYN FL _ <<FIN
 $L
 FIN
-  FL=$(echo "$FL" | sed "s/\$GT/$GT/; s/\$KP/$KP/")
+  FL=$(echo "$FL" | sed "s/\$GT/$GT/; s/\$KP/$KP/; s/\$MBP/$MBP/")
   [ -n "$SXY" ] && IFS=: read -r XYN X Y <<FIN
 $SXY
 FIN

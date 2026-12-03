@@ -382,9 +382,21 @@ def instr_spawns(bank, seen):
             continue
         for t_, pl_ in re.findall(r'CreateSpriteAtPos\([^;]*?, (\d+|0x[0-9A-Fa-f]+), (\d+|0x[0-9A-Fa-f]+)\);', body):
             so.add((int(t_, 0), int(pl_, 0)))
-        for h_ in re.findall(r'SpawnEprojWithRoomGfx\(0x([0-9A-Fa-f]{4})\b', body):
-            ep.add(int(h_, 16))
+        for h_, pa_ in re.findall(r'SpawnEprojWithRoomGfx\(0x([0-9A-Fa-f]{4}), (\d+|0x[0-9A-Fa-f]+)\)', body):
+            ep.add((int(h_, 16), int(pa_, 0)))
     return so, ep
+
+
+def eproj_sms_param(hdr, param):
+    """eproj_sms o, si su inicio elige la lista de una tabla con el parámetro (EprojInit_DustCloudOrExplosion $86:E468:
+    BW_86(0xE42C + 2 * eproj_init_param_1) en port_gen.c), la de esa entrada (code_lists solo toma las primeras, mientras vayan en orden)"""
+    ini = PADDR.get(w(0x860000 | hdr))
+    body = PFUN[ini][1] if ini in PFUN else ''
+    tab = re.findall(r'eproj_instr_list_ptr\[[^\]]*\] = \(\(uint16\)BW_86\(0x([0-9A-F]{4}) \+ 2 \* \((?:\(uint8\))?eproj_init_param_1\)\)\)', body)
+    es = set() if tab else eproj_sms(hdr)       # (con la tabla, la lista de la cabecera no se usa)
+    for a in re.findall(r'eproj_instr_list_ptr\[[^\]]*\] = \(\(uint16\)BW_86\(0x([0-9A-F]{4}) \+ 2 \* \((?:\(uint8\))?eproj_init_param_1\)\)\)', body):
+        ewalk(w(0x860000 | (int(a, 16) + 2 * (param & 0xFF))), es)
+    return es
 
 
 def ep_list(tab, i):
@@ -608,8 +620,8 @@ for ra in rooms:
             for t_, pl_ in isos:                     # (DrawSpriteObjects: paleta & 0xE00, tiles & 0x1FF)
                 for so in sprite_ilist(t_):
                     lines.add('%04X sprobj %04X %04X %04X' % (ra, so, pl_ & 0xE00, pl_ & 0x1FF))
-            for h_ in ieps:
-                for sm in eproj_sms(h_):
+            for h_, pa_ in ieps:
+                for sm in eproj_sms_param(h_, pa_):
                     lines.add('%04X eproj %04X 0000' % (ra, sm))
             for sm in eps:
                 if isinstance(sm, tuple):

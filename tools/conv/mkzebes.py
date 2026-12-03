@@ -1280,6 +1280,22 @@ BOSS_CODE_PLMS = {0xDD58: (0xB673, 0xB677, 0xB67B, 0xB67F, 0xB683, 0xB687, 0xB68
                   # Phantoon: al terminar de soltar las bolas de fuego ($A7:D4EB) redibuja la puerta de la izquierda
                   # con los bloques 1C0/1C1/1E0/1E1 ($84:B781, dibujo $84:93EF): sin ellos la puerta desaparecía
                   0xCD13: (0xB781,)}
+# (plmaudit.py ya encuentra los de Mother Brain y Phantoon; quedan a mano los que no ve: B763/B767 los crea el
+# Shitroid que suelta Mother Brain en DD58, que no está en la población de la sala)
+_code_plms = None
+
+
+def code_plms():
+    """{sala: {cabeceras}}: los PLMs que puede crear el código del juego en cada sala (plmaudit.py, docs/42)"""
+    global _code_plms
+    if _code_plms is None:
+        import plmaudit
+        from plmlib import all_rooms
+        rooms_ = {ra_: plmaudit.room_states(w16, ra_) for ra_ in all_rooms(w16)}
+        _code_plms = plmaudit.code_plms(w16, rooms_, plmaudit.family_rooms(w16, rooms_, lambda a: w16(a) & 0xFF))
+    return _code_plms
+
+
 # la pared de la cueva de Kraid: los tiles 1008-1023 del BG1 los sube su código (kKraidsRoomBg $A7:A716, al hacerse
 # grande; ceros al morir): en la Genesis son tiles propios que el motor llena o borra (kZebesWall, md_zebes.c)
 KRAID_WALL_ROOMS = {0xA59F}                        # sala: byte de la VRAM del tile 0 de su BG2
@@ -1404,7 +1420,9 @@ def main():
                         if (w16(0x840000 | w16(q)) in DOOR_SETUPS) or w16(q) in GATE_SHOOTBLOCKS:
                             door_bl |= bl_
                         q += 6
-                for h in BOSS_CODE_PLMS.get(ra, ()):   # PLMs que pone el código del jefe (no están en la lista de la sala)
+                # PLMs que pone el código (no están en la lista de la sala): los de la sala, las puertas, los jefes y
+                # los enemigos de la población (plmaudit.py, desde el decomp), más los que plmaudit no ve (a mano)
+                for h in set(BOSS_CODE_PLMS.get(ra, ())) | code_plms().get(ra, set()):
                     blocks |= {x & 0x3FF for x in plm_blocks(h)}
                 for h in DOOR_CLOSING:
                     if h:
@@ -1586,6 +1604,13 @@ def main():
                 print(f"sala {ra:04X} estado {st:04X}: {res['ntiles']} tiles, {res['npal']} paletas, "
                       f"{len(res['ids'])} bloques, {res['level']}, fusiones {res['merges']}", file=sys.stderr)
             gfx_keys.setdefault(("st", st), gfx_keys[key])
+    # bloques convertidos de cada estado (plmaudit.py y zmiss.py los comparan con los que pueden dibujar los PLMs)
+    st_room = {st_: ra_ for st_, ra_, _ in obj_states}
+    (Path(sys.argv[2]) / "zblocks.log").write_text("".join(
+        "%04X %04X %s\n" % (st_room.get(k[1], 0), k[1], " ".join("%03X" % x for x in entries[v]["ids"]))
+        for k, v in sorted(gfx_keys.items(), key=lambda kv: str(kv[0])) if k[0] == "st"))
+    if os.environ.get("MM_BLOCKS_ONLY"):          # (plmaudit.py: solo los bloques de cada estado)
+        sys.exit(0)
     # ---- objetos (enemigos) de cada estado: mkzobj.py
     logs = zlogs
     if os.environ.get("MM_BGX_DUMP"):             # (depuración: BG_EXTRA para probar mkzobj solo)

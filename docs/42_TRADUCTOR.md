@@ -86,3 +86,32 @@ las salas con enemigos tiene que dejarlo vacío.
 
   Con la semilla 7 salieron 53 claves (piratas de pared B2 en B3A5/B4AD, el caracol A3 en D5A7, Shaktool, proyectiles);
   se agregaron a `zdraw.log`. Más semillas o más cuadros por sala encuentran lo que solo sale jugando distinto.
+
+## Los bloques que dibujan los PLMs (mkzebes.py, plmaudit.py)
+
+Cada sala de la Genesis tiene solo los bloques que se convirtieron para ella. Un PLM que escribe un bloque que la sala
+no tiene, en la Genesis no se ve (la planta de A2F7). mkzebes.py junta por estado: el mapa (capas 1 y 2), la lista de
+PLMs de la sala, las puertas que se cierran, las reacciones de los bloques ($94), el aire especial ($94:9B06), los
+rayos X y **los PLMs que crea el código**: `plmaudit.code_plms()`, desde el decomp:
+
+- busca cada llamada que crea un PLM (`SpawnHardcodedPlm`, `SpawnPLM`/`SpawnEnemyPLM` con una constante o con las
+  cabeceras que nombra la función);
+- sube por el grafo de llamadas hasta una raíz de una sala: el código de inicio y de la sala del estado ($8F, +24/+18),
+  el código de las puertas que llevan a la sala ($83, +10), el efecto del estado ($83 por +6, tipo en +9:
+  `kFxTypeFuncPtrs` $89:AB82, la estatua de Tourian) o las funciones de un enemigo de la población (y su familia);
+- no sube al motor común ($80-$94 y $A0) desde otro banco: lo llama todo, y el PLM saldría en todas las salas;
+- quedan a mano en `BOSS_CODE_PLMS` los que no ve: B763/B767 del Shitroid que suelta Mother Brain (no es de la
+  población de DD58).
+
+Encontró lo que faltaba: el techo que rompe Kraid al crecer y al morir (A59F, B7A3-B7BF: 180-182), la pared de
+Crocomire (A98D, B74B: 10B), el paso que abre la estatua chozo (B1E5 y D8C5, D6FC) y el elevatubo (D408, B8F9: 180).
+
+Comprobación, estática y en ejecución (`MM_DRAWLOG` anota cada bloque que escribe un PLM: `plmblock`; las puertas que la
+ROM pone fuera de la sala, 9C5E y D72A, no cuentan):
+
+    . work/inputs/env.sh; S=/tmp/zb; rm -rf $S; cp -r res/gen/engine $S
+    MM_BLOCKS_ONLY=1 python3 tools/conv/mkzebes.py sm/sm.smc $S          # solo zblocks.log (bloques por estado)
+    MM_DRAWLOG=$S/draw.log host/zcover $REF sm/sm.smc 10740 "$(awk '{print $2}' work/salas.txt | paste -sd,)" 1500 7
+    python3 tools/conv/plmaudit.py sm/sm.smc $S/zblocks.log $S/draw.log  # las dos listas de faltas tienen que dar 0
+
+Con las semillas 7 y 11 (5310 escrituras de PLM) y el recorrido estático: 0 faltas.

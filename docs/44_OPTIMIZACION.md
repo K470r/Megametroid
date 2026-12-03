@@ -192,6 +192,14 @@ por pieza como antes. Ojo: `make_data.sh` manda la salida de error de `mkzebes.p
   piratas dibujan cuadros que el registro no vio (siempre se buscan sin estar; recordar el último fallo por enemigo
   no alcanzó). A521 no los arma (faltan piezas de sus piratas). Además el ensamblador de `zebes_obj_draw` devuelve 0
   con un fallo ya buscado (antes saltaba a `zebes_obj_draw_slow`): eso también acelera el dibujo pieza por pieza.
+- **Corrección (Spore Spawn)**: la clave del entero era la misma que la de un spritemap normal de la misma dirección
+  (A5:EE6F y otras seis: `zdraw.log` las trae de las dos clases; también en A521, por eso "faltaban piezas"). El entero
+  no se armaba y `DrawEnemyExtSpritemap` dibujaba la normal: la vaina casi no se veía, y parte del -21,7 % de 9DC7 era
+  eso. Ahora la clave del entero lleva `tiles | 0x2000`. Con la vaina dibujada (jefes.sh, pelea de Spore Spawn):
+  dibujo de enemigos 12963 -> 15367 por cuadro (+18,5 %), trabajo 114130 -> 116095 (+1,7 %), sin cuadros perdidos;
+  pieza por pieza sería 17289 (los enteros siguen ganando: -11,1 %). Las explosiones de su muerte (y las de Draygon)
+  no estaban en ningún registro: `mkzkeys.py` agrega lo que crean las instrucciones recorridas (CreateSpriteAtPos,
+  SpawnEprojWithRoomGfx con la lista elegida por el parámetro).
 - **Cómo se mide**: los cuadros perdidos de `todas.sh` cambian con cualquier cambio en la disposición del código
   (Draygon 557 / 30 sin que su dibujo cambie): para decidir, los ciclos de dibujo de enemigos (`perfil.sh`: zebes_obj*,
   DrawEnemy*, putrecs, WriteEnemyOams) en la sala y en la pelea grabada (`in_z2.txt` + `tools/compare/X_in.txt`, la

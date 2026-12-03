@@ -392,6 +392,7 @@ static uint8 wall_on, wall_pend, kq_r, kq_w, kq_conv;
 static uint8 mouth_cur, mouth_pend;     /* cuadro de la boca de Kraid que está en la VRAM / por subir (1 + cuadro; 0: ninguno) */
 static void kq_frame(void);
 static void kq_vblank(void);
+uint8 zebes_obj_whole(void) { return zo && !zo->stream; }
 static void frz_setup(void) {             /* al entrar a la sala: el depósito de los congelados o de los objetos */
   if (zo && zo->stream) {
     /* (Kraid: + 3200, su sala no tiene líquido; las demás, como Draygon con su agua: + 1024, libre sin la cola de Kraid

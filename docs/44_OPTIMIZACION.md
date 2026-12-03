@@ -141,3 +141,20 @@ devuelve 0 y cada pieza busca su clave (`zebes_obj_draw`) y arma sus sprites. Sp
    grandes (como Ceres) solo si hace falta por el límite de sprites por línea: necesita tiles nuevos.
 4. Verificación: zcover + `zmiss.py` (ninguna clave nueva sin convertir), lado a lado en B32E, A98D, CD13.
 Esperado: la mayor parte del ~12 % de Ridley, y algo en Phantoon, Draygon y el Torizo dorado.
+
+**Hecho (2026-12-03)**: `mkzobj.py` lee las líneas `enemyext` del registro de dibujo (sin el destello 0000 ni el
+congelado 0C00; `zmiss.py` las saca de zcover: 174 nuevas en `zdraw.log`) y, después de convertir las piezas, arma
+cada spritemap extendido con los registros de sus piezas desplazados (sin los trozos 0xFFFE); si falta alguna pieza o
+la clave choca, no va. No en las salas por cuadro (`STREAM_ROOMS`: Kraid, Draygon, Mother Brain; base 0), y
+`zebes_obj_whole()` evita buscarlos allí (no llenan la zcache). Resultado: 174 de 181 armados (Spore Spawn 4 de 11).
+`WriteEnemyOams` dibuja el entero cuando está y, si el enemigo no usa trozos del BG2 (0x8000), termina; si no, pieza
+por pieza como antes. Ojo: `make_data.sh` manda la salida de error de `mkzebes.py` a /dev/null; el aviso
+"spritemaps extendidos enteros: n de m" se ve corriéndolo a mano sobre una copia de `res/gen/engine`.
+- Imagen: Ridley (B32E, `ridley_in.txt`, 5942 cuadros) igual cuadro a cuadro con y sin el entero.
+- Cuadros perdidos (`todas.sh`, sin / con): Spore Spawn 9DC7 44 / 21, A521 31 / 22, Ridley B32E 157 / 128, Phantoon
+  CD13 115 / 127, B62B 30 / 39; los demás iguales o salas por cuadro, que no lo usan (Kraid 152 / 168 y Draygon
+  557 / 30 cambian solo por la disposición del código: ninguna de las dos versiones dibuja enteros allí).
+  Phantoon pierde de verdad (apagado solo en CD13 vuelve a 116); no es por piezas fuera de la pantalla (dibujar el
+  entero solo con todas adentro empeora: 132). Pendiente: ver qué le cuesta (¿más claves distintas en la zcache
+  de 64?) o no armar los de CD13.
+- Regresión: las mismas diferencias que main desde el cuadro 10083 (Ceres 461, Zebes 908).

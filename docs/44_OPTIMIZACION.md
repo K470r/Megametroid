@@ -251,6 +251,13 @@ repiten.
    Brain 182108 -> 178847 (-1,8 %), Crocomire 155598 -> 153458 (-1,4 %), Kraid -0,8 %, Ridley -0,4 %, Botwoon
    -0,4 %, el resto -0,1 a -0,2 %; ninguno peor. Regresión: Ceres 459, Zebes 906 desde el cuadro 10083.
 
+5. **`EnemyMain`**: la caché de la IA se indexa con el enemigo del bucle (un desplazamiento y una máscara) y la
+   comprobación de pantalla y la cola de dibujo leen `cur_enemy_index` una sola vez (el original la vuelve a leer
+   ahí: se respeta). Medido (`bw1` / `em1`): Kraid y Mother Brain -0,3 %, Phantoon -0,2 %, el resto -0,0 a -0,1 %.
+   `host/check` con la pelea de Crocomire: las mismas 6 diferencias de antes (cambios de sala).
+   Lo que queda en `EnemyMain` es repartido (choques de los enemigos de varias cajas, instrucciones): poco más que
+   sacar sin rehacerlo entero.
+
 Lo que sigue (por peso): `EnemyMain` (en Kraid 13,8 mil ciclos por cuadro con ~8 enemigos: casi todo es el bucle
 mismo, ~775 ciclos por enemigo, y las instrucciones de los enemigos), `HdmaObjectHandler`, proyectiles (`md_draw_eprojs_asm`,
 `EprojRunAll`), estelas de las explosiones de Samus (`DrawPlayerExplosions2`, ~6,7 mil ciclos en Botwoon), la onda de

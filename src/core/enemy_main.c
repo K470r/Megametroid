@@ -778,15 +778,14 @@ void SamusProjectileInteractionHandler(void) {  // 0xA09785 (los disparos contra
 }
 
 /* ------------------------------------------------------------------ cuadro de los enemigos ($A0:8FD4) */
-static uint16 EnemyWithNormalSpritesIsOffScreen(void) {  // 0xA0ADE7
-  EnemyData *E = gEnemyData(cur_enemy_index);
+static inline uint16 EnemyWithNormalSpritesIsOffScreen(const EnemyData *E) {  // 0xA0ADE7
   return (int16)(E->x_width + E->x_pos - layer1_x_pos) < 0 || (int16)(E->x_width + layer1_x_pos + 256 - E->x_pos) < 0 ||
          (int16)(E->y_pos + 8 - layer1_y_pos) < 0 || (int16)(layer1_y_pos + 248 - E->y_pos) < 0;
 }
 
-static void DrawOneEnemy(void) {  // 0xA09423
-  uint16 l = gEnemyData(cur_enemy_index)->layer & 7;
-  enemy_drawing_queue[(uint16)(enemy_drawing_queue_sizes[l] + kEnemyLayerToQueuePtr[l] - kEnemyLayerToQueue_0) >> 1] = cur_enemy_index;
+static inline void DrawOneEnemy(const EnemyData *E, uint16 ci) {  // 0xA09423
+  uint16 l = E->layer & 7;
+  enemy_drawing_queue[(uint16)(enemy_drawing_queue_sizes[l] + kEnemyLayerToQueuePtr[l] - kEnemyLayerToQueue_0) >> 1] = ci;
   enemy_drawing_queue_sizes[l] += 2;
 }
 
@@ -938,7 +937,8 @@ void EnemyMain(void) {  // 0xA08FD4
           /* la IA de este lugar ya resuelta (docs/60: RAM del plan): mismo enemigo y mismo bit -> la misma función;
              si no, la definición y CallEnemyAi, y se guarda si es una traducida (no los casos del switch ni el
              gancho, que se deciden en cada llamada) */
-          AiSlot *S = &ai_slot[cur_enemy_index >> 6];
+          _Static_assert(sizeof(AiSlot) == 8, "AiSlot: 8 bytes");
+          AiSlot *S = (AiSlot *)((uint8 *)ai_slot + ((v1 >> 3) & 0x1F8));   /* (la caché: cualquier lugar fijo sirve) */
           if (S->fn && S->ptr == E->enemy_ptr && S->bits == v6 && S->bank == E->bank) {
             if (S->fn != port_nop_v) S->fn();
           } else {
@@ -963,8 +963,12 @@ void EnemyMain(void) {  // 0xA08FD4
       }
       if ((E->extra_properties & 1) && (E->flash_timer == 1 || E->frozen_timer == 1))
         nt_unimpl("EnemyDeathAnimation");
-      if (((E->extra_properties & 4) || !EnemyWithNormalSpritesIsOffScreen()) && !(E->properties & 0x300))
-        DrawOneEnemy();
+      {
+        uint16 ci = cur_enemy_index;                     /* (el original la vuelve a leer aquí: una vez) */
+        EnemyData *Ec = gEnemyData(ci);
+        if (((E->extra_properties & 4) || !EnemyWithNormalSpritesIsOffScreen(Ec)) && !(E->properties & 0x300))
+          DrawOneEnemy(Ec, ci);
+      }
 LABEL_32:
       if (E->flash_timer && !(debug_time_frozen_for_enemies | time_is_frozen_flag)) {
         if (sign16(--E->flash_timer - 8))

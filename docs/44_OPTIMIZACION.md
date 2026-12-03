@@ -211,3 +211,41 @@ por pieza como antes. Ojo: `make_data.sh` manda la salida de error de `mkzebes.p
   (1 a 3 por cuadro) y el borde del círculo de la explosión de Ceres (ya en la regresión).
 - Regresión: las mismas diferencias que main desde el cuadro 10083 (Ceres 463, Zebes 910).
 - `perfil.sh` entraba a la sala antes de tiempo (11700 en vez de 11800 de `todas.sh`): medía siempre lo mismo.
+
+## Punto 7, tanda del 2026-12-03 (`jefes.sh`, ciclos de trabajo por cuadro del motor)
+
+Tres cambios, medidos con `tools/perf/jefes/jefes.sh` (base `base1203b` / después `wc1`):
+1. **Draygon, la tabla de alturas del BG2** (`draygon_bg2`, md_engine.c): la tabla `rot_h` se rellenaba entera en
+   cada cuadro y se subía por DMA aunque fuera la misma. Ahora se compara con la tabla misma (el valor de arriba, el
+   del tramo y sus bordes; un byte de banderas `rot_hf`, la RAM de la partida no da para más) y, si es igual y ya se
+   mostró, ni se rellena ni se sube. Lo demás que usa `rot_h` (círculo de la bomba, cielo, onda de Phantoon, giro)
+   borra la marca.
+2. **Spritemaps extendidos** (`WriteEnemyOams`): las entradas (x, y, spritemap) se leen por palabras con el giro de
+   bytes (`nt_le16_al`); si la tabla está en dirección impar (Draygon, Phantoon), cuatro palabras alineadas dan las
+   tres. Comprobado con un modo de prueba que lee de las dos formas: 0 diferencias (Mother Brain 27298 piezas pares,
+   Draygon 23725 impares, Phantoon 28712 impares, Crocomire 37977 pares).
+3. **`WriteColorsToPalette` / `WriteColorsToTargetPalette`** escritas a mano en enemy_main.c (salen de port_gen.c):
+   leen el banco directo y solo marcan la paleta sucia si el color cambió. Es lo que más ayuda a Mother Brain.
+
+| jefe | antes | después | | cuadros perdidos |
+|---|---|---|---|---|
+| Torizo | 122289 | 122090 | -0,2 % | |
+| Spore Spawn | 116095 | 116128 | 0 | |
+| Kraid | 150924 | 150400 | -0,3 % | |
+| Crocomire | 156911 | 155598 | -0,8 % | 943 -> 909 |
+| Phantoon | 142819 | 142412 | -0,3 % | |
+| Botwoon | 165062 | 165102 | 0 | |
+| Draygon | 191690 | 187976 | -1,9 % | 2999 -> 2825 |
+| Torizo dorado | 152055 | 151701 | -0,2 % | |
+| Ridley | 184741 | 184735 | 0 | |
+| Mother Brain | 196343 | 182108 | -7,3 % | 4278 -> 3389 |
+
+Imagen: las peleas comparadas cuadro a cuadro, solo diferencias de tiempo (paridad del destello, el cuerpo que se
+sube por partes, la línea 33 del marcador). Regresión: Ceres 460, Zebes 907 desde el cuadro 10083, como antes.
+Descartado: recortar las escrituras de color del líquido (`md_hint_lq`, ~127 por cuadro en Ridley): solo ~10 % se
+repiten.
+
+Lo que sigue (por peso): `nt_bank_w`/`BW_A9`, `EnemyMain`, `HdmaObjectHandler`, proyectiles (`md_draw_eprojs_asm`,
+`EprojRunAll`), estelas de las explosiones de Samus (`DrawPlayerExplosions2`, ~6,7 mil ciclos en Botwoon), la onda de
+Phantoon y el choque de enemigos con bloques. Y, aparte, el parpadeo de las garras de Crocomire (docs/59): la subida
+atómica de la caché del cuerpo se pasa del vblank.

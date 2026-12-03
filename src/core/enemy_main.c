@@ -40,6 +40,30 @@ static inline const uint8 *BankBase(uint8 bank) {
 /* palabra de cualquier banco de datos ya preparado (RomPtrWithBank del decomp: WriteColorsToPalette $A9:D2E4) */
 uint16 nt_bank_w(uint8 bank, uint16 a) { return BankW(bank, a); }
 
+/* $A9:D2E4 / D2F6, a mano (traducidas, cada color eran dos llamadas, nt_bank_w y nt_pal_dirty: Mother Brain las
+   llama muchas veces por cuadro, ~5 % del cuadro; docs/44). Solo se avisan los colores que cambian: la Genesis rehace
+   los avisados, y uno igual queda igual */
+void WriteColorsToPalette(uint16 k, uint8 db, uint16 j, uint16 a) {  // 0xA9D2E4
+  const uint8 *b = BankBase(db);
+  uint16 n = a;
+  do {
+    uint8 i = (uint8)(k >> 1);
+    uint16 v = BANKB_W(b, j);
+    if (palette_buffer[i] != v) { palette_buffer[i] = v; nt_pal_dirty(i, i); }
+    k += 2;
+    j += 2;
+  } while (--n);
+}
+void WriteColorsToTargetPalette(uint8 db, uint16 k, uint16 j, uint16 a) {  // 0xA9D2F6
+  const uint8 *b = BankBase(db);
+  uint16 n = a;
+  do {
+    target_palettes[k >> 1] = BANKB_W(b, j);
+    k += 2;
+    j += 2;
+  } while (--n);
+}
+
 /* Definición de enemigo por su dirección: búsqueda binaria (mkdata.py los deja ordenados), con una caché de las
    últimas: el bucle de enemigos la pide muchas veces por cuadro y con todos los enemigos de Zebes la búsqueda son
    8 pasos (en la Genesis se notaba en la pelea con Ridley). */
@@ -982,6 +1006,42 @@ static void WriteEnemyOams(void) {  // 0xA0944A
     const uint8 *bb_ = BankBase(E->bank);
     uint16 n = (uint8)RW(E->spritemap_pointer);       /* el original lee un byte */
     uint16 ep = E->spritemap_pointer + 2;
+    /* las piezas son de 8 bytes: si la primera cae en una dirección par de la copia del banco, todas; entonces cada
+       palabra del SNES es una lectura de palabra y un giro de bytes (en vez de dos lecturas de byte; docs/44) */
+    const uint8 *q = bb_ + (uint16)(ep - 0x8000);
+    if (!((uintptr_t)q & 1)) {
+      do {
+        uint16 sm = nt_le16_al(q + 4);
+        uint16 x = x2 + nt_le16_al(q), y = y2 + nt_le16_al(q + 2);
+        if (RW(sm) == 0xFFFE) {
+          if (E->extra_properties & 0x8000)
+            ProcessExtendedTilemap(E->bank, sm);
+        } else if (!whole && !((x + 128) & 0xFE00) && !((y + 128) & 0xFE00)) {
+          DrawEnemySpritemap(E->bank, sm, x, y, palette_index, E->vram_tiles_index);
+        }
+        q += 8;
+      } while (--n);
+      return;
+    }
+#ifdef NT_SSF2
+    {  /* (impar: las palabras en q - 1, q + 1, q + 3, q + 5 tienen los 6 bytes; cada valor, el byte bajo de una con el
+          alto de la siguiente: cuatro lecturas de palabra por pieza) */
+      const uint16 *w = (const uint16 *)(q - 1);
+      do {
+        uint16 A = w[0], B = w[1], C = w[2], D = w[3];
+        uint16 sm = (uint16)((C & 0xFF) | (D & 0xFF00));
+        uint16 x = x2 + (uint16)((A & 0xFF) | (B & 0xFF00)), y = y2 + (uint16)((B & 0xFF) | (C & 0xFF00));
+        if (RW(sm) == 0xFFFE) {
+          if (E->extra_properties & 0x8000)
+            ProcessExtendedTilemap(E->bank, sm);
+        } else if (!whole && !((x + 128) & 0xFE00) && !((y + 128) & 0xFE00)) {
+          DrawEnemySpritemap(E->bank, sm, x, y, palette_index, E->vram_tiles_index);
+        }
+        w += 4;
+      } while (--n);
+      return;
+    }
+#endif
     do {
       uint16 sm = RW(ep + 4);
       uint16 x = x2 + RW(ep), y = y2 + RW(ep + 2);

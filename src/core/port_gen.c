@@ -49,6 +49,8 @@ NT_BOSS void sub_A6DC13(uint16 j, uint16 r18, uint16 r20, uint16 r22);
 void sub_88E487(uint16 v0, uint16 r22);
 void sub_88DF34(void);
 uint8 sub_82DAF7(uint16 a);
+void WriteColorsToTargetPalette(uint8 db, uint16 k, uint16 j, uint16 a);
+void WriteColorsToPalette(uint16 k, uint8 db, uint16 j, uint16 a);
 NT_BOSS CoroutineRet UnpauseHook_Kraid_IsDead(void);
 NT_BOSS CoroutineRet UnpauseHook_Kraid_IsAlive(void);
 uint16 SuitDamageDivision(uint16 a);
@@ -2742,8 +2744,6 @@ NT_BOSS void MotherBrain_HandlePalette(void);
 NT_BOSS void MotherBrain_SetupBrainNormalPal(void);
 NT_BOSS void MotherBrain_SetupBrainPalForLaser(void);
 NT_BOSS void MotherBrain_HandleBrainPal(void);
-void WriteColorsToPalette(uint16 k, uint8 db, uint16 j, uint16 a);
-NT_BOSS void WriteColorsToTargetPalette(uint8 db, uint16 k, uint16 j, uint16 a);
 NT_BOSS void DeadTorizo_Init(void);
 NT_BOSS void CallDeadTorizoFuncA(uint32 ea);
 NT_BOSS void DeadTorizo_Main(void);
@@ -32175,22 +32175,6 @@ NT_BOSS void MotherBrain_HandleBrainPal(void) {  // 0xA9D206
       }
     }
   }
-}
-void WriteColorsToPalette(uint16 k, uint8 db, uint16 j, uint16 a) {  // 0xA9D2E4
-  int n = a;
-  do {
-    { palette_buffer[k >> 1] = nt_bank_w(db, j); nt_pal_dirty((uint8)(k >> 1), (uint8)(k >> 1)); }
-    k += 2;
-    j += 2;
-  } while (--n);
-}
-NT_BOSS void WriteColorsToTargetPalette(uint8 db, uint16 k, uint16 j, uint16 a) {  // 0xA9D2F6
-  int n = a;
-  do {
-    target_palettes[k >> 1] = nt_bank_w(db, j);
-    k += 2;
-    j += 2;
-  } while (--n);
 }
 NT_BOSS void DeadTorizo_Init(void) {  // 0xA9D308
   for (int i = 4094; i >= 0; i -= 2)

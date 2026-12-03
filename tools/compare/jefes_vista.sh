@@ -10,7 +10,7 @@
 # Uso: jefes_vista.sh jefe [jefe...]    (jefes de jefes.sh; motherbrain y crocomire no: su muerte es otra cosa)
 #   VIDA (1), POKE_N (cuadro de la entrada; por omisión 600 después del salto), DESDE (13500: primer cuadro de la
 #   consola de la Genesis capturado), N (3000 cuadros de la consola), PASO (6), EXTRA (más -D para la Genesis),
-#   HLX (más variables para hlref, p. ej. "HL_POKE_AT=...")
+#   HLX (más variables para hlref, p. ej. "HL_POKE_AT=..."), PATF (otra entrada en lugar de la del jefe)
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd $ROOT; [ -f work/inputs/env.sh ] && . work/inputs/env.sh
 J=$(sed -n '/^JEFES="/,/"$/p' tools/perf/jefes/jefes.sh | sed 's/^JEFES="//; s/"$//')
@@ -31,6 +31,8 @@ FIN
     gen:*) echo "4000 -" > $W/in.pat ;;
     *) cp tools/compare/$PAT $W/in.pat ;;
   esac
+  [ -n "$PATF" ] && cp $PATF $W/in.pat           # (PATF: otra entrada para el jefe)
+  echo "8000 -" >> $W/in.pat                       # (que las dos sigan después del patrón: el SNES para al acabar)
   cat tools/snes_ref/ceres_bot/in_z2.txt $W/in.pat > $W/in.txt
   # la vida: en los -D de la Genesis se suma a MD_TEST_POKES (o se agrega)
   P="{$PN,0xF8C,$VIDA}"

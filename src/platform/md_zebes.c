@@ -1375,18 +1375,6 @@ void zebes_sky_lines(uint16 *h, uint16 ax, uint16 ay) {
 uint8 zebes_obj_on(void) { return md_zebes; }   /* (el rayo va siempre en la línea 3 debajo del HUD) */
 /* jefe de colores propios (mkzobj.BOSS_LINE): sus objetos usan la línea 1 de la CRAM */
 uint8 zebes_boss_line(void) { return md_zebes && zo && zg && zg->npal == 1; }
-/* después del destello: solo los colores del SNES de los que sale la línea 1 (nt_pal_all reconvertía toda la paleta y
-   ese cuadro la línea 3 de los objetos salía con los colores base de la sala: las garras de Crocomire verdes) */
-void zebes_boss_line_dirty(void) {
-  uint8 lo = 0xFF, hi = 0;
-  for (uint16 i = 17; i < 32; i++) {
-    uint8 s = zsrc[i];
-    if (s == 0xFF) continue;
-    if (s < lo) lo = s;
-    if (s > hi) hi = s;
-  }
-  if (lo <= hi) nt_pal_dirty(lo, hi);
-}
 
 /* colores de los objetos: de palette_buffer, como los demás (cada cuadro: son 12) */
 static const uint16 *zobj_srcp[15];            /* de dónde sale cada color (zobj_src_prepare) */

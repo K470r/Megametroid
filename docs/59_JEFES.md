@@ -1069,3 +1069,21 @@ lado) para no gastar miles de cuadros. Se ve igual que en el SNES (cuerpo, brazo
   la imagen.
 - Regresión (con el límite probado): las mismas diferencias que main desde el cuadro 10083 (Ceres 462, Zebes 908; ver
   docs/44).
+
+**Mother Brain** (`VIDA=- HLPOKE="9C6:63,9C8:63,9CA:63,9CC:63,9CE:63,9D0:63,9D2:2,D820:4" HLX="HL_WARP_ALIGN=1
+HL_POKE_AT=1800:FCC:12C,8450:FCC:64,8450:9C2:3E7" N=16500 PASO=60 DESDE=13500 sh tools/compare/jefes_vista.sh
+motherbrain`): las fases 1 a 3, el rayo arco iris, la bebé (llega, chupa, el destello blanco, muere), el hiperrayo,
+la muerte (cerebro en la lava, cadáver) y la huida se ven como en el SNES. El destello blanco de la bebé cae a veces en
+el cuadro par en una y en el impar en la otra (no es un fallo). El contador de la huida está en su lugar.
+- **Arreglado: los restos de la puerta que explota** al empezar la huida (proyectil $86:CB21, spritemaps $8D:969B-96CC)
+  salían como una columna de anillos grandes. `MotherBrain_Phase3_Death_16_StartEscape` sube con
+  `ProcessSpriteTilesTransfers` la tabla $A9:902F ($AB:F400 -> tiles 0x100-0x11F) y la conversión los tomaba con la VRAM
+  de la carga de la sala (el cuerpo). Ahora `mkzobj.EPROJ_VRAM_COPIES` convierte los proyectiles que usan esos tiles con
+  la VRAM de después de la copia (lo vio un volcado de la VRAM del SNES con `HL_VRAM` en el cuadro de la huida).
+- Pendiente (colores): esos restos son rojo oscuro en el SNES (la paleta 1 de sprites, que la misma función cambia a
+  `kMotherBrainPalette_5`) y en la Genesis salen amarillentos: van en la línea de los objetos y sus índices se juntan
+  con otros. Llevarlos a la línea del jefe (donde 145-159 son de BOSS_KEEP) no sirve: en la huida los colores 1 y 3 de
+  esa línea son los del texto TIME BOMB SET (`zebes_esc_text_on`) y salían verde lima (probado y deshecho).
+- Pendiente (colores): los anillos de las explosiones (DustCloudExplosion, paleta 5: 209-215) son amarillos y morados en
+  el SNES y en la Genesis más grises/oliva: en la línea de los objetos de esa sala el amarillo (210, 211) se junta con
+  242 y el marrón (212, 215) con 248/249 (`MM_ZOBJ_REP`); con todo lo de la pelea no hay lugares para ellos.

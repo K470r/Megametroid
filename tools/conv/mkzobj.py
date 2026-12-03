@@ -644,6 +644,38 @@ CODE_VRAM_LISTS = {0xA98D: (0xA4E14A, 0xA4E158, 0xA4E1CC)}
 PHASE_SETS = {0xA99F: (0x1A99F, 0xADA600)}
 
 
+# proyectiles que usan tiles que el código del jefe sube por la cola de VRAM (ProcessSpriteTilesTransfers $A9:C5BE: tablas
+# de (tamaño, origen largo, destino en palabras) terminadas en 0). Mother Brain: al empezar la huida
+# (MotherBrain_Phase3_Death_16_StartEscape) sube $AB:F400 a los tiles 0x100-0x11F, los de los restos de la puerta que
+# explota ($8D:969B-96CC); sin la copia salían con los tiles del cuerpo de la carga (anillos grandes)
+EPROJ_VRAM_COPIES = {0xDD58: 0xA9902F}
+
+
+def eproj_vram_copies(rom, room, keys):
+    a, cps = EPROJ_VRAM_COPIES[room], []
+    while rom.w(a):
+        cps.append((rom.w(a + 2) | rom.d[rom.off(a + 4)] << 16, rom.w(a), rom.w(a + 5)))
+        a += 7
+    cps = tuple(cps)
+    hit = {(dst - SNES_OBJ_BASE) // 16 + j for (_, size, dst) in cps for j in range(size // 32)}
+    out = {}
+    for k_ in keys:
+        if k_[0] != "p":
+            continue
+        sm = 0x8D0000 | int(k_[1], 16)
+        n = rom.w(sm)
+        if not 1 <= n <= 64:
+            continue
+        ts = set()
+        for i in range(n):
+            b = rom.bytes(sm + 2 + 5 * i, 5)
+            t = b[3] | (b[4] & 1) << 8
+            ts |= {t, t + 1, t + 16, t + 17} if b[1] & 0x80 else {t}
+        if ts & hit:
+            out[k_] = cps
+    return out
+
+
 def code_vram_parts(rom, room):
     """spritemaps de las piezas de las tablas (spritemaps extendidos: n, y n x (x, y, spritemap, caja)) que muestran
     las listas de CODE_VRAM_LISTS; la lista se recorre de a (tiempo, tabla) y las instrucciones (>= 0x8000) se saltan
@@ -1496,6 +1528,9 @@ def build(rom_path, log_paths, states, frozen=None):
         if room in CODE_VRAM_KEYS:                # (copias que hace el código del enemigo: el decomp, CODE_VRAM_KEYS)
             kc = dict(kc or {})
             kc.update(code_vram_copies(rom, room, k))
+        if room in EPROJ_VRAM_COPIES:             # (proyectiles con tiles que el jefe sube a mitad de la pelea)
+            kc = dict(kc or {})
+            kc.update(eproj_vram_copies(rom, room, k))
         if k & TIMER_KEYS:                        # (el contador, con sus tiles)
             kc = dict(kc or {})
             kc.update({tk: TIMER_COPIES for tk in TIMER_KEYS})

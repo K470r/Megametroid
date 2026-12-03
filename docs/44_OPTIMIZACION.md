@@ -115,6 +115,18 @@ mismo; después `nt_enemy_bg2_transfer` suma cada fila y solo sube las que cambi
    (`lado_a_lado.sh`) y con `host/check` (estado igual al del SNES).
 Esperado: la mayor parte del 15 % de Crocomire en los cuadros en que la boca no se mueve.
 
+**Hecho (2026-12-03)**: `ProcessExtendedTilemap` anota la secuencia del cuadro (hasta 4 trozos de un banco; Crocomire
+llega a 4) en 12 bytes (la RAM de la partida está justa: la ROM de prueba no entraba con más). Si coincide con la del
+cuadro anterior, no copia; `ext_tilemap_frame_end` (en `QueueEnemyBG2TilemapTransfers`) pregunta a la plataforma si
+las filas que se suman son las subidas (`nt_enemy_bg2_unchanged`): si sí, no hay nada que subir; si no, rehace la
+secuencia en orden y sube como siempre. En el PC no se sabe lo subido: salta y rehace siempre (así se prueba el rehacer).
+- PC: `zcover` en las 8 salas de jefes, 3000 cuadros cada una: registro idéntico byte a byte al de antes.
+- Genesis: la pelea con Crocomire (entrada de work/croco), imagen por cuadro del motor contra la versión anterior:
+  igual salvo 27 cuadros con 1-17 líneas del borde de la lava (líneas 190-222, la interrupción horizontal: depende del
+  momento exacto, docs/41) al empezar; del cuadro 13041 al 18490, idéntica.
+- Cuadros perdidos: Crocomire 216 -> 165, Kraid 166 -> 153; el resto igual (Phantoon cambia los trozos casi en cada
+  cuadro). La sala 235 del visor (DA60) se rompe a los ~420 cuadros también en la versión anterior: su cifra no sirve.
+
 ### Punto B: cuerpos de varias piezas preparados de antemano en Zebes
 
 En Ceres (`mkmd.py`, claves de tipo 7) el cuerpo de Ridley se dibuja de una vez. En Zebes `DrawEnemyExtSpritemap`

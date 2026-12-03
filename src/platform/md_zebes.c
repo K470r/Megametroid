@@ -1142,6 +1142,28 @@ static void bb_convert(uint16 n, uint32 rows) {   /* rows: filas (de 32) que cam
   map_page(lp);
 }
 
+/* (docs/44, punto A) sin copiar el cuerpo de este cuadro: tilemap_stuff tiene las filas que subió? (si no se puede
+   saber, 0: el motor rehace la copia). nt_enemy_bg2_covers: las primeras rows filas entran en las que se suman. */
+static uint16 bb_words(void) {
+  uint16 n = enemy_bg2_tilemap_size >> 1;
+  return n > BB_MAX ? BB_MAX : n;
+}
+uint8 nt_enemy_bg2_covers(uint8 rows) {
+  return md_zebes && zbb && rows <= (bb_words() >> 5);
+}
+uint8 nt_enemy_bg2_unchanged(void) {
+  if (!md_zebes || !zbb || bb_hide || !bb_ever || bb_redo) return 0;
+  uint16 n = bb_words();
+  if (bb_sum != n) return 0;
+  const uint32 *t = (const uint32 *)tilemap_stuff;
+  for (uint16 r = 0; r < (n >> 5); r++) {
+    uint32 s1 = r, s2 = 0;
+    for (uint16 i = 0; i < 16; i++) { s1 += *t++; s2 += s1; }
+    if ((s2 ^ (s1 << 16 | s1 >> 16)) != bb_rsum[r]) return 0;
+  }
+  return 1;
+}
+
 void nt_enemy_bg2_transfer(void) {
   if (!md_zebes || !zbb || bb_hide) return;
   uint16 n = enemy_bg2_tilemap_size >> 1;

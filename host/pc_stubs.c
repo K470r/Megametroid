@@ -89,6 +89,9 @@ void nt_enemy_vram_copy(uint32_t src, uint16_t dst) { (void)src; (void)dst; }
    (tamaño, origen, destino), por sala: mkzebes.py arma con ellas los tiles y el plano B de los cuerpos (docs/59) */
 static unsigned char bg2_seen[0x10000 / 8]; static unsigned bg2_room;
 static void bg2_reset(void) { if (bg2_room != room_ptr) { bg2_room = room_ptr; memset(bg2_seen, 0, sizeof bg2_seen); } }
+/* (en el PC no se sabe qué se subió: se salta como en la Genesis y la copia saltada se rehace siempre, docs/44) */
+uint8 nt_enemy_bg2_unchanged(void) { return 0; }
+uint8 nt_enemy_bg2_covers(uint8 rows) { (void)rows; return 1; }
 void nt_enemy_bg2_transfer(void) {
   if (!dl()) return;
   bg2_reset();

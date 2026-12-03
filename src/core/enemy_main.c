@@ -115,7 +115,25 @@ void CallEnemyAi(uint8 bank, uint16 f) {
 /* tilemap de un spritemap extendido (0xFFFE): bloques (destino en la RAM, palabras, datos) hasta 0xFFFF, casi siempre
    en tilemap_stuff (7E:2000, el BG2 de los jefes grandes: Phantoon, Draygon, Crocomire); la NMI lo sube a la VRAM
    (QueueEnemyBG2TilemapTransfers; en la Genesis, la plataforma) */
-void ProcessExtendedTilemap(uint8 db, uint16 r22) {  // 0xA096CA
+/* Genesis (docs/44, punto A): el jefe copia casi siempre los mismos trozos (Crocomire: ~1000 palabras por cuadro).
+   Si la secuencia de trozos (banco, spritemap) del cuadro es la del anterior, la copia daría lo mismo que ya hay,
+   salvo que otro código haya escrito en tilemap_stuff entre medio (Crocomire_Func_57; Ridley lo usa como variables).
+   Entonces no se copia, y en QueueEnemyBG2TilemapTransfers (entre el dibujo y la subida no corre nada) la plataforma
+   compara las filas con las que subió (nt_enemy_bg2_unchanged): si alguna cambió, se rehace la secuencia entera.
+   Solo con trozos que caen enteros en las filas que la plataforma suma. */
+#define EXT_SEQ 4                                 /* (Crocomire copia hasta 4 trozos por cuadro, Phantoon 2) */
+/* (la RAM de la partida está justa, docs/60: 12 bytes. Una sola lista: la del cuadro anterior se pisa al comparar;
+   los lugares de más quedan en 0. Un solo banco por cuadro: con trozos de dos bancos no se salta) */
+static struct {
+  uint16 sm[EXT_SEQ];
+  uint8 bank, n, fl;
+  uint8 rows;                                     /* filas de 32 palabras que tapa lo copiado en este cuadro */
+} ext;
+#define EXT_DIFF 1                                /* (ext.fl) la secuencia ya se apartó de la del cuadro anterior */
+#define EXT_SKIPPED 2                             /* se saltó algún trozo */
+#define EXT_OUT 4                                 /* algún trozo no se puede saltar el próximo cuadro */
+#define EXT_PREV_OK 8                             /* la secuencia anterior se puede volver a saltar */
+static void ext_copy(uint8 db, uint16 r22) {
   /* (la copia del banco una vez: Crocomire copia ~1000 palabras por cuadro; las que van a tilemap_stuff, con lectura de
      palabra y vuelta de bytes cuando la dirección es par, sin mirar el banco en cada una) */
   const uint8 *b = BankBase(db);
@@ -137,9 +155,11 @@ void ProcessExtendedTilemap(uint8 db, uint16 r22) {  // 0xA096CA
       } else {
         for (uint16 i = 0; i < n; i++) { uint8 lo = s[2 * i], hi = s[2 * i + 1]; __asm__("" : "+d"(hi)); t[i] = (uint16)(lo | hi << 8); }
       }
+      { uint8 r = (uint8)((o + 2 * n + 63) >> 6); if (r > ext.rows) ext.rows = r; }
       p += 2 * n;
       continue;
     }
+    ext.fl |= EXT_OUT;                            /* (fuera de tilemap_stuff o por palabras sueltas: sin saltar) */
     for (uint16 i = 0; i < n; i++, p += 2, dst += 2) {
       uint16 w = BANKB_W(b, p);
       if ((uint16)(dst - 0x2000) < 0x1000)
@@ -148,7 +168,41 @@ void ProcessExtendedTilemap(uint8 db, uint16 r22) {  // 0xA096CA
         nt_ram_set_w(dst, w);
     }
   }
+}
+
+void ProcessExtendedTilemap(uint8 db, uint16 r22) {  // 0xA096CA
+  uint8 i = ext.n;
+  if (i >= EXT_SEQ || (i && db != ext.bank)) {    /* (más trozos que lugares u otro banco: sin saltar; lo saltado se
+                                                     copia ya, en orden, porque al final no se podría rehacer) */
+    if (ext.fl & EXT_SKIPPED)
+      for (uint8 j = 0; j < i; j++) ext_copy(ext.bank, ext.sm[j]);
+    ext.fl = (ext.fl & ~EXT_SKIPPED) | EXT_DIFF | EXT_OUT;
+    ext_copy(db, r22);
+  } else if (!(ext.fl & EXT_DIFF) && (ext.fl & EXT_PREV_OK) && ext.sm[i] == r22 && ext.bank == db) {
+    ext.fl |= EXT_SKIPPED;                        /* (lo saltado está en las filas que suma la plataforma) */
+    ext.n++;
+  } else {
+    ext.fl |= EXT_DIFF;
+    ext.sm[i] = r22; ext.bank = db; ext.n++;
+    ext_copy(db, r22);
+  }
   ++nmi_flag_bg2_enemy_vram_transfer;
+}
+
+/* (QueueEnemyBG2TilemapTransfers) los trozos saltados: rehacer la secuencia si tilemap_stuff no es lo que se subió
+   (devuelve 1 si quedó igual a lo subido: no hay nada que subir); después, esta secuencia pasa a ser la anterior */
+uint8 ext_tilemap_frame_end(uint8 transfer) {
+  uint8 same = 0;
+  if ((ext.fl & EXT_SKIPPED) && !(transfer && (same = nt_enemy_bg2_unchanged()))) {
+    for (uint8 i = 0; i < ext.n; i++) ext_copy(ext.bank, ext.sm[i]);
+  }
+  for (uint8 i = ext.n; i < EXT_SEQ; i++) ext.sm[i] = 0;   /* (0: ningún spritemap; el cuadro que sigue no salta ahí) */
+  /* (lo saltado vale lo de la vez que se copió: las filas que tapa siguen siendo las de entonces) */
+  if (!(ext.fl & EXT_PREV_OK) || (ext.fl & EXT_DIFF)) ext.fl = (ext.fl & ~EXT_PREV_OK) |
+      (ext.n && !(ext.fl & EXT_OUT) && nt_enemy_bg2_covers(ext.rows) ? EXT_PREV_OK : 0);
+  ext.fl &= EXT_PREV_OK;
+  ext.n = 0; ext.rows = 0;
+  return same;
 }
 
 /* ------------------------------------------------------------------ carga ($A0:8A1E) */

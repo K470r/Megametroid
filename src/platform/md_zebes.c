@@ -166,11 +166,18 @@ static void bc_reset(void) {
   memset(bc_next, 0, BC_B);
   bc_npend = 0; bc_rr = 0; bc_atomic = 0;
 }
+int16 md_vb_lines_left(void);
+/* (sin max = BC_N, todo junto) hasta que queden BC_VB_KEEP líneas del vblank: si la DMA se pasa a la imagen va unas
+   diez veces más lenta y el vblank se comía el cuadro (Crocomire: hasta 7 cuadros; sin las interrupciones de línea,
+   los enemigos con los colores del HUD). Lo que falta, el cuadro siguiente: las filas esperan a sus tiles */
+#define BC_VB_KEEP 20
 static void bc_vblank(uint16 max) {               /* tiles pendientes de la caché (desde la ROM, página de los jefes) */
   uint8 lp = md_cur_page;
   map_page(ZEBES_BOSS_PAGE);
+  uint8 lim = max != BC_N, chk = 0;
   for (uint16 s = 0; s < BC_N && bc_npend && max; s++)
     if (bc_pend[s >> 3] & (1 << (s & 7))) {
+      if (lim && !(chk++ & 7) && md_vb_lines_left() < BC_VB_KEEP) break;
       bc_pend[s >> 3] &= ~(1 << (s & 7));
       bc_npend--;
       uint16 k = bc_s2k[s];
@@ -1375,18 +1382,6 @@ void zebes_sky_lines(uint16 *h, uint16 ax, uint16 ay) {
 uint8 zebes_obj_on(void) { return md_zebes; }   /* (el rayo va siempre en la línea 3 debajo del HUD) */
 /* jefe de colores propios (mkzobj.BOSS_LINE): sus objetos usan la línea 1 de la CRAM */
 uint8 zebes_boss_line(void) { return md_zebes && zo && zg && zg->npal == 1; }
-/* después del destello: solo los colores del SNES de los que sale la línea 1 (nt_pal_all reconvertía toda la paleta y
-   ese cuadro la línea 3 de los objetos salía con los colores base de la sala: las garras de Crocomire verdes) */
-void zebes_boss_line_dirty(void) {
-  uint8 lo = 0xFF, hi = 0;
-  for (uint16 i = 17; i < 32; i++) {
-    uint8 s = zsrc[i];
-    if (s == 0xFF) continue;
-    if (s < lo) lo = s;
-    if (s > hi) hi = s;
-  }
-  if (lo <= hi) nt_pal_dirty(lo, hi);
-}
 
 /* colores de los objetos: de palette_buffer, como los demás (cada cuadro: son 12) */
 static const uint16 *zobj_srcp[15];            /* de dónde sale cada color (zobj_src_prepare) */

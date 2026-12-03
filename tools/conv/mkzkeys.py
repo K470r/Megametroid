@@ -38,8 +38,10 @@ for m in re.finditer(r'#define fn(\w+) 0x([0-9A-Fa-f]{6})', (SRC / 'funcs.h').re
 
 # instrucciones traducidas: dirección -> (pasos, saltos_desde_argumento, se_detiene)
 instr = {}
+instr_body = {}                                           # dirección -> su traducción (lo que crea: instr_spawns)
 for m in re.finditer(r'^(?:static )?(?:NT_BOSS )?uint16 (\w+)\(uint16 k, uint16 jp\) \{  // 0x([0-9A-F]{6})\n(.*?)^\}', PORT, re.M | re.S):
     a, body = int(m.group(2), 16), m.group(3)
+    instr_body[a] = body
     steps, jumps, stop = set(), set(), False
     for r in re.findall(r'return ([^;]*);', body):
         r = r.strip()
@@ -367,6 +369,24 @@ def sprite_ilist(idx):
     return out
 
 
+def instr_spawns(bank, seen):
+    """lo que crean las instrucciones de las listas recorridas (seen: (banco, lugar)): objetos de sprite
+    (CreateSpriteAtPos con tipo y paleta fijos) y proyectiles con los tiles de la sala (SpawnEprojWithRoomGfx). Spore
+    Spawn al morir (Draygon_Instr_26 $A5:E9B1, Draygon_Instr_28 $A5:E96E): sus explosiones no estaban en ningún registro
+    (la grabación no lo vence) y no se dibujaban"""
+    so, ep = set(), set()
+    for b_, p_ in seen:
+        v = w((b_ << 16) | p_)
+        body = instr_body.get((b_ << 16) | v) if v >= 0x8190 else None
+        if not body:
+            continue
+        for t_, pl_ in re.findall(r'CreateSpriteAtPos\([^;]*?, (\d+|0x[0-9A-Fa-f]+), (\d+|0x[0-9A-Fa-f]+)\);', body):
+            so.add((int(t_, 0), int(pl_, 0)))
+        for h_ in re.findall(r'SpawnEprojWithRoomGfx\(0x([0-9A-Fa-f]{4})\b', body):
+            ep.add(int(h_, 16))
+    return so, ep
+
+
 def ep_list(tab, i):
     out = set()
     v = w(tab + 2 * i)
@@ -525,6 +545,7 @@ for ra in rooms:
             starts = {ip} | (entries_for(bank, fam) if fam else set())
             for s in starts:
                 walk(bank, s, sms, seen)
+            isos, ieps = instr_spawns(bank, seen)
             sms |= direct_sms(bank, fam, [(bank << 16) | w(d + o_) for o_ in (0x18, 0x1A, 0x1C, 0x1E, 0x20, 0x28, 0x30, 0x32)])
             ext_code = bool(fam) and any('extra_properties |= 4' in mm.group(0) for mm in re.finditer(
                 r'^\S[^\n]*\b%s_\w+\([^)]*\) \{.*?^\}' % re.escape(fam), bank_src.get(bank, ''), re.M | re.S))
@@ -584,6 +605,12 @@ for ra in rooms:
                         eps |= PICKUP[pk]
             eps.add(('s', 55))                       # NormalEnemyShotAi: humo al recibir un disparo
             eps.add(('s', 6))                        # disparo que no hace daño (NormalEnemyShotAiSkipDeathAnim, CreateDudShot)
+            for t_, pl_ in isos:                     # (DrawSpriteObjects: paleta & 0xE00, tiles & 0x1FF)
+                for so in sprite_ilist(t_):
+                    lines.add('%04X sprobj %04X %04X %04X' % (ra, so, pl_ & 0xE00, pl_ & 0x1FF))
+            for h_ in ieps:
+                for sm in eproj_sms(h_):
+                    lines.add('%04X eproj %04X 0000' % (ra, sm))
             for sm in eps:
                 if isinstance(sm, tuple):
                     for so in sprite_ilist(sm[1]):

@@ -592,6 +592,8 @@ def read_logs(paths):
                 k = ("s", f[2], f[3], f[4])                       # objeto de sprite ($B4): spritemap, paleta, tiles
             elif len(f) == 4 and f[1] == "eproj":
                 k = ("p", f[2], f[3])                             # proyectil enemigo: spritemap ($8D), tiles y paleta
+            elif len(f) == 6 and f[1] == "enemyext" and f[4] not in ("0000", FROZEN_PAL):
+                k = ("x", f[2], f[3], f[4], f[5])                 # spritemap extendido entero (convert_state: EXT_KEYS)
             else:
                 continue
             room = int(f[0], 16)
@@ -935,6 +937,8 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
     algunas paletas del SNES van en la línea BOSS_LINE (15 colores; se elige el reparto que menos junta).
     anim: los pasos de los ciclos de color de los enemigos (hook_moments), momentos sobre el último del jefe"""
     compose_min = compose_min or COMPOSE_MIN
+    xkeys = sorted(k for k in keys if k[0] == "x")        # (los spritemaps extendidos: al final, con sus piezas)
+    keys = [k for k in keys if k[0] != "x"]
     vram, pal = enemy_vram(rom, tilesets_ptr)
     if vcopies:                                           # copias de los PLMs (plm_sprite_copies)
         vram = bytearray(vram)
@@ -1187,6 +1191,7 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         if dx >= 0x100:
             dx -= 0x200
         return (y, 0x0500 if big else 0, attr, dx)
+    recs_of = {}
     for k in sorted(pieces):
         recs = []
         maps = [piece_map(pc) for pc in pieces[k]]
@@ -1223,6 +1228,40 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         for r in recs:
             recs_all += list(r)
         index.append(zkey(k) + (off,))
+        recs_of[k] = recs
+    # spritemaps extendidos enteros (docs/44, punto B): WriteEnemyOams ($A0:944A) dibuja cada spritemap de la lista
+    # (desplazamiento x, y; los trozos de tilemap 0xFFFE no son sprites) en orden; aquí sus registros juntos, con los
+    # mismos tiles: la Genesis los dibuja de una vez (DrawEnemyExtSpritemap). Sin todas sus piezas convertidas, no va
+    # (se dibuja pieza por pieza). No en las salas por cuadro (base 0: sus entradas se arman aparte)
+    have_k = {tuple(e[:3]) for e in index}
+    nx = 0
+    for xk in xkeys if base else ():
+        bk_, ext_ = int(xk[1], 16), int(xk[2], 16)
+        recs, ok = [], True
+        for i in range(rom.w((bk_ << 16) | ext_) & 0xFF):
+            e = (bk_ << 16) | (ext_ + 2 + 8 * i)
+            ox, oy, sm = rom.w(e), rom.w(e + 2), rom.w(e + 4)
+            if rom.w((bk_ << 16) | sm) == 0xFFFE:
+                continue
+            sub = recs_of.get(("e", xk[1], "%04X" % sm, xk[3], xk[4]))
+            if sub is None:
+                ok = False
+                break
+            ox = ox - 0x10000 if ox & 0x8000 else ox
+            oy = oy - 0x10000 if oy & 0x8000 else oy
+            recs += [(y + oy, sz, at, x + ox) for (y, sz, at, x) in sub]
+        zk = zkey(("e",) + xk[1:])
+        if not ok or not recs or zk in have_k:
+            continue
+        off = len(recs_all)
+        recs_all += list(struct.unpack(">5h", mkmd.rec_header(recs)))
+        for r in recs:
+            recs_all += list(r)
+        index.append(zk + (off,))
+        have_k.add(zk)
+        nx += 1
+    if nx:
+        print(f"  spritemaps extendidos enteros: {nx} de {len(xkeys)}", file=sys.stderr)
     tiles = bank.data()
     # (base 0: objetos por cuadro, STREAM_ROOMS: no van juntos en la VRAM; cada entrada se renumera desde 0 y aquí solo
     # cuenta el número de tile de 11 bits de los registros)

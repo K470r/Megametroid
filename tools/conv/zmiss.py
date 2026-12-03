@@ -35,6 +35,8 @@ def key_of(f):
         return ('s', f[2], f[3], f[4])
     if f[1] == 'eproj' and len(f) == 4:
         return ('p', f[2], f[3])
+    if f[1] == 'enemyext' and len(f) == 6 and f[4] not in ('0000', '0C00'):
+        return ('x', f[2], f[3], f[4], f[5])          # (el cuerpo entero: sin él, pieza por pieza; docs/44)
     return None
 
 

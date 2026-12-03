@@ -976,7 +976,8 @@ static void WriteEnemyOams(void) {  // 0xA0944A
     palette_index = E->palette_index;
   if (E->extra_properties & 4) {
     /* capa de la Genesis: si tiene el spritemap extendido entero ya preparado (Ridley), lo dibuja de una vez */
-    if (DrawEnemyExtSpritemap(E->bank, E->spritemap_pointer, x2, y2, palette_index, E->vram_tiles_index))
+    uint8 whole = DrawEnemyExtSpritemap(E->bank, E->spritemap_pointer, x2, y2, palette_index, E->vram_tiles_index);
+    if (whole && !(E->extra_properties & 0x8000))   /* (dibujado entero; con 0x8000 quedan los trozos del BG2) */
       return;
     const uint8 *bb_ = BankBase(E->bank);
     uint16 n = (uint8)RW(E->spritemap_pointer);       /* el original lee un byte */
@@ -987,7 +988,7 @@ static void WriteEnemyOams(void) {  // 0xA0944A
       if (RW(sm) == 0xFFFE) {
         if (E->extra_properties & 0x8000)
           ProcessExtendedTilemap(E->bank, sm);
-      } else if (!((x + 128) & 0xFE00) && !((y + 128) & 0xFE00)) {
+      } else if (!whole && !((x + 128) & 0xFE00) && !((y + 128) & 0xFE00)) {
         DrawEnemySpritemap(E->bank, sm, x, y, palette_index, E->vram_tiles_index);
       }
       ep += 8;

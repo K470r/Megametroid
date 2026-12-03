@@ -1344,7 +1344,9 @@ void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, u
    ya juntadas en sprites grandes), se dibuja de una vez; si no, el motor dibuja cada spritemap */
 uint8 DrawEnemyExtSpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, uint16 tiles) {
   (void)bank;
-  if (md_zebes) return 0;                       /* (las claves de tipo 7 son las de Ceres; en Zebes, pieza por pieza) */
+  /* Zebes (mkzobj.py, docs/44 punto B): el cuerpo entero si la sala lo tiene; el destello (paleta 0) y el congelado
+     (0x0C00) van pieza por pieza, como hasta ahora (DrawEnemySpritemap los resuelve) */
+  if (md_zebes) return pal && pal != 0x0C00 && zebes_obj_draw(sm, pal, tiles, (int16)x, (int16)y);
   return drawkey(7, sm, pal, tiles, (int16)x, (int16)y);
 }
 

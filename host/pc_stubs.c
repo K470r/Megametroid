@@ -4,6 +4,7 @@
 #include <string.h>
 #include "samus.h"
 #include "cinematic.h"
+#include "room.h"
 static FILE *dl(void) { static FILE *f; static int init; if (!init) { init = 1; if (getenv("MM_DRAWLOG")) f = fopen(getenv("MM_DRAWLOG"), "w"); } return f; }
 #define LOG(...) do { if (dl()) fprintf(dl(), __VA_ARGS__); } while (0)
 /* sala del registro: la sala, o el estado en la huida (en la Genesis son salas aparte, mkmd.py ROOMS) */
@@ -71,7 +72,17 @@ void DrawMenuSpritemap(uint16 idx, uint16 x, uint16 y, uint16 chr) { LOG("%04X s
 /* nivel de la sala en otra página del mapeador SSF2: en el PC está todo a la vista (room.h) */
 void nt_map_level_page(uint8 page) { (void)page; }
 
-void nt_block_changed(uint16_t i) { (void)i; }
+/* MM_DRAWLOG: los bloques que escriben los PLMs (sala, estado, bloque; uno por estado): tools/conv/plmaudit.py los
+   compara con los que mkzebes.py convirtió para ese estado (zblocks.log) */
+void nt_block_changed(uint16_t i) {
+  static unsigned char seen[0x400 / 8]; static unsigned key;
+  unsigned k = (unsigned)room_ptr << 16 | roomdefroomstate_ptr, b = level_get(i) & 0x3FF;
+  if (!dl() || i >= lvl_blocks) return;           /* (puertas de la ROM fuera de la sala: 9C5E, D72A; no se ven) */
+  if (k != key) { key = k; memset(seen, 0, sizeof seen); }
+  if (seen[b >> 3] & 1 << (b & 7)) return;
+  seen[b >> 3] |= 1 << (b & 7);
+  LOG("%04X plmblock %04X %03X\n", room_ptr, roomdefroomstate_ptr, b);
+}
 void nt_animtiles_transfer(uint16_t src, uint16_t size, uint16_t vram) { (void)src; (void)size; (void)vram; }
 void nt_enemy_vram_copy(uint32_t src, uint16_t dst) { (void)src; (void)dst; }
 /* MM_DRAWLOG: las palabras distintas del BG2 de los jefes (tilemap_stuff al subirse) y las entradas de la cola de VRAM

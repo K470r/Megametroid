@@ -225,6 +225,10 @@ Reglas de Edwin (no negociables):
   colmillos (bloques 0x180-0x187 y 0x1A0-0x1A7 del tileset, que no están en el mapa de la sala). mkzebes.py no
   miraba esa tabla y esos bloques no se convertían. **Arreglado (2026-12-03)**: por sala, los bloques de los PLM
   de esa tabla cuyo BTS aparece en la sala.
+- **Bloques de los PLMs que crea el código** (2026-12-03): revisión completa de todo lo que puede crear un PLM, por sala y
+  estado (`plmaudit.py`, docs/42): ahora mkzebes.py suma los PLMs del código de las salas, puertas, efectos, jefes y
+  enemigos de la población. Faltaban el techo que rompe Kraid (A59F), la pared de Crocomire (A98D), el paso de la
+  estatua chozo (B1E5, D8C5) y el elevatubo (D408). Comprobado estático y en ejecución (zcover, 2 semillas): 0 faltas.
 - **Crocomire, el esqueleto**: cuando llega por la izquierda, la pared de picos desaparece y se ve el polvo, pero el
   esqueleto no se ve. Causa (decomp, 2026-12-02): `Crocomire_Func_71` ($A4:990A) copia los tiles del esqueleto de
   $AD:A600-B1FF a la VRAM de sprites ($7600-$79FF y $7E00-$7FFF, `g_word_A499CB/D9`) encima de los del cuerpo vivo y

@@ -30,6 +30,12 @@ volatile uint8 md_hw_page = 7;            /* lo que tiene el registro (también 
 uint8 md_level_page = 7;                  /* la del nivel de la sala (nt_map_level_page) */
 static const ZebesGfx *zg;
 static const ZebesObj *zo;                /* enemigos de la sala (mkzobj.py) o NULL */
+/* juego de objetos por fase (mkzobj.PHASE_SETS): el estado tiene un segundo juego que empieza cuando la cola de VRAM
+   copia desde zph->bank:src (el SNES pisa ahí los tiles de los objetos: el esqueleto de Crocomire, Crocomire_Func_71
+   $A4:990A). zph_on: ya cambiado (sigue al volver de la pausa); zph_pend: cambiar en el cuadro siguiente */
+static const ZebesPhase *zph;
+static uint8 zph_on, zph_pend;
+static uint16 zph_state;
 /* cuerpo del jefe en el BG2 (más abajo: nt_enemy_bg2_transfer) */
 extern uint16 cinematic_text_tilemap[];
 #define bb_buf cinematic_text_tilemap
@@ -415,6 +421,13 @@ const MdRoom *zebes_use(void) {
   if (f < 0) { md_zebes = 0; return 0; }
   zg = &kZebesGfx[kZebesStates[f].gfx];
   zo = kZebesStates[f].obj != 0xFFFF ? &kZebesObj[kZebesStates[f].obj] : 0;
+  zph = 0; zph_pend = 0;
+  for (uint16 i = 0; i < NT_ZEBES_NPHASE; i++)
+    if (kZebesPhase[i].state == roomdefroomstate_ptr) zph = &kZebesPhase[i];
+  if (zph && zph_on && zph_state == roomdefroomstate_ptr && game_state == 17)
+    zo = &kZebesObj[zph->obj];                   /* (al volver de la pausa: la fase sigue) */
+  else zph_on = 0;
+  zph_state = roomdefroomstate_ptr;
   { void cp_room_(void); cp_room_(); }
   zbb = 0; bb_n = 0; bb_ever = 0; bt_pending = 0; bb_redo = 0; bb_rows = 0; bb_hide = 0;
   for (uint16 i = 0; i < NT_ZEBES_NBOSSBG2; i++)
@@ -771,7 +784,27 @@ static void prio_sweep(void) {
     if (cx >= wx[0] && cx < wx[0] + ZW) { queue_col(0, cx, wy[0]); k++; }   /* (las demás ya salieron o entran nuevas) */
   }
 }
+void md_snd_protect(uint8 on);
+static void zph_switch(void) {                   /* el juego de la fase: sus tiles, con la pantalla encendida */
+  zph_pend = 0; zph_on = 1;
+  zo = &kZebesObj[zph->obj];
+  { /* (lo que el dibujo recuerda de los proyectiles es del juego anterior: como al cambiar de sala, md_room_gfx; si no,
+       los trozos de la pared de Crocomire, creados en el mismo cuadro, quedaban apuntando a lugares vacíos) */
+    extern struct EpCache { uint16 sm, g; const uint16 *rec; } ep_cache[18];
+    memset(ep_cache, 0, sizeof ep_cache); }
+  frz_setup();
+  frz_reset();
+  uint8 lp = md_cur_page;
+  /* (zebes_load_ops supone el vblank: el XGM2 avisado de la DMA. Aquí se avisa antes y se suelta después; la DMA con
+     la imagen en curso es más lenta: como el SNES, que sube el esqueleto en 6 cuadros, el cambio tarda) */
+  if (md_snd_frames) md_snd_protect(1);
+  zebes_load_ops(zo->page, zo->ops, zo->nops, zo->base);
+  if (md_snd_frames) md_snd_protect(0);
+  meta_build();                                  /* (md_scratch fue el búfer de la descompresión) */
+  map_page(lp);
+}
 void zebes_frame(uint16 ax, uint16 ay, uint16 bx, uint16 by) {
+  if (zph_pend) zph_switch();
   melt_frame();
   if (zw) kq_frame();
   /* el BG2 fuera de las dos pantallas del SNES (TM/TS: Phantoon invisible, LayerBlendFunc_4): el cuerpo se borra del
@@ -907,6 +940,9 @@ static void esc_vblank(void) {
 
 void nt_vram_queue_flush(const uint8 *q, uint16 n) {
   if (md_zebes && room_ptr == 0xDD58) esc_scan(q, n);
+  if (md_zebes && zph && !zph_on)
+    for (uint16 i = 0; i + 7 <= n; i += 7)
+      if (q[i + 4] == zph->bank && (uint16)(q[i + 2] | q[i + 3] << 8) == zph->src) zph_pend = 1;
   if (!md_zebes || !zw) return;
   for (uint16 i = 0; i + 7 <= n; i += 7) {
     uint16 size = q[i] | q[i + 1] << 8, src = q[i + 2] | q[i + 3] << 8, dst = q[i + 5] | q[i + 6] << 8;

@@ -25,17 +25,23 @@ void nt_clear_ram(uint16 from, uint16 to) {   /* [from, to), direcciones del SNE
   }
 }
 
+/* páginas de 256 bytes de la RAM del SNES con alguna variable del motor (bit por página, gen_vars.py: g_ram_pages): una
+   dirección sin variable sale sin la búsqueda. Crocomire_Func_60 ($A4:943D) copia 7 KB a 7E:4000-4FFF (los tiles del
+   cuerpo que el SNES derrite; aquí el derretido es kCrocoMelt): eran ~3300 ciclos por palabra, 2 pausas de 2 s */
+static inline uint8 ram_has(uint16 a) { return g_ram_pages[a >> 11] & (1 << ((a >> 8) & 7)); }
+
 /* un byte de la RAM del SNES por su dirección (las variables que el motor no tiene valen 0) */
 static uint8 nt_ram_b(uint16 a) {
   if ((uint16)(a - 0x7800) < 0x2000)            /* la RAM extra de los enemigos (ver nt_ram_set_b) */
     return (uint8)(ERAM(a & ~1) >> ((a & 1) << 3));
+  if (!ram_has(a)) return 0;
   int lo = 0, hi = NT_RAM_VARS - 1;
   while (lo <= hi) {
     int m = (lo + hi) >> 1;
     const NtRamVar *v = &g_ram_vars[m];
     if (a < v->addr) { hi = m - 1; continue; }
     uint16 o = a - v->addr;
-    if (o >= v->esize * v->n) { lo = m + 1; continue; }
+    if (o >= v->bytes) { lo = m + 1; continue; }
     if (v->esize == 1)
       return ((const uint8 *)v->p)[o];
     uint16 w = ((const uint16 *)v->p)[o >> 1];
@@ -51,13 +57,14 @@ static void nt_ram_set_b(uint16 a, uint8 x) {
     *w = (a & 1) ? (uint16)((*w & 0x00FF) | x << 8) : (uint16)((*w & 0xFF00) | x);
     return;
   }
+  if (!ram_has(a)) return;
   int lo = 0, hi = NT_RAM_VARS - 1;
   while (lo <= hi) {
     int m = (lo + hi) >> 1;
     const NtRamVar *v = &g_ram_vars[m];
     if (a < v->addr) { hi = m - 1; continue; }
     uint16 o = a - v->addr;
-    if (o >= v->esize * v->n) { lo = m + 1; continue; }
+    if (o >= v->bytes) { lo = m + 1; continue; }
     if (v->esize == 1) { ((uint8 *)v->p)[o] = x; return; }
     uint16 *w = &((uint16 *)v->p)[o >> 1];
     *w = (o & 1) ? (uint16)((*w & 0x00FF) | x << 8) : (uint16)((*w & 0xFF00) | x);

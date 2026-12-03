@@ -166,13 +166,20 @@ if EXTRA.exists():
             ramtab.append((int(addr.strip(), 0), 2 if '16' in t else 1, cnt, ref))
 # tabla de la RAM del SNES (también en la Genesis): para borrar rangos como el SNES (nt_clear_ram, src/nt_ram.c)
 ramtab.sort()
-h.append('typedef struct { uint16 addr; uint8 esize; uint16 n; void *p; } NtRamVar;')
+h.append('typedef struct { uint16 addr; uint8 esize; uint16 n; void *p; uint16 bytes; } NtRamVar;   /* bytes: esize * n (sin multiplicar al buscar) */')
 h.append(f'extern const NtRamVar g_ram_vars[{len(ramtab)}];')
 h.append(f'#define NT_RAM_VARS {len(ramtab)}')
 c.append(f'const NtRamVar g_ram_vars[{len(ramtab)}] = {{')
 for a, es, ln, ref in ramtab:
-    c.append(f'  {{ 0x{a:04X}, {es}, {ln}, {ref} }},')
+    c.append(f'  {{ 0x{a:04X}, {es}, {ln}, {ref}, {es * ln} }},')
 c.append('};')
+# páginas de 256 bytes con alguna variable (bit por página): nt_ram.c no busca en las que no tienen ninguna
+pg = [0] * 32
+for a, es, ln, ref in ramtab:
+    for q in range(a >> 8, min(255, (a + es * ln - 1) >> 8) + 1):
+        pg[q >> 3] |= 1 << (q & 7)
+h.append('extern const uint8 g_ram_pages[32];')
+c.append('const uint8 g_ram_pages[32] = { ' + ', '.join('0x%02X' % x for x in pg) + ' };')
 h.append('#endif')
 m.append('  { 0, 0, 0, 0, 0 },')
 m.append('};')

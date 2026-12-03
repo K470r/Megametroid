@@ -627,6 +627,57 @@ def read_state_logs(path=Path(__file__).resolve().parents[2] / "res" / "snes_ref
 # tiles que un jefe copia por la cola de VRAM en distintos momentos de la pelea en los mismos lugares (Mother Brain: las
 # patas, la bebé, el cadáver): res/snes_ref/zvram.log tiene, por clave de enemigo, las copias hechas la última vez que
 # se dibujó (registradas en el PC con MM_DRAWLOG, líneas vwq); cada clave se convierte con esa VRAM
+# tiles que el código de un enemigo copia a la VRAM de sprites por la cola antes de dibujar ciertas claves (no los
+# carga la sala): {sala: (banco, paleta de las claves, tabla de destinos, tabla de orígenes, banco de origen, tamaño)}.
+# Crocomire (A98D): al hundirse, Crocomire_Func_71 ($A4:990A) sube el esqueleto de a 512 bytes por cuadro desde $AD
+# (g_word_A499D9) a la base de sprites (OBSEL 3: 0x6000) + g_word_A499CB hasta 0xFFFF, y lo dibuja con la paleta 0
+# (palette_index = 0). La sala vencida no copia nada (Crocomire_Init): la pose final usa solo tiles que ya coinciden
+CODE_VRAM_KEYS = {0xA98D: ("A4", "0000", 0xA499CB, 0xA499D9, 0xAD, 0x200)}
+# las listas de instrucciones que pone ese código (Crocomire_Func_71/72/88: el esqueleto corriendo, cayendo y quieto;
+# Crocomire_Init en la sala vencida): solo las piezas de sus tablas usan esos tiles (code_vram_parts)
+CODE_VRAM_LISTS = {0xA98D: (0xA4E14A, 0xA4E158, 0xA4E1CC)}
+# juegos de objetos por fase (md_zebes.c, zebes_phase): {estado: (estado de la fase, origen en la cola de VRAM que la
+# empieza)}. En la Genesis no entran juntos el cuerpo vivo de Crocomire y su esqueleto; el SNES tampoco los tiene
+# juntos: Crocomire_Func_71 pisa los tiles del vivo. La Genesis cambia de juego con la primera copia ($AD:A600)
+PHASE_SETS = {0xA99F: (0x1A99F, 0xADA600)}
+
+
+def code_vram_parts(rom, room):
+    """spritemaps de las piezas de las tablas (spritemaps extendidos: n, y n x (x, y, spritemap, caja)) que muestran
+    las listas de CODE_VRAM_LISTS; la lista se recorre de a (tiempo, tabla) y las instrucciones (>= 0x8000) se saltan
+    hasta la primera que no es del enemigo"""
+    out = set()
+    for L in CODE_VRAM_LISTS.get(room, ()):
+        bank = L & 0xFF0000
+        p = L
+        for _ in range(64):
+            t = rom.w(p)
+            if t >= 0x8000:
+                p += 2
+                continue
+            tab = bank | rom.w(p + 2)
+            n = rom.w(tab)
+            if not 1 <= n <= 32:
+                break
+            for i in range(n):
+                sm = rom.w(tab + 2 + 8 * i + 4)
+                if sm >= 0x8000 and 1 <= rom.w(bank | sm) < 0x80:
+                    out.add("%04X" % sm)
+            p += 4
+    return out
+
+
+def code_vram_copies(rom, room, keys):
+    bank, pal, tdst, tsrc, sbank, size = CODE_VRAM_KEYS[room]
+    cps, i = [], 0
+    while rom.w(tdst + 2 * i) != 0xFFFF and i < 64:
+        cps.append(((sbank << 16) | rom.w(tsrc + 2 * i), size, 0x6000 + rom.w(tdst + 2 * i)))
+        i += 1
+    cps = tuple(cps)
+    parts = code_vram_parts(rom, room)
+    return {k_: cps for k_ in keys if k_[0] == "e" and k_[1] == bank and k_[3] == pal and k_[2] in parts}
+
+
 def read_key_vram(path=Path(__file__).resolve().parents[2] / "res" / "snes_ref" / "zvram.log"):
     """{sala: {("e", banco, sm, paleta, tiles): ((origen, tamaño, destino en palabras), ...)}}"""
     out = {}
@@ -696,6 +747,15 @@ def enemy_vram(rom, tilesets_ptr):
 
 
 COMPOSE_MIN = 6        # spritemaps de 6 piezas o más: se arman con sprites de hasta 32x32 (ver compose)
+# (en el juego de una fase que no entra con todo junto: los proyectiles que se juntan además de las piezas del
+# enemigo. Crocomire: los trozos de la pared de picos, $86:90C1 -> $8D:8110, y el polvo que levanta, $8D:AC9B-AD08)
+PHASE_EPROJ = {0xA98D: {0x8110, 0xAC9B, 0xACA2, 0xACAE, 0xACBF, 0xACD5, 0xACEB, 0xACFC, 0xAD08}}
+# (los colores que el código pone antes de la fase: los juegos de colores miran palette_buffer al empezar la sala, y en
+# la fase esos índices tienen otros. Crocomire: Crocomire_Func_70 ($A4:9859) escribe $A4:B91D en 176-191 al terminar de
+# derretirse y Crocomire_Func_71 ($A4:990A) $A4:B8FD en 144-159, el esqueleto; con los de la sala sus 10 colores se
+# juntaban en uno con el polvo y los trozos). (origen, primer índice, cuántos)
+PHASE_PAL = {0xA98D: ((0xA4B91D, 176, 16), (0xA4B8FD, 144, 16))}
+PHASE_COMPOSE_MIN = int(os.environ.get("MM_PHASE_COMPOSE_MIN", "2"))   # (los juegos por fase, PHASE_SETS)
 
 
 def cover_bands(img, band=32, alpha=0.1):
@@ -869,7 +929,8 @@ def corpse_ram(rom, tables):
 
 
 def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=OBJ_SLOT_LIST, extra_pal=None, base=ZOBJ_BASE,
-                  boss=None, vcopies=(), anim=(), vops=(), key_copies=None, bg_extra=None, corpse=None, room_line=None):
+                  boss=None, vcopies=(), anim=(), vops=(), key_copies=None, bg_extra=None, corpse=None, room_line=None,
+                  compose_only=None):
     """boss: (banco del jefe, momentos [{índice: color}]) en los estados con un jefe de BOSS_PALETTES: sus piezas de
     algunas paletas del SNES van en la línea BOSS_LINE (15 colores; se elige el reparto que menos junta).
     anim: los pasos de los ciclos de color de los enemigos (hook_moments), momentos sobre el último del jefe"""
@@ -1133,15 +1194,25 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         if corpse and k in corpse[0]:
             recs = [corpse_single(k, j, pc, mp) for j, (pc, mp) in enumerate(zip(pieces[k], maps))]
             nspr[1] += len(recs)
-        elif len(pieces[k]) >= compose_min:
+        elif len(pieces[k]) >= compose_min and (compose_only is None or compose_only(k, len(pieces[k]))):
             # las piezas con tiles que cambian las copias van sueltas, primero (encima: en el jefe son los ojos y la
             # boca, sobre el cuerpo); las demás se juntan
             sel = [i for i, pc in enumerate(pieces[k]) if touched(pc)]
             rest = [i for i in range(len(pieces[k])) if i not in sel]
             recs = [r for r in (single(pieces[k][i], maps[i]) for i in sel) if r]
             if rest:
-                recs += compose(bank, [pieces[k][i][:6] for i in rest], [maps[i] for i in rest],
-                                [piece_line(pieces[k][i]) for i in rest])
+                # (juntar no siempre sirve: con huecos o piezas de 16x16 encimadas salen más sprites que piezas. Entonces
+                # van sueltas: nunca más sprites que el SNES)
+                nt_, ix_ = len(bank.tiles), set(bank.index)
+                comp = compose(bank, [pieces[k][i][:6] for i in rest], [maps[i] for i in rest],
+                               [piece_line(pieces[k][i]) for i in rest])
+                if len(comp) >= len(rest) and compose_min < COMPOSE_MIN:   # (solo en los juegos por fase; sin ganar
+                    # un sprite tampoco: los tiles juntos no comparten los del SNES)
+                    del bank.tiles[nt_:]
+                    for kk_ in set(bank.index) - ix_:
+                        del bank.index[kk_]
+                    comp = [r for r in (single(pieces[k][i], maps[i]) for i in rest) if r]
+                recs += comp
             print('  %s: %d piezas -> %d sprites, hasta %d puntos por línea (sueltas %d, tiles %d)' % (k[1:], len(pieces[k]), len(recs), line_dots(recs), len(sel), len(bank.tiles)), file=sys.stderr)
             nspr[1] += len(recs)
         else:
@@ -1306,6 +1377,10 @@ def build(rom_path, log_paths, states, frozen=None):
     llena con el juego común de los congelados (frozen_entry)"""
     rom = mkmd.Rom(rom_path)
     keys = read_logs(log_paths)
+    # (las claves que solo da el recorrido estático, zkeys.log de mkzkeys.py: si con ellas los objetos de una sala no
+    # entran, se convierte sin ellas y queda anotado como pendiente: el recorrido completo no deja una sala sin objetos)
+    rec_keys = read_logs([p_ for p_ in log_paths if not str(p_).endswith("zkeys.log")])
+    static_only = {r_: v_ - rec_keys.get(r_, set()) for r_, v_ in keys.items()}
     skeys = read_state_logs()
     kvram = read_key_vram()
     room_pal = read_room_pal(rom)
@@ -1316,14 +1391,25 @@ def build(rom_path, log_paths, states, frozen=None):
     frozen = frozen if frozen is not None else {"index": {}, "list": []}
     tstates = {}
     for st, room, ts, room_tiles in states:
+        st_out, phase = st, st >> 16              # (fase: un juego de objetos del mismo estado, PHASE_SETS)
+        st &= 0xFFFF
         if room not in tstates:
             tstates[room] = timer_states(rom, room)
         k = keys.get(room, set()) | pkeys | (TIMER_KEYS if st in tstates[room] else set()) | explode_keys(rom, st) | gate_keys(rom, st) | eye_keys(rom, st) | skeys.get(st, set())
         cp = CORPSE.get(room)
         if cp:
             k = k | cp[0]
-        if room in FLASH_DROP:                    # jefes: sin las copias del destello (paleta 0000) de lo que tiene otra
+        if phase:
+            # (el juego de la fase: lo que el código dibuja desde que pisa la VRAM; de los enemigos, solo las piezas de
+            # sus listas, code_vram_parts; lo demás (proyectiles, objetos de sprite, los de Samus) igual)
+            parts = code_vram_parts(rom, room)
+            # con la paleta 0 nada más: el código la pone al terminar de copiar (Crocomire_Func_71: palette_index = 0;
+            # Func_73 la pasa a la lengua) y lo que se dibuja con el esqueleto va con ella. Así entran juntas
+            k = {x for x in k if x[0] != "e" or (x[2] in parts and x[3] == "0000")}
+        elif room in FLASH_DROP:                  # jefes: sin las copias del destello (paleta 0000) de lo que tiene otra
             other = {(x[1], x[2], x[4]) for x in k if x[0] == "e" and x[3] != "0000"}
+            # (las piezas del esqueleto de Crocomire con la paleta 0 no son el destello: van en el juego de su fase,
+            # PHASE_SETS)
             k = {x for x in k if not (x[0] == "e" and x[3] == "0000" and (x[1], x[2], x[4]) in other)}
         # las claves son por sala: las de enemigos de otro estado (otro banco: p. ej. 9804 después del Torizo) no van
         bks = pop_banks(rom, st)
@@ -1335,6 +1421,9 @@ def build(rom_path, log_paths, states, frozen=None):
         k = {x for x in k if x[0] != "e" or int(x[3], 16) not in other}
         eye = has_eye(rom, st)
         ipal = {**init_palettes(rom, st), **room_pal.get(room, {})}
+        if phase:
+            for src_, i0_, n_ in PHASE_PAL.get(room, ()):
+                ipal.update({i0_ + c_: rom.w(src_ + 2 * c_) for c_ in range(n_)})
         low = min(ZOBJ_BASE, 448 + ((room_tiles + 7) & ~7))   # justo después de los tiles de la sala (md_zebes.c)
         bk = boss_line(rom, st, k)
         boss = (bk[0], boss_moments(rom, bk, rom.d[rom.off(0x8F0000 | (room + 1))])) if bk else None
@@ -1352,6 +1441,9 @@ def build(rom_path, log_paths, states, frozen=None):
                 firsts = {}
             vc = vc + [(2 * dst, rom.bytes(src, size)) for dst, (src, size) in firsts.items()]
         kc = kvram.get(room)
+        if room in CODE_VRAM_KEYS:                # (copias que hace el código del enemigo: el decomp, CODE_VRAM_KEYS)
+            kc = dict(kc or {})
+            kc.update(code_vram_copies(rom, room, k))
         if k & TIMER_KEYS:                        # (el contador, con sus tiles)
             kc = dict(kc or {})
             kc.update({tk: TIMER_COPIES for tk in TIMER_KEYS})
@@ -1364,11 +1456,31 @@ def build(rom_path, log_paths, states, frozen=None):
             if room in STREAM_ROOMS:              # por cuadro: los tiles no tienen que entrar juntos (base 0)
                 cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=0, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
             else:
-                cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
+                # (el juego de una fase, PHASE_SETS: el esqueleto de Crocomire con el polvo y los trozos de la pared
+                # llena los 64 sprites de la Genesis; ahí se juntan las piezas desde 2, PHASE_COMPOSE_MIN)
+                cache[ck] = convert_state(rom, k, ts, None, PHASE_COMPOSE_MIN if phase else None, slots=sl, extra_pal=ipal, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
+            if cache[ck] is None and phase:       # (no entra todo junto: se juntan solo las del dibujo de la fase,
+                # las piezas de code_vram_parts y los proyectiles (polvo y trozos de la pared); lo demás con los tiles
+                # del SNES)
+                pj = PHASE_EPROJ.get(room, ())
+                cache[ck] = convert_state(rom, k, ts, None, PHASE_COMPOSE_MIN, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st),
+                                          compose_only=lambda x_, n_: (x_[0] == "e" and n_ >= COMPOSE_MIN) or (x_[0] == "p" and int(x_[1], 16) in pj))
             if cache[ck] is None and low < ZOBJ_BASE:   # más lugar: desde el final de los tiles de la sala
                 cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
             if cache[ck] is None:                 # no entran los tiles: sin juntar piezas (comparten los tiles del SNES)
                 cache[ck] = convert_state(rom, k, ts, None, 1 << 30, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
+            so = k & static_only.get(room, set())
+            if cache[ck] is None and so:
+                print(f"  PENDIENTE sala {room:04X} estado {st:04X}: sin {len(so)} claves del recorrido estático "
+                      f"(no entran con lo demás): {sorted(so)[:6]}", file=sys.stderr)
+                k = k - so
+                for base_ in (ZOBJ_BASE, low):
+                    cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=base_, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st)) \
+                        if base_ == ZOBJ_BASE or low < ZOBJ_BASE else None
+                    if cache[ck] is not None:
+                        break
+                if cache[ck] is None:
+                    cache[ck] = convert_state(rom, k, ts, None, 1 << 30, slots=sl, extra_pal=ipal, base=low, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
                 if cache[ck] is None:
                     print(f"  ¡sala {room:04X} (tiles {ts:04X}): sus objetos no entran ni sin juntar piezas!", file=sys.stderr)
             d = cache[ck]
@@ -1397,7 +1509,7 @@ def build(rom_path, log_paths, states, frozen=None):
                       f"sprites {d['nspr'][0]} -> {d['nspr'][1]}, "
                       f"{d['ncolors']} colores ({d['merged']} fusiones)", file=sys.stderr)
         if cache[ck]:
-            out[st] = cache[ck]
+            out[st_out] = cache[ck]
     print(f"congelados: {len(frozen['list'])} distintos, {sum(len(t) for t, r in frozen['list']) // 32} tiles, "
           f"{sum(len(r) for t, r in frozen['list'])} palabras de registros", file=sys.stderr)
     return out

@@ -201,6 +201,64 @@ Reglas de Edwin (no negociables):
 9. Repositorio: copia limpia lista (abajo), licencia MIT a nombre de Edwin Trujillo y Claude (Anthropic); falta
    crear el repo (preguntar antes a Edwin).
 
+### Errores vistos en el recorrido en MiSTer (2026-11-27, ROM `megametroid_ad5e.bin`, hasta Phantoon): revisar al final
+
+- **Llegada a Zebes (la nave baja con lluvia)**: sonaban efectos de Ceres (biblioteca 1: 0x32 dos veces, 0x02, 0x01).
+  **Arreglado (2026-12-02)**: `ResetSoundQueues` ($82:8A9A) escribe palabras: 7E:0643-0648 enteros, también
+  `sfx_writepos[0]`; el port no lo borraba y la cola de la biblioteca 1 repetía lo que quedaba. El sonido de la nave
+  sí va: `GunshipTop_Main` ($A2:A759) pide 2/0x4D cada 70 cuadros y `GunshipTop_4/6` 3/0x14 y 3/0x15 (igual en la
+  grabación del SNES).
+- **Crocomire, al morir**: dos pausas de rendimiento (cuadros perdidos) durante la muerte. **Arreglado
+  (2026-12-02)**: eran `Crocomire_Func_60` ($A4:943D), que copia 7 KB a 7E:4000-4FFF (los tiles que el SNES
+  derrite; aquí el derretido es kCrocoMelt y esa RAM no tiene variables): cada palabra pasaba por la búsqueda de
+  nt_ram (~3300 ciclos), ~2 s cada vez. Ahora `g_ram_pages` (gen_vars.py) dice qué páginas tienen variables. En la
+  prueba de la pelea, 1341 -> 680 cuadros perdidos y sin tramos congelados.
+- **Enemigos sin dibujo (2026-12-02)**: las caras de la pared de Norfair (Fune) no salían nunca; los Ripper II
+  marrones (JetPowerRipper, p. ej. A865 junto al rayo de hielo), los Gripper y las plataformas voladoras de 93FE
+  (FastMovingSlowSinkingPlatform) desaparecían congelados. **Arreglado** en `mkzkeys.py` (docs/42): spritemaps puestos
+  a mano en `spritemap_pointer` al congelarse, tablas `addr_off_` y la continuación tras `Sleep`. Además `zcover` +
+  `zmiss.py` encontraron 53 claves más (piratas de pared en B3A5/B4AD, caracol de Maridia D5A7, Shaktool,
+  proyectiles), agregadas a `zdraw.log`; con otra semilla, 0 faltas.
+- **La planta comesamus (A2F7, Brinstar rojo) no se cerraba sobre Samus**: no es un enemigo. Las flores del suelo y del
+  techo son bloques de aire especial (tipo 3) con BTS 0x80/0x81; al estar dentro, `BlockInsideReact_SpecialAir`
+  ($94:9B60) crea el PLM de la tabla del área ($94:9B06): las plantas $84:B6CB/B6CF, que dibujan la flor cerrada con
+  colmillos (bloques 0x180-0x187 y 0x1A0-0x1A7 del tileset, que no están en el mapa de la sala). mkzebes.py no
+  miraba esa tabla y esos bloques no se convertían. **Arreglado (2026-12-03)**: por sala, los bloques de los PLM
+  de esa tabla cuyo BTS aparece en la sala.
+- **Crocomire, el esqueleto**: cuando llega por la izquierda, la pared de picos desaparece y se ve el polvo, pero el
+  esqueleto no se ve. Causa (decomp, 2026-12-02): `Crocomire_Func_71` ($A4:990A) copia los tiles del esqueleto de
+  $AD:A600-B1FF a la VRAM de sprites ($7600-$79FF y $7E00-$7FFF, `g_word_A499CB/D9`) encima de los del cuerpo vivo y
+  lo dibuja con `palette_index = 0` (listas $A4:E14A/E158/E1CC, 32 piezas). En la Genesis: `FLASH_DROP` descartaba esas
+  claves (las tomaba por el destello) y con ellas el cuerpo vivo y el esqueleto no entran juntos en la zona de objetos
+  (699 tiles de 592). Ya están `CODE_VRAM_KEYS`/`code_vram_parts` (mkzobj.py: las copias y las piezas, del decomp).
+  **Arreglado (2026-12-02)**: juego de objetos por fase (`mkzobj.PHASE_SETS`, `kZebesPhase`, md_zebes.c
+  `zph_switch`): el estado A99F tiene un segundo juego (las piezas del esqueleto y lo que el decomp dibuja después de
+  la copia, 494 tiles) y la Genesis cambia a él cuando la cola de VRAM copia desde $AD:A600, como el SNES pisa los
+  tiles del vivo. Los trozos de la pared ($8D:8110 con g = 0): ya tienen clave y la lógica los crea (8 proyectiles),
+  pero mientras el esqueleto sube la lista llega a los 64 sprites de la Genesis en H32 (el SNES tiene 128) y quedan
+  fuera (van al final, como en el orden del SNES). **Arreglado (2026-12-02)**: el juego de la fase no entraba con las
+  piezas juntas (933 tiles de 592) y caía al modo sin juntar: el esqueleto iba en 16x16 sueltos (E7A1, 17 sprites).
+  Ahora (mkzobj): solo la paleta 0 en la fase (Func_71 la pone al terminar de copiar, Func_73 la pasa a la lengua),
+  se juntan las partes de 6 piezas o más y los proyectiles de `PHASE_EPROJ` (trozos $8D:8110, polvo $8D:AC9B-AD08),
+  y en la fase se deshace lo que no ahorra un sprite. 562 tiles; E7A1 17 -> 11, E82C 10 -> 4, E8AD 15 -> 6, cada trozo
+  1 sprite. En la prueba lado a lado los 8 trozos caen como en el SNES. Colores del esqueleto **arreglados**
+  (2026-12-02): `mkzobj.PHASE_PAL`, los que escriben Crocomire_Func_70/71 ($A4:B91D en 176, $A4:B8FD en 144) para
+  juntar colores; el esqueleto sale beige como en el SNES. Queda: el polvo sale pardo (en el SNES gris).
+- **Tourian DCB1 (la bebé)**: 3 cuadros grandes de la metroide bebé ($A9:F9A8/FA40/FAD8, listas $A9:CFA2 y F906)
+  que da el recorrido estático no entran con lo demás de la sala: la sala se convierte sin ellos (aviso PENDIENTE de
+  mkzobj). Probablemente pide lo mismo que Crocomire (un juego por fase).
+- **Phantoon vencido**: después de eliminarlo, al volver a entrar a su sala (CD13, estado CD3F) la sala se ve rota.
+- **Wrecked Ship, estatua del Torizo con Samus en bolita en la mano**: la estatua no se ve y no suenan sus efectos.
+- **Flores carnívoras (Samus Eater)**: al atrapar a Samus desaparece su sprite; solo se ve a Samus atrapada.
+- **Piratas espaciales en la pared**: al ir a disparar su rayo desaparecen casi por completo (solo se ve una pierna);
+  al saltar de pared a pared desaparecen por completo.
+- **Shinespark en diagonal**: con el mando de 6 funciona (Edwin: L+R mantenidos y luego saltar; va en diagonal hacia
+  donde mira). En el SNES, desde la preparación (poses C7/C8, kPoseTransitionTable $91:9EE2) arriba + salto es vertical,
+  adelante + salto horizontal y R (apuntar en ángulo) + salto diagonal. El de 3 botones no tiene L ni R: ya está escrito
+  (md_main.c, sin probar) que durante la preparación arriba + adelante en la cruceta cuente como R (y no como arriba).
+  **Probar en otra sesión** en MiSTer con el mando de 3.
+- (Otros errores del recorrido: Edwin los anota y se revisan al final.)
+
 ## Cómo se trabaja (comandos)
 
     sh host/build.sh                       # motor en el PC: check, mkinit... y res/gen/engine/

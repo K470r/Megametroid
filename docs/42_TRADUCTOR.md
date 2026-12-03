@@ -52,6 +52,9 @@ La lista sale de `res/snes_ref/zdraw.log`, que junta:
   explosiones al morir (`death_anim` del enemigo: listas $86:EFD5; los tipos 3 y 4 crean objetos de sprite con
   `CreateSpriteAtPos`, listas de $B4:BDA8), el humo al recibir un disparo y lo que pueden soltar.
 - `merge.py` junta los registros (las claves de destello se quitan si son pocas).
+- (2026-12-02) `make_data.sh` corre `mkzkeys.py ... todas` (las 255 salas de Zebes alcanzables por puertas) y
+  `mkzebes.py` usa su salida (`res/gen/engine/zkeys.log`) junto con `zdraw.log`: lo que el registro no vio igual tiene
+  clave. Si el código de la familia pone `palette_index = 0`, sus proyectiles también salen con g = 0.
 - (docs/51) `mkzkeys.py` también agrega los proyectiles que crean los PLMs de la sala (recorre sus listas: `plm_walk`;
   p. ej. los trozos de la estatua del Bomb Torizo, la estación de guardado), sigue tablas de listas
   (`BW_86(0xA7AB + 2 * i)`, `Eproj_InitXYVelRandom`) y las pre-instrucciones puestas por una lista
@@ -61,3 +64,25 @@ La lista sale de `res/snes_ref/zdraw.log`, que junta:
 
 En la Genesis, `md_missing_ring` (RAM) guarda las últimas claves que no se encontraron: el recorrido de prueba de todas
 las salas con enemigos tiene que dejarlo vacío.
+
+(2026-12-02) Lo que el recorrido estático no ve, y cómo se cierra:
+
+- `mkzkeys.py` ahora también toma los spritemaps que el código pone a mano en `spritemap_pointer` (en las funciones de
+  la familia y en las de los punteros de IA de la definición del enemigo): al congelarse, `Gripper_Func_4` y
+  `JetPowerRipper_Shot` ($A2:E43F/E44B) y `FastMovingSlowSinkingPlatform_Shot` ($A3:A009/A015). Antes el congelado
+  de esos enemigos no tenía clave y desaparecían.
+- Sigue las tablas `addr_off_XXXXXX` (Fune: `fune_var_A`, $A8:96D7/96DF; la tabla acaba donde empieza la función
+  siguiente), salvo `current_instruction = addr_off_XXXXXX;`, que es una lista (YappingMaw_Func_3).
+- `Sleep` ($A0:812F) deja la lista dormida en sí misma; el código la despierta con la palabra siguiente (Fune_Func_1:
+  `fune_var_A - 4`, $A8:96D3 -> $939F). Se sigue como si la lista continuara. Antes Fune (las caras de la pared de
+  Norfair) no tenía ninguna clave.
+- El recorrido estático no puede ser completo: hay listas que el código elige con cuentas (el caracol de Maridia,
+  Shaktool, los piratas de pared...). Para eso, `zcover` por todas las salas y `zmiss.py`:
+
+      . work/inputs/env.sh; S=/tmp/zc; mkdir -p $S
+      MM_DRAWLOG=$S/draw.log host/zcover $REF sm/sm.smc 10740 "$(awk '{print $2}' work/salas.txt | paste -sd,)" 1500 7
+      python3 tools/conv/zmiss.py $S/draw.log                 # lo dibujado sin clave (tiene que salir 0)
+      python3 tools/conv/zmiss.py $S/draw.log --lineas >> res/snes_ref/zdraw.log
+
+  Con la semilla 7 salieron 53 claves (piratas de pared B2 en B3A5/B4AD, el caracol A3 en D5A7, Shaktool, proyectiles);
+  se agregaron a `zdraw.log`. Más semillas o más cuadros por sala encuentran lo que solo sale jugando distinto.

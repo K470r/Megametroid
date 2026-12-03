@@ -12,7 +12,8 @@ cuadros de animación que no salieron. Aquí se recorren las listas de instrucci
 Salida (en el formato del registro de dibujo): "sala enemy banco spritemap paleta tiles", para cada enemigo de cada
 estado de sala (su paleta y sus tiles como los da el motor) y la paleta 0 (el destello al recibir un disparo).
 
-Uso: mkzkeys.py rom.smc decomp/src port_gen.c salida.log
+Uso: mkzkeys.py rom.smc decomp/src port_gen.c salida.log [salas|todas]
+(make_data.sh lo corre con "todas" antes de mkzebes.py: res/gen/engine/zkeys.log; docs/42)
 """
 import re
 import struct
@@ -61,10 +62,12 @@ for m in re.finditer(r'^(?:static )?(?:NT_BOSS )?uint16 (\w+)\(uint16 k, uint16 
 # instrucciones comunes ($A0:8000-818x, copiadas en cada banco): (pasos, salto desde argumento, se detiene)
 COMMON = {0x806B: ({2}, set(), False), 0x8074: ({0}, set(), False), 0x807C: (set(), set(), True),
           0x80ED: (set(), {0}, False), 0x8110: ({2}, {0}, False), 0x8108: ({2}, {0}, False),
-          0x8123: ({2}, set(), False), 0x812C: ({2}, set(), False), 0x812F: (set(), set(), True),
+          0x8123: ({2}, set(), False), 0x812C: ({2}, set(), False), 0x812F: ({0}, set(), False),
           0x813A: ({2}, set(), False), 0x814B: ({7}, set(), False), 0x8173: ({0}, set(), False),
           0x817D: ({0}, set(), False)}
 REL = {0x80F2, 0x8118}                                    # saltos relativos (byte con signo)
+# (Sleep $A0:812F deja la lista dormida en sí misma; el código la despierta con la palabra de después: Fune_Func_1
+# $A8:9737 lee fune_var_A - 4, $A8:96D3 -> $939F, justo tras el Sleep de $9399. Se sigue como si continuara.)
 
 
 UNKNOWN = set()
@@ -149,16 +152,46 @@ def entries_for1(bank, fam):
             for v in range(mask + 1):
                 if v & ~mask == 0:
                     res.add(((v >> sh) + base) & 0xFFFF)
-        for mm in re.finditer(r'\b(?:g_)?off_([0-9A-Fa-f]{2})([0-9A-Fa-f]{4})\b', body):
-            if int(mm.group(1), 16) != bank:
+        # (también addr_off_XXXXXX: Fune_Init $A8:96E3 guarda addr_off_A896D7 / A896DF en fune_var_A y Fune_Func_4 lee
+        # de ahí current_instruction; la tabla acaba donde empieza la función siguiente)
+        for mm in re.finditer(r'(current_instruction = )?(?:\baddr_|\b)(?:g_)?off_([0-9A-Fa-f]{2})([0-9A-Fa-f]{4})\b(;)?', body):
+            if mm.group(1) and mm.group(4):                         # (YappingMaw_Func_3: addr_off_A8A025 es una lista, no una tabla)
                 continue
-            a = int(mm.group(2), 16)
+            if int(mm.group(2), 16) != bank:
+                continue
+            a = int(mm.group(3), 16)
             for i in range(64):
+                if i and ((bank << 16) | (a + 2 * i)) in fn:
+                    break
                 v = w((bank << 16) | (a + 2 * i))
                 if v < 0x8000:
                     break
                 res.add(v)
     return res
+
+
+def direct_sms(bank, fam, ais):
+    """spritemaps que el código pone a mano en spritemap_pointer, sin lista de instrucciones: al congelarse
+    (Gripper_Func_4 $A2:E2A4 y JetPowerRipper_Shot $A2:E3A9: $E43F / $E44B; FastMovingSlowSinkingPlatform_Shot $A3:9F08:
+    $A009 / $A015). Funciones de la familia y las de los punteros de IA de su definición."""
+    entries_for1(bank, fam) if fam else None
+    t = bank_src.get(bank, '')
+    bodies = []
+    if fam:
+        bodies += [m.group(0) for m in re.finditer(r'^\S[^\n]*\b%s_\w+\([^)]*\) \{.*?^\}' % re.escape(fam), t, re.M | re.S)]
+    for a in ais:
+        bodies += [m.group(0) for m in re.finditer(r'^\S[^\n]*\w+\([^)]*\) \{  // 0x%06X\n.*?^\}' % a, t, re.M | re.S)]
+    res = set()
+    for body in bodies:
+        for m in re.finditer(r'spritemap_pointer = (?:(addr_\w+?_([0-9A-F]{4}))|(-?\d+)|(v\d+));', body):
+            if m.group(2):
+                res.add(int(m.group(2), 16))
+            elif m.group(3):
+                res.add(int(m.group(3)) & 0xFFFF)
+            else:                                     # una variable: los valores que se le asignan
+                for mm in re.finditer(r'\b%s = (?:addr_\w+?_([0-9A-F]{4})|(-?\d+));' % m.group(4), body):
+                    res.add(int(mm.group(1), 16) if mm.group(1) else int(mm.group(2)) & 0xFFFF)
+    return {a for a in res if a >= 0x8000 and 1 <= w((bank << 16) | a) < 0x80}
 
 
 def eproj_heads(bank, fam):
@@ -419,7 +452,27 @@ def plm_walk(il):
     return found
 
 
-rooms = sorted({int(x.split(':')[0], 16) for x in sys.argv[5].split(',')}) if len(sys.argv) > 5 else []
+def all_zebes_rooms():
+    """las salas de Zebes (áreas 0-5) alcanzables por puertas desde el aterrizaje (91F8): todo el juego"""
+    seen, todo = set(), [0x91F8]
+    while todo:
+        ra = todo.pop()
+        if ra in seen:
+            continue
+        seen.add(ra)
+        dl, i = 0x8F0000 | w(0x8F0000 | (ra + 9)), 0
+        while w(dl + 2 * i) >= 0x8000:
+            d = w(0x830000 | w(dl + 2 * i))
+            if d >= 0x8000:
+                todo.append(d)
+            i += 1
+    return sorted(x for x in seen if rom.b(0x8F0000 | (x + 1)) <= 5)
+
+
+if len(sys.argv) > 5 and sys.argv[5] == 'todas':
+    rooms = all_zebes_rooms()
+else:
+    rooms = sorted({int(x.split(':')[0], 16) for x in sys.argv[5].split(',')}) if len(sys.argv) > 5 else []
 lines = set()
 for ra in rooms:
     for st in room_states(ra):
@@ -472,6 +525,7 @@ for ra in rooms:
             starts = {ip} | (entries_for(bank, fam) if fam else set())
             for s in starts:
                 walk(bank, s, sms, seen)
+            sms |= direct_sms(bank, fam, [(bank << 16) | w(d + o_) for o_ in (0x18, 0x1A, 0x1C, 0x1E, 0x20, 0x28, 0x30, 0x32)])
             ext_code = bool(fam) and any('extra_properties |= 4' in mm.group(0) for mm in re.finditer(
                 r'^\S[^\n]*\b%s_\w+\([^)]*\) \{.*?^\}' % re.escape(fam), bank_src.get(bank, ''), re.M | re.S))
             if w(e + 10) & 4 or ext_code:              # (Torizo_Init lo pone en su código)
@@ -511,6 +565,10 @@ for ra in rooms:
                 es = eproj_sms(hdr)
                 for sm in es:   # (con la paleta 0 del código, como Torizo_Init, el proyectil también: eproj_gfx_idx)
                     lines.add('%04X eproj %04X %04X' % (ra, sm, 0 if room_gfx else ((0 if only0 else pal) | tiles)))
+                    # (si el código pone palette_index = 0 en algún momento, también con ella: Crocomire_Func_71 la pone
+                    # justo antes de crear los trozos de la pared, SpawnEprojWithGfx = vram_tiles_index | palette_index)
+                    if pal0 and not room_gfx:
+                        lines.add('%04X eproj %04X %04X' % (ra, sm, tiles))
             # al morir: su explosión (0 al dispararle; death_anim) y lo que puede soltar
             eps = DEATH[0] | (DEATH[w(d + 0x22)] if w(d + 0x22) < 5 else set())
             # explosiones que pide el código de la familia con su tipo (Kago_Shot: EnemyDeathAnimation(k, 4))

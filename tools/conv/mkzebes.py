@@ -1340,6 +1340,11 @@ def main():
     import mkzobj
     mrom = mkmd.Rom(sys.argv[1])
     zlogs = [x for x in os.environ.get("MM_ZDRAW", str(HERE.parent.parent / "res" / "snes_ref" / "zdraw.log")).split(":") if x]
+    # (las claves del recorrido estático del decomp en todas las salas, mkzkeys.py: lo que el registro de dibujo no
+    # alcanzó a ver; make_data.sh lo genera antes)
+    zk_ = Path(sys.argv[2]) / "zkeys.log"
+    if zk_.exists() and not os.environ.get("MM_ZDRAW"):
+        zlogs.append(str(zk_))
     zkeys = mkzobj.read_logs(zlogs)
     if os.environ.get("MM_ONLY"):                 # depuración: una sola sala, sin escribir nada
         rooms = [int(os.environ["MM_ONLY"], 16)]
@@ -1408,6 +1413,14 @@ def main():
                 items = room_items(plm_ptr) if plm_ptr else []
                 # rayos X (hdmaobj.c, docs/62): los bloques que pueden mostrar dentro del cono
                 bts_ = d[2 + size:2 + size + n]
+                # aire especial (tipo 3) con BTS >= 0x80: al estar dentro, BlockInsideReact_SpecialAir ($94:9B60) crea
+                # el PLM de la tabla del área ($94:9B06, BTS & 0x7F). En Brinstar, 0x80/0x81: las plantas del suelo y
+                # del techo ($84:B6CB/B6CF), que dibujan la flor cerrada con colmillos (bloques 0x180-0x187 y
+                # 0x1A0-0x1A7, que no están en el mapa de la sala: en la Genesis no salían)
+                for b_ in {bts_[i] & 0x7F for i in range(n) if l1[i] >> 12 == 3 and bts_[i] & 0x80}:
+                    h = w16(0x940000 | (w16(0x949B06 + 2 * area) + 2 * b_))
+                    if 0x8000 <= h and w16(0x840000 | h) in PLM_SETUPS and 0x8000 <= w16(0x840000 | h + 2):
+                        blocks |= {x & 0x3FF for x in plm_blocks(h)}
                 blocks |= xray_blocks(l1, bts_, hb[4] * 16, area, struct.unpack_from('<H', b, 16)[0], bool(items))
                 usage = {}
                 for w_ in list(l1) + list(l2 or []):
@@ -1609,7 +1622,11 @@ def main():
             other = [mkzobj.ROOM_SPR_LINE[o] for o, r_, _ in obj_states if r_ == ra and o in mkzobj.ROOM_SPR_LINE]
             if other:
                 mkzobj.ROOM_SPR_LINE[st] = other[0]
-    objs = mkzobj.build(sys.argv[1], logs, [(st, ra, ts, st_tiles.get(st, 432)) for st, ra, ts in obj_states], frozen)
+    # (los juegos de objetos por fase, mkzobj.PHASE_SETS: el mismo estado con otras claves)
+    phase_states = [(ph, ra, ts) for st, ra, ts in obj_states if st in mkzobj.PHASE_SETS
+                    for ph in (mkzobj.PHASE_SETS[st][0],)]
+    objs = mkzobj.build(sys.argv[1], logs, [(st, ra, ts, st_tiles.get(st & 0xFFFF, 432))
+                                            for st, ra, ts in obj_states + phase_states], frozen)
     for ei, res in enumerate(entries):            # (BOSS_BG_LINE: los tiles del cuerpo a los lugares de la línea del jefe)
         if not res.get("boss_raw"):
             continue
@@ -2315,6 +2332,15 @@ def main():
     sts = sorted((k[1], v, obj_of[id(objs[k[1]])] if k[1] in objs else 0xFFFF) for k, v in gfx_keys.items() if k[0] == "st")
     H.append(f'extern const ZebesState kZebesStates[{len(sts)}];  /* ordenados por estado (búsqueda binaria) */')
     C.append(f'const ZebesState kZebesStates[{len(sts)}] = {{ ' + ', '.join('{0x%X, %d, 0x%X}' % s for s in sts) + ' };')
+    # juegos de objetos por fase (mkzobj.PHASE_SETS, md_zebes.c zebes_phase): estado, origen de la copia de la cola de
+    # VRAM que la empieza (banco y dirección) y su juego
+    phs = [(st, (src >> 16) & 0xFF, src & 0xFFFF, obj_of[id(objs[ph])]) for st, (ph, src) in sorted(mkzobj.PHASE_SETS.items())
+           if ph in objs]
+    H.append('typedef struct { uint16 state; uint8 bank; uint16 src, obj; } ZebesPhase;   /* (mkzobj.PHASE_SETS) */')
+    H.append(f'#define NT_ZEBES_NPHASE {len(phs)}')
+    H.append(f'extern const ZebesPhase kZebesPhase[{max(1, len(phs))}];')
+    C.append(f'const ZebesPhase kZebesPhase[{max(1, len(phs))}] = {{ ' +
+             (', '.join('{0x%X, 0x%X, 0x%X, %d}' % x for x in phs) if phs else '{0, 0, 0, 0}') + ' };')
     H.append('#endif')
     (out / "zebes.h").write_text('\n'.join(H) + '\n')
     # arreglos iguales en la misma página (celdas de los estados de una sala, claves de los juegos de un depósito...):

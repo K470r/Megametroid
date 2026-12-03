@@ -392,9 +392,13 @@ static uint8 wall_on, wall_pend, kq_r, kq_w, kq_conv;
 static uint8 mouth_cur, mouth_pend;     /* cuadro de la boca de Kraid que está en la VRAM / por subir (1 + cuadro; 0: ninguno) */
 static void kq_frame(void);
 static void kq_vblank(void);
-uint8 zebes_obj_whole(void) { return zo && !zo->stream; }
+/* spritemaps extendidos enteros (mkzobj.py, docs/44 punto B): solo en las salas que los tienen (zo->stream & 2,
+   mkzobj.WHOLE_ROOMS); en las demás ni se buscan */
+uint8 zebes_ext_draw(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
+  return zo && (zo->stream & 2) && zebes_obj_draw(sm, pal, tiles, x, y);
+}
 static void frz_setup(void) {             /* al entrar a la sala: el depósito de los congelados o de los objetos */
-  if (zo && zo->stream) {
+  if (zo && (zo->stream & 1)) {
     /* (Kraid: + 3200, su sala no tiene líquido; las demás, como Draygon con su agua: + 1024, libre sin la cola de Kraid
        ni la caché del cuerpo) */
     uint8 *m = (uint8 *)cinematic_text_tilemap + (zw ? 3200 : room_ptr == 0xDD58 ? 2048 : 1024);   /* (Mother Brain: su mapa del BG2 es de 2 KB) */
@@ -1900,7 +1904,7 @@ __asm__(
   "    cmp.w 4(%a1),%d4\n"
   "    bne 89f\n"
   "2:  move.l 6(%a1),%d0\n"                   /* rec */
-  "    beq 89f\n"
+  "    beq 88f\n"                              /* (sin registros, ya buscado: 0, como el camino lento) */
   "    movea.l %d0,%a1\n"
   "    sub.l 20(%a0),%d0\n"                   /* - zo->recs */
   "    asr.l #1,%d0\n"
@@ -1939,6 +1943,9 @@ __asm__(
   "    moveq #1,%d0\n"
   "    rts\n"
   "80: moveq #0,%d0\n"
+  "    rts\n"
+  "88: movem.l (%sp)+,%d2-%d4\n"
+  "    moveq #0,%d0\n"
   "    rts\n"
   "89: movem.l (%sp)+,%d2-%d4\n"
   "90: jmp zebes_obj_draw_slow\n");

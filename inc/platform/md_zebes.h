@@ -15,7 +15,7 @@ uint8_t zebes_sky_on(void);
 void zebes_sky_lines(uint16_t *h, uint16_t ax, uint16_t ay);
 uint8_t zebes_obj_on(void);
 void zebes_obj_colors(void);
-uint8_t zebes_obj_whole(void);   /* hay spritemaps extendidos enteros en la sala (no por cuadro) */
+uint8_t zebes_ext_draw(uint16_t sm, uint16_t pal, uint16_t tiles, int16_t x, int16_t y);   /* spritemap extendido entero (docs/44 B) */
 uint8_t zebes_obj_draw(uint16_t sm, uint16_t pal, uint16_t tiles, int16_t x, int16_t y);
 void zebes_frz_reset(void);
 void zebes_force_prio(uint8_t on);   /* luz de la bomba de poder: el plano A con prioridad alta (md_cone.c) */

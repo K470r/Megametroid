@@ -1274,7 +1274,8 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
     if boss:
         print(f"  jefe: paletas del SNES {sorted(s1)} en la línea {BOSS_LINE} ({len(alive1)} colores, {merged1} fusiones), "
               f"las demás en la {OBJ_LINE} ({len(alive)} colores, {merged} fusiones)", file=sys.stderr)
-    return dict(base=base, tiles=tiles, src=src, keys=sorted(index), recs=[v & 0xFFFF for v in recs_all],
+    # (stream 2: tiene spritemaps extendidos enteros; md_zebes.c zebes_ext_draw solo los busca así)
+    return dict(base=base, tiles=tiles, src=src, keys=sorted(index), recs=[v & 0xFFFF for v in recs_all], stream=2 if nx else 0,
                 merged=merged + merged1, ncolors=len(counts) + sum(len(c) for c in bcounts.values()), nspr=nspr,
                 boss_line=bool(boss), line1_of={i: slot1[r] for i, r in rep1.items()}, corpse=(sorted(cmap, key=lambda e: (e[2], e[1], e[0])), cluts, corpse[0]) if cmap else None,
                 patches=[(src, dst, sorted(pt.items())) for (src, size, dst), pt in zip(vops, patches) if pt])
@@ -1339,6 +1340,10 @@ def frozen_entry(rom, vram, k, islot, common):
 # del juego común (como los congelados: tiles desde 0 y registros) que la Genesis sube cuando se dibuja, a un depósito
 # de lugares en la zona de los objetos (md_zebes.c, frz_*). Kraid: su cuerpo y sus sprites no entran juntos.
 STREAM_ROOMS = {0xA59F, 0xDA60, 0xDD58}
+# salas con los spritemaps extendidos enteros (docs/44, punto B; ciclos de dibujo de enemigos con perfil.sh y en la
+# pelea): Spore Spawn -22 %, A521 -32 %, Crocomire -6 %, Ridley -22 % (en la pelea -11 %). Sin ellos: Phantoon (CD13)
+# y D913 igual; B62B (piratas: cuadros que el registro no vio, siempre se buscan sin estar) y DE7A/DEA7/DEDE peor
+WHOLE_ROOMS = {0x9DC7, 0xA521, 0xA98D, 0xB32E}
 STREAM_EPROJ = os.environ.get("MM_STREAM_EPROJ", "1") == "1"   # los proyectiles enemigos también por cuadro (md_zebes.c, zebes_obj_ep_recs)
 
 
@@ -1453,6 +1458,9 @@ def build(rom_path, log_paths, states, frozen=None):
         # las claves son por sala: las de enemigos de otro estado (otro banco: p. ej. 9804 después del Torizo) no van
         bks = pop_banks(rom, st)
         k = {x for x in k if x[0] != "e" or int(x[1], 16) in bks}
+        # spritemaps extendidos enteros solo donde se midió que ganan (WHOLE_ROOMS, docs/44 punto B)
+        if room not in WHOLE_ROOMS:
+            k = {x for x in k if x[0] != "x"}
         # ni las de otro estado con un banco que está en los dos (9F11: Zoomer y caras de 9F3D en el banco de los Roach
         # y las caras de 9F23): su paleta es una línea de la lista de tiles de otro estado que este no usa
         mine = tileset_pals(rom, st)

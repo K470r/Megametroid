@@ -264,6 +264,21 @@ repiten.
    (3508 -> 3420); el resto igual (Mother Brain +0,3 %, ruido del reparto de cuadros). Regresión y `host/check`
    iguales que antes. Lo demás del manejador (despacho por cuadro, bucle de los seis canales) pesa poco.
 
+7. **Estelas de los rayos** (`DrawPlayerExplosions2` → `HandleProjectileTrails`, ~5 mil ciclos por cuadro en Ridley):
+   se probó recorrer los 18 lugares de a dos con lecturas de 32 bits; no cambia nada (en las peleas el rayo dispara
+   todo el tiempo y los lugares casi nunca están vacíos). Descartado: el costo es dibujar las estelas.
+8. **Proyectiles de los enemigos**: el recorrido de los 18 lugares vacíos cuesta ~1,3 mil ciclos en `EprojRunAll` y
+   ~1,4 mil en `md_draw_eprojs_asm` (dos llamadas por cuadro, una por prioridad). La lectura de a dos (`tst.l`) en los
+   dos empeora donde hay muchos proyectiles (Spore Spawn +0,9 %, Botwoon +0,3 %): descartada. Lo que queda:
+   `EprojRunAll` ya no escribe `eproj_index` en los lugares vacíos (nadie lo lee hasta el próximo; al terminar en un
+   lugar vacío queda en 0 como en el original). Medido (`hd1` / `ep2`): todos -0,0 a -0,1 %, Mother Brain -0,3 %;
+   ninguno peor.
+9. **Espacio de la ROM**: el código y los datos fijos (debajo de 0x300000, donde empieza la página de sonido) ya casi
+   no entran: a la ROM normal le quedan ~12 KB y a la de prueba de Mother Brain (`jefes.sh`: entrada de 8000 cuadros y
+   el visor de salas) le quedaban menos de 50 bytes. La entrada de prueba (`tools/conv/rle_test_input.py`) lleva ahora
+   el largo del tramo en los 4 bits bajos de los botones (que el SNES no usa): una palabra por tramo de hasta 15
+   cuadros en lugar de dos (`kTestRle` de Mother Brain 8,6 -> 5,3 KB).
+
 Lo que sigue (por peso): `EnemyMain` (en Kraid 13,8 mil ciclos por cuadro con ~8 enemigos: casi todo es el bucle
 mismo, ~775 ciclos por enemigo, y las instrucciones de los enemigos), `HdmaObjectHandler`, proyectiles (`md_draw_eprojs_asm`,
 `EprojRunAll`), estelas de las explosiones de Samus (`DrawPlayerExplosions2`, ~6,7 mil ciclos en Botwoon), la onda de

@@ -38,7 +38,7 @@ void md_vint(void);
 #define SNES_R 0x0010
 
 #ifdef MD_TEST_INPUT
-extern const u16 kTestRle[];   /* (cuadros, botones) por tramos */
+extern const u16 kTestRle[];   /* por tramos: botones | largo (rle_test_input.py) */
 extern const u16 kTestInputLen;
 static u16 test_pos;
 volatile u16 md_test_halt_at;                   /* (jefes.sh: cuadro del motor donde detenerse; 0: nunca) */
@@ -136,10 +136,14 @@ static u16 read_joy(void) {
 #endif
   if (test_pos < kTestInputLen) {               /* por tramos (tools/conv/rle_test_input.py): cuadros, botones */
     static u16 rle_i, rle_left;                  /* (los botones del tramo se releen: la RAM de prueba va justa) */
-    if (!rle_left) { rle_left = kTestRle[2 * rle_i]; rle_i++; }
+    if (!(rle_left & 0x7FFF)) {                  /* largo en los 4 bits bajos; 0: en la palabra siguiente (bit 15 en
+                                                    rle_left: la cabeza está dos palabras atrás) */
+      rle_left = kTestRle[rle_i++] & 15;
+      if (!rle_left) rle_left = kTestRle[rle_i++] | 0x8000;
+    }
     rle_left--;
     test_pos++;
-    return kTestRle[2 * rle_i - 1];
+    return kTestRle[rle_i - ((rle_left & 0x8000) ? 2 : 1)] & 0xFFF0;
   }
 #endif
   u16 pad = JOY_readJoypad(JOY_1);

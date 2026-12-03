@@ -868,10 +868,16 @@ __asm__(
   "    bpl 99f\n"
   "    movem.l %d2-%d7/%a2-%a3,-(%sp)\n"     /* (una vez: los cuerpos de H y V los usan) */
   "    movea.w #34,%a3\n"                     /* i */
-  "1:  move.w %a3,eproj_index\n"
-  "    lea eproj_id,%a0\n"
+  "1:  lea eproj_id,%a0\n"
   "    tst.w (%a0,%a3.w)\n"
-  "    beq 9f\n"
+  "    bne 7f\n"
+  "    subq.w #2,%a3\n"                      /* vacío: sin escribir eproj_index (nadie lo lee hasta el próximo) */
+  "    move.w %a3,%d0\n"
+  "    bpl 1b\n"
+  "    clr.w eproj_index\n"                    /* (como el original: el último lugar, el 0, estaba vacío) */
+  "    movem.l (%sp)+,%d2-%d7/%a2-%a3\n"
+  "    rts\n"
+  "7:  move.w %a3,eproj_index\n"
   "    lea eproj_pre_instr,%a0\n"
   "    move.w (%a0,%a3.w),%d0\n"
   "    cmp.w #0x9D56,%d0\n"

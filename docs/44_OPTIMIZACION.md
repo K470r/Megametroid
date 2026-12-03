@@ -150,11 +150,20 @@ la clave choca, no va. No en las salas por cuadro (`STREAM_ROOMS`: Kraid, Draygo
 `WriteEnemyOams` dibuja el entero cuando está y, si el enemigo no usa trozos del BG2 (0x8000), termina; si no, pieza
 por pieza como antes. Ojo: `make_data.sh` manda la salida de error de `mkzebes.py` a /dev/null; el aviso
 "spritemaps extendidos enteros: n de m" se ve corriéndolo a mano sobre una copia de `res/gen/engine`.
-- Imagen: Ridley (B32E, `ridley_in.txt`, 5942 cuadros) igual cuadro a cuadro con y sin el entero.
-- Cuadros perdidos (`todas.sh`, sin / con): Spore Spawn 9DC7 44 / 21, A521 31 / 22, Ridley B32E 157 / 128, Phantoon
-  CD13 115 / 127, B62B 30 / 39; los demás iguales o salas por cuadro, que no lo usan (Kraid 152 / 168 y Draygon
-  557 / 30 cambian solo por la disposición del código: ninguna de las dos versiones dibuja enteros allí).
-  Phantoon pierde de verdad (apagado solo en CD13 vuelve a 116); no es por piezas fuera de la pantalla (dibujar el
-  entero solo con todas adentro empeora: 132). Pendiente: ver qué le cuesta (¿más claves distintas en la zcache
-  de 64?) o no armar los de CD13.
-- Regresión: las mismas diferencias que main desde el cuadro 10083 (Ceres 461, Zebes 908).
+- **Solo donde ganan** (`mkzobj.WHOLE_ROOMS`: Spore Spawn 9DC7, Crocomire A98D, Ridley B32E). El conversor marca el
+  objeto de la sala (`stream` bit 1, 2) y `zebes_has_whole` (frz_setup) evita buscarlos en las demás: en Phantoon el
+  cuerpo se buscaba escondido y cada fallo, aunque estuviera en la zcache, iba al camino lento en C; en B62B los
+  piratas dibujan cuadros que el registro no vio (siempre se buscan sin estar; recordar el último fallo por enemigo
+  no alcanzó). A521 no los arma (faltan piezas de sus piratas). Además el ensamblador de `zebes_obj_draw` devuelve 0
+  con un fallo ya buscado (antes saltaba a `zebes_obj_draw_slow`): eso también acelera el dibujo pieza por pieza.
+- **Cómo se mide**: los cuadros perdidos de `todas.sh` cambian con cualquier cambio en la disposición del código
+  (Draygon 557 / 30 sin que su dibujo cambie): para decidir, los ciclos de dibujo de enemigos (`perfil.sh`: zebes_obj*,
+  DrawEnemy*, putrecs, WriteEnemyOams) en la sala y en la pelea grabada (`in_z2.txt` + `tools/compare/X_in.txt`, la
+  entrada se lee por cuadro del motor: la pelea es la misma aunque una versión pierda más cuadros).
+- Ciclos de dibujo de enemigos, antes (sin enteros, con el ensamblador viejo) / ahora: 9DC7 -21,7 %, A521 -2,3 %,
+  A98D -12,4 %, B32E -28,6 %, B62B -13,2 %, CD13 -3,4 %, D913 -5,6 %, DE7A/DEA7/DEDE -1 a -2 %. En la pelea (16 mil
+  cuadros): Ridley 680,7 M / 545,5 M (-19,9 %), Phantoon 595,1 M / 542,7 M (-8,8 %).
+- Imagen: las peleas de Ridley y Phantoon con y sin enteros, iguales salvo líneas sueltas por el tiempo del barrido
+  (1 a 3 por cuadro) y el borde del círculo de la explosión de Ceres (ya en la regresión).
+- Regresión: las mismas diferencias que main desde el cuadro 10083 (Ceres 463, Zebes 910).
+- `perfil.sh` entraba a la sala antes de tiempo (11700 en vez de 11800 de `todas.sh`): medía siempre lo mismo.

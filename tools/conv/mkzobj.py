@@ -1341,9 +1341,10 @@ def frozen_entry(rom, vram, k, islot, common):
 # de lugares en la zona de los objetos (md_zebes.c, frz_*). Kraid: su cuerpo y sus sprites no entran juntos.
 STREAM_ROOMS = {0xA59F, 0xDA60, 0xDD58}
 # salas con los spritemaps extendidos enteros (docs/44, punto B; ciclos de dibujo de enemigos con perfil.sh y en la
-# pelea): Spore Spawn -22 %, A521 -32 %, Crocomire -6 %, Ridley -22 % (en la pelea -11 %). Sin ellos: Phantoon (CD13)
-# y D913 igual; B62B (piratas: cuadros que el registro no vio, siempre se buscan sin estar) y DE7A/DEA7/DEDE peor
-WHOLE_ROOMS = {0x9DC7, 0xA521, 0xA98D, 0xB32E}
+# pelea): Spore Spawn -22 %, Crocomire -9 %, Ridley -27 % (en la pelea -11 %). Sin ellos: Phantoon (CD13) y D913 igual
+# o peor; B62B (piratas: cuadros que el registro no vio, siempre se buscan sin estar) y DE7A/DEA7/DEDE peor; A521 no
+# los arma (faltan piezas de sus piratas)
+WHOLE_ROOMS = {0x9DC7, 0xA98D, 0xB32E}
 STREAM_EPROJ = os.environ.get("MM_STREAM_EPROJ", "1") == "1"   # los proyectiles enemigos también por cuadro (md_zebes.c, zebes_obj_ep_recs)
 
 

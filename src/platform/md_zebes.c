@@ -393,11 +393,10 @@ static uint8 mouth_cur, mouth_pend;     /* cuadro de la boca de Kraid que está 
 static void kq_frame(void);
 static void kq_vblank(void);
 /* spritemaps extendidos enteros (mkzobj.py, docs/44 punto B): solo en las salas que los tienen (zo->stream & 2,
-   mkzobj.WHOLE_ROOMS); en las demás ni se buscan */
-uint8 zebes_ext_draw(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
-  return zo && (zo->stream & 2) && zebes_obj_draw(sm, pal, tiles, x, y);
-}
+   mkzobj.WHOLE_ROOMS); en las demás ni se buscan (zebes_has_whole) */
+uint8 zebes_has_whole;                     /* zo->stream & 2 de la sala (frz_setup): md_engine.c lo mira antes */
 static void frz_setup(void) {             /* al entrar a la sala: el depósito de los congelados o de los objetos */
+  zebes_has_whole = zo && (zo->stream & 2);
   if (zo && (zo->stream & 1)) {
     /* (Kraid: + 3200, su sala no tiene líquido; las demás, como Draygon con su agua: + 1024, libre sin la cola de Kraid
        ni la caché del cuerpo) */

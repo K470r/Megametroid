@@ -245,7 +245,14 @@ sube por partes, la línea 33 del marcador). Regresión: Ceres 460, Zebes 907 de
 Descartado: recortar las escrituras de color del líquido (`md_hint_lq`, ~127 por cuadro en Ridley): solo ~10 % se
 repiten.
 
-Lo que sigue (por peso): `nt_bank_w`/`BW_A9`, `EnemyMain`, `HdmaObjectHandler`, proyectiles (`md_draw_eprojs_asm`,
+4. **Lecturas de banco del código traducido siempre en línea** (`port.py`: `BW_XX`/`BB_XX` con
+   `always_inline`). port_gen.c va con -Os y gcc dejaba `BW_A9`, `BW_A4`, `BW_A7`... como funciones: una llamada por
+   palabra (1,8 % del cuadro en Mother Brain, 1,9 % en Crocomire, 1,2 % en Kraid). Medido (`wc1` / `bw1`): Mother
+   Brain 182108 -> 178847 (-1,8 %), Crocomire 155598 -> 153458 (-1,4 %), Kraid -0,8 %, Ridley -0,4 %, Botwoon
+   -0,4 %, el resto -0,1 a -0,2 %; ninguno peor. Regresión: Ceres 459, Zebes 906 desde el cuadro 10083.
+
+Lo que sigue (por peso): `EnemyMain` (en Kraid 13,8 mil ciclos por cuadro con ~8 enemigos: casi todo es el bucle
+mismo, ~775 ciclos por enemigo, y las instrucciones de los enemigos), `HdmaObjectHandler`, proyectiles (`md_draw_eprojs_asm`,
 `EprojRunAll`), estelas de las explosiones de Samus (`DrawPlayerExplosions2`, ~6,7 mil ciclos en Botwoon), la onda de
 Phantoon y el choque de enemigos con bloques. Y, aparte, el parpadeo de las garras de Crocomire (docs/59): la subida
 atómica de la caché del cuerpo se pasa del vblank.

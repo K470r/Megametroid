@@ -129,3 +129,9 @@ desfasado un cuadro).
   con su promedio; en la Genesis la primera no se veía y la segunda era un salto gris neutro a media altura del Torizo.
   Ahora empiezan donde el negro sube de verdad un nivel del DAC (`kLqExt`, 4 de 31): el azul en la línea 132 y el resto
   en la 162, azulado como en el SNES.
+
+## 2026-12-04: la neblina solo en el último cuarto
+
+Pedido al jugarlo: sin el escalón entre las dos franjas. La primera (líneas 132-161 del SNES, donde solo el azul sube
+un nivel) va sin color (`lq_tables(0, 0, 0)` en `lq_prepare`, md_engine.c); queda la segunda, desde la línea 162: el
+último cuarto de la pantalla, con un solo borde.

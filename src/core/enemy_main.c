@@ -937,8 +937,12 @@ void EnemyMain(void) {  // 0xA08FD4
           /* la IA de este lugar ya resuelta (docs/60: RAM del plan): mismo enemigo y mismo bit -> la misma función;
              si no, la definición y CallEnemyAi, y se guarda si es una traducida (no los casos del switch ni el
              gancho, que se deciden en cada llamada) */
+#if __SIZEOF_POINTER__ == 4
           _Static_assert(sizeof(AiSlot) == 8, "AiSlot: 8 bytes");
           AiSlot *S = (AiSlot *)((uint8 *)ai_slot + ((v1 >> 3) & 0x1F8));   /* (la caché: cualquier lugar fijo sirve) */
+#else
+          AiSlot *S = &ai_slot[(v1 >> 6) & 0x3F];  /* (el PC: punteros de 8 bytes; el mismo lugar) */
+#endif
           if (S->fn && S->ptr == E->enemy_ptr && S->bits == v6 && S->bank == E->bank) {
             if (S->fn != port_nop_v) S->fn();
           } else {

@@ -1282,6 +1282,7 @@ void zebes_take(void) {
   nlvcp = 0;
   for (uint16 k = 0; k < frz_nq_l && frz_nq < frz_ns; k++) frz_q[frz_nq++] = frz_q_l[k];   /* congelados */
   frz_nq_l = 0;
+  if (frz_stream) { void frz_take_imm(void); frz_take_imm(); }   /* (los de subir ya: frz_get) */
   frz_lf++;
   { void cp_take_(void); cp_take_(); }
 }
@@ -1540,6 +1541,20 @@ _Static_assert(FRZ_NMAX * 40 * 2 <= FRZ_PEND_OFF && FRZ_FB_OFF + 2 * (FRZ_FB_N +
 #define frz_rec md_boss_zone
 #define frz_pend ((uint8 *)md_boss_zone + FRZ_PEND_OFF)   /* 1: el lugar está en una cola (sus tiles por subir) */
 #define frz_fb ((uint16 *)((uint8 *)md_boss_zone + FRZ_FB_OFF))
+/* por cuadro: lo que se sube en el vblank siguiente sin esperar (la pose nueva del brazo de Kraid se dibuja en el mismo
+   cuadro, como en el SNES; con el respaldo se veía la pose vieja con las distancias de la nueva y piezas de más): hasta
+   FRZ_IMM_MAX tiles por cuadro de lógica, en una cola propia que frz_vblank sube primero y siempre */
+#define FRZ_QI_OFF (FRZ_FB_OFF + 2 * (FRZ_FB_N + FRZ_EPFB_N))
+#define FRZ_QI_N 4
+#define frz_qi_l ((uint8 *)md_boss_zone + FRZ_QI_OFF)              /* lugares (lógica) */
+#define frz_nqi_l (((uint8 *)md_boss_zone)[FRZ_QI_OFF + FRZ_QI_N])
+#define frz_nqi (((uint8 *)md_boss_zone)[FRZ_QI_OFF + FRZ_QI_N + 1])
+#define frz_qi ((uint8 *)md_boss_zone + FRZ_QI_OFF + FRZ_QI_N + 2)  /* lugares (vblank) */
+#define frz_imm (*(uint16 *)((uint8 *)md_boss_zone + FRZ_QI_OFF + 2 * FRZ_QI_N + 2))   /* tiles de este cuadro */
+_Static_assert(FRZ_QI_OFF + 2 * FRZ_QI_N + 4 <= MD_BOSS_BYTES && !(FRZ_QI_OFF & 1), "frz_qi: no entra en la zona del jefe");
+#ifndef FRZ_IMM_MAX
+#define FRZ_IMM_MAX 40
+#endif
 #define FRZ_VB_KEEP 12                           /* líneas del vblank que frz_vblank deja para lo que sigue */
 #ifndef FRZ_FB_MIN
 #define FRZ_FB_MIN 1                             /* tiles desde los que una clave tiene respaldo (frz_fb): todas (con 48,
@@ -1560,6 +1575,7 @@ static void frz_reset(void) {
   if (frz_stream) {
     memset(frz_pend, 0, FRZ_NMAX);
     memset(frz_fb, 0xFF, 2 * (FRZ_FB_N + FRZ_EPFB_N));
+    frz_nqi_l = 0; frz_nqi = 0; frz_imm = 0;
   }
 }
 void zebes_frz_reset(void) { frz_reset(); }   /* md_engine.c: la caja de mensaje usó las filas del Window */
@@ -1656,8 +1672,14 @@ static uint16 frz_get(uint16 n) {
     if (frz_stream) {
       /* (por cuadro: no se dibuja hasta que el vblank suba sus tiles, frz_vblank; si el lugar ya estaba en una cola,
          se sube con la clave que tenga entonces) */
-      if (!frz_pend[i]) { frz_pend[i] = 1; if (frz_nq_l < frz_ns) frz_q_l[frz_nq_l++] = (uint8)i; }
+      uint16 nt = kZebesFrz[4 * n + 2];           /* (con la página del depósito puesta, antes de cp_all_dirty_) */
       { void cp_all_dirty_(uint16 n); cp_all_dirty_(n); }
+      if (!frz_pend[i] && frz_nqi_l < FRZ_QI_N && frz_imm + nt <= FRZ_IMM_MAX) {
+        frz_imm += nt;                            /* (se sube primero en el vblank que muestra este cuadro: se dibuja ya) */
+        frz_qi_l[frz_nqi_l++] = (uint8)i;
+        return frz_t0 + i * frz_slot;
+      }
+      if (!frz_pend[i]) { frz_pend[i] = 1; if (frz_nq_l < frz_ns) frz_q_l[frz_nq_l++] = (uint8)i; }
       return 0;
     }
     if (frz_nq_l < frz_ns) frz_q_l[frz_nq_l++] = (uint8)i;
@@ -1667,20 +1689,37 @@ static uint16 frz_get(uint16 n) {
 /* (md_vblank, justo después de la lista de sprites: la lista de este cuadro ya usa estos tiles. La bebé de Mother Brain
    sube 104 de una vez; al final del vblank, detrás del cuerpo y las filas, se terminaban de subir con la imagen ya
    empezada y se veía un cuadro con tiles a medio subir) */
-void zebes_frz_vblank(void) { if (frz_nq) frz_vblank(); }
+void frz_take_imm(void) {
+  for (uint16 k = 0; k < frz_nqi_l && frz_nqi < FRZ_QI_N; k++) frz_qi[frz_nqi++] = frz_qi_l[k];
+  frz_nqi_l = 0; frz_imm = 0;
+}
+void zebes_frz_vblank(void) { if (frz_nq || (frz_stream && frz_nqi)) frz_vblank(); }
 static void frz_vblank(void) {
   /* por cuadro: lo que entra en el vblank (FRZ_VB_KEEP líneas para lo que viene después: los tiles de Samus...; al menos
      un lugar por vblank); lo demás queda en la cola para el siguiente, sin dibujarse (frz_pend) */
   int16 md_vb_lines_left(void);
   uint8 lp = md_cur_page;
   uint16 q = 0;
+  uint8 imm = 0;
+  if (frz_stream && frz_nqi) {                   /* los que este cuadro ya dibuja: primero y siempre */
+    for (uint16 k = 0; k < frz_nqi; k++) {
+      map_page(ZEBES_FRZ_PAGE);                  /* (zebes_dma_runs cambia la página) */
+      uint16 i = frz_qi[k], n = frz_id[i];
+      if (n < 0xFFFE) {
+        const uint16 *e = kZebesFrz + 4 * n;
+        zebes_dma_runs(ZEBES_FRZ_PAGE, kZebesFrzRuns + 2 * e[0], e[1], frz_t0 + i * frz_slot);
+      }
+    }
+    frz_nqi = 0;
+    imm = 1;                                     /* (lo de la cola, con lo que quede del vblank) */
+  }
   for (; q < frz_nq; q++) {
     uint16 i = frz_q[q];
     map_page(ZEBES_FRZ_PAGE);
     uint16 n = frz_id[i];
     if (n < 0xFFFE) {
       const uint16 *e = kZebesFrz + 4 * n;
-      if (frz_stream && q && md_vb_lines_left() < FRZ_VB_KEEP + 2 + (int16)(e[2] / 3)) break;
+      if (frz_stream && (q || imm) && md_vb_lines_left() < FRZ_VB_KEEP + 2 + (int16)(e[2] / 3)) break;
       zebes_dma_runs(ZEBES_FRZ_PAGE, kZebesFrzRuns + 2 * e[0], e[1], frz_t0 + i * frz_slot);
     }
     if (frz_stream) frz_pend[i] = 0;

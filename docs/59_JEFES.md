@@ -1096,3 +1096,21 @@ el cuadro par en una y en el impar en la otra (no es un fallo). El contador de l
 - Pendiente (colores): los anillos de las explosiones (DustCloudExplosion, paleta 5: 209-215) son amarillos y morados en
   el SNES y en la Genesis más grises/oliva: en la línea de los objetos de esa sala el amarillo (210, 211) se junta con
   242 y el marrón (212, 215) con 248/249 (`MM_ZOBJ_REP`); con todo lo de la pelea no hay lugares para ellos.
+
+## Kraid: piezas de más en la pelea grande y al morir (2026-12-04)
+
+Visto al jugarlo: en algunos cuadros los brazos aparecían en lugares raros, más al hundirse. Causa (sala por cuadro,
+md_zebes.c, el depósito `frz_*`): la pose nueva de una pieza no se dibujaba en el cuadro en que se pedía (sus tiles
+esperaban al vblank, `frz_pend`) y en su lugar iba el respaldo (`frz_fb`: la última clave que esa pieza del enemigo
+dibujó entera). El brazo de Kraid es un spritemap extendido de varias piezas: el respaldo cubre dos por enemigo y por
+orden de dibujo, así que se veía la pose vieja con las distancias de la nueva (piezas descuadradas) y las demás
+faltaban; en la muerte, con las rocas y el polvo subiendo tiles, las esperas eran más.
+
+Ahora la clave nueva se dibuja en el mismo cuadro si entra en un presupuesto (`FRZ_IMM_MAX`, 40 tiles por cuadro de
+lógica: una pose del brazo) y va a una cola propia (`frz_qi`, en la zona del jefe después de los respaldos) que
+`frz_vblank` sube primero y siempre, en el mismo vblank que cambia la lista de sprites. Lo que no entra espera como
+antes. Prueba (`lado_a_lado.sh` con Kraid grande y la vida en 1: `HL_POKE_AT=1100:F8C:35C,1300:F8C:1`, el cuadro del
+motor 14113: el brazo en diagonal en el SNES; la Genesis lo dibujaba bajo y corto con un trozo suelto arriba): igual
+al SNES. En 1054 cuadros: 26 más parecidos al SNES, 2 con el brazo de abajo visible (en el SNES está, más oscuro; antes
+la Genesis no lo dibujaba). Rendimiento: igual, salvo Mother Brain +0,5 % (dibuja lo que antes esperaba).
+Ojo: `zebes_dma_runs` cambia la página: la tabla del depósito se vuelve a poner antes de cada clave.

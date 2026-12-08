@@ -9,7 +9,8 @@
 #   make fur        las canciones del juego como proyectos de Furnace en work/furnace/ (tools/snd/mkfur.py, docs/55)
 #   make clean      borra out/
 #
-# Salida: out/rom.bin (y out/rom.out, out/rom.map, out/symbol.txt).
+# Salida: out/rom.bin (y out/rom.out, out/rom.map, out/symbol.txt) y una copia con su versión,
+# out/Megametroid_beta_NNN.bin (tools/version.sh: NNN es el último pull request que entró a main; _dev en una rama).
 #
 # No usa $(GDK)/makefile.gen: este proyecto necesita su propio enlace (src/boot/md_ssf2.ld: páginas SSF2, variables
 # del juego juntas para reiniciar la partida), opciones distintas por parte (el motor sin SGDK, title/menu con SGDK,
@@ -177,6 +178,9 @@ $(OUT)/rom.bin: $(OUT)/rom.out
 	$(OBJCOPY) -O binary $< $@
 	$(NM) -n $< > $(OUT)/symbol.txt
 	python3 $(ROOT)/tools/emu_harness/md_fix_rom.py $@
+ifeq ($(TEST)$(TEST_INTRO)$(EXPFL),)
+	@v=$$(sh $(ROOT)/tools/version.sh); cp $@ $(OUT)/Megametroid_$$v.bin; echo "ROM: out/Megametroid_$$v.bin"
+endif
 	ls -l $@
 
 data:

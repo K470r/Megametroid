@@ -482,7 +482,9 @@ static void lq_prepare(void) {
     { extern uint8 nt_msgbox_active; if (nt_msgbox_active) { lq_pal_dirty = 1; return; } }   /* (su RAM es de la caja) */
     if (lq_pal_dirty || lq_last[0] != 127 - 1) {
       lq_pal_dirty = 0; lq_last[0] = 127 - 1;   /* (marca: las tablas son las de la neblina) */
-      lq_tables(MD_TORIZO_HAZE1_R, MD_TORIZO_HAZE1_G, MD_TORIZO_HAZE1_B, lq_tab + 96);
+      /* la primera franja (líneas 132-161 del SNES, el azul que sube antes) sin color: la neblina solo en el último
+         cuarto de la pantalla, sin el escalón entre las dos franjas (pedido: docs/51) */
+      lq_tables(0, 0, 0, lq_tab + 96);
       lq_tables(MD_TORIZO_HAZE2_R, MD_TORIZO_HAZE2_G, MD_TORIZO_HAZE2_B, lq_tab);
       lq_palette(lq_tab, lq_col);
       lq_palette(lq_tab + 96, lq_cols);

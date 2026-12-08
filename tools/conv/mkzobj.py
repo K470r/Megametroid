@@ -1542,7 +1542,11 @@ def build(rom_path, log_paths, states, frozen=None):
             kc = dict(kc or {})
             kc.update({tk: TIMER_COPIES for tk in TIMER_KEYS})
         opt = k & OPT_KEYS.get(room, set())
-        if opt and not phase and room not in STREAM_ROOMS:
+        if opt and (phase or room in STREAM_ROOMS):
+            # (salas de jefes por cuadro y fases: afuera; en el depósito común correrían los números de las entradas de
+            # las salas siguientes y con ellos el caché frz_hc de md_zebes.c: Ridley +0,6 %, Golden Torizo +0,3 %)
+            k = k - opt
+        elif opt:
             sl_ = [x for x in OBJ_SLOT_LIST if x not in CONE_SLOTS] if eye else \
                 [x for x in OBJ_SLOT_LIST if x != RAINBOW_SLOT] if room in RAINBOW_ROOMS else OBJ_SLOT_LIST
             fits = any(convert_state(rom, k, ts, None, slots=sl_, extra_pal=ipal, **({"base": b_} if b_ is not None else {}),

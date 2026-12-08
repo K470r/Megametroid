@@ -167,3 +167,5 @@ llama, y columnas 16/17/18/20 de la vulnerabilidad):
   Mother Brain, Metroids, Rinkas, Zebetites, Fake Kraid (la suya es la 3).
 Ningún jefe muere por contacto. `mkzkeys.py` agrega la explosión solo si el contacto le hace daño (el `eprojopt` pasa
 de 165 a 149 salas: salen Ridley B32E, Crocomire A98D, Botwoon D95E y 13 más).
+Medido con el filtro (`sb3` contra `hd2`): igual que antes, Ridley +0,6 % y Golden +0,3 % aunque sus salas ya no lleven
+la explosión; confirma que es el reparto de las páginas del SSF2, no el dibujo de la explosión.

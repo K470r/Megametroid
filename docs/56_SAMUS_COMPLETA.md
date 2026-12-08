@@ -148,3 +148,9 @@ con ellas los objetos de la sala no entran juntando piezas, van afuera y la sala
 pasaba a los tiles del SNES y los bichos salían grises. Quedan afuera en 58 de 294 estados; ahí el enemigo muere sin
 la explosión. Probado lado a lado con el SNES (Screw Attack, sala 9E52 por la puerta 8EFE): mueren en el mismo cuadro y,
 donde entra, la explosión es igual.
+En las salas por cuadro de los jefes y en las fases (`STREAM_ROOMS`, `PHASE_SETS`) la explosión va siempre afuera.
+Medido (`hd2` / `sb2`, `jefes.sh`): igual salvo Ridley +0,6 % y Golden Torizo +0,3 % (dibujo de enemigos +3,5 / +2,5 %).
+Comprobado: sus salas y el depósito común (`kZebesFrz*`) salen idénticos; lo que cambia es en qué páginas del SSF2
+quedan los trozos de tiles comprimidos (`kZS*`, `kZP*`) al crecer los datos (con las claves viejas y el conversor de
+ahora vuelven a 0,0 %). Es ruido del reparto: en otra versión Draygon salía -0,4 %. Mother Brain varía ±0,6 % por
+ritmo con o sin las claves.

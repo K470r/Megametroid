@@ -134,3 +134,17 @@ direcciones de la parte fija, como en docs/48 y docs/49). Comparando la misma im
 cambian entre 0 y 340 píxeles, todos en el borde derecho del círculo de la explosión: en `main` ese borde sale
 desgarrado (la tabla del círculo se cambia mientras se dibuja la pantalla) y aquí sale limpio, o al revés según el
 cuadro. No se aprobaron (`UPDATE=1`): lo decide Edwin.
+
+## Daño de contacto de Samus (2026-12-08)
+
+Con el Speed Booster a toda velocidad, el Screw Attack, el Shinespark o el pseudo Screw (`samus_contact_damage_index`
+1-4) Samus daña a los enemigos al tocarlos. En el port `NormalEnemyTouchAiSkipDeathAnim` ($A0:A4A1, enemy_main.c)
+terminaba en `nt_unimpl` para ese caso: los enemigos no recibían nada (tampoco empujaban a Samus). Ahora igual que el
+decomp: daño 500 / 300 / 2000 / 200 por la columna índice + 15 (+ 16 el pseudo Screw) de la vulnerabilidad ($B4),
+destello, sonido $0B, y `NormalEnemyTouchAi` mata con la explosión 1 (`EnemyDeathAnimation(k, 1)`).
+La explosión 1 no estaba en las claves de dibujo de las salas (nunca había pasado): `mkzkeys.py` la agrega como
+`eprojopt` a los enemigos con la IA de contacto normal ($xx:8023 o $A0:A477). Son opcionales (`mkzobj.OPT_KEYS`): si
+con ellas los objetos de la sala no entran juntando piezas, van afuera y la sala queda como antes. Con ellas la 9E52
+pasaba a los tiles del SNES y los bichos salían grises. Quedan afuera en 58 de 294 estados; ahí el enemigo muere sin
+la explosión. Probado lado a lado con el SNES (Screw Attack, sala 9E52 por la puerta 8EFE): mueren en el mismo cuadro y,
+donde entra, la explosión es igual.

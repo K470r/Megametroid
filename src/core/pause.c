@@ -916,6 +916,7 @@ static void EquipmentScreenGlowingArrow(void) {  // 0x82AD0A
 
 static void EquipmentScreenHudReserveAutoTilemap_On_BUGGY(void) {  // 0x82AEFD (lee basura, como el SNES)
   uint16 v0 = samus_reserve_health ? 0x998B : 0x9997;
+  hud_tm_dirty = 1;
   hud_tilemap[8] = B82W(v0);
   hud_tilemap[9] = B82W(v0 + 2);
   hud_tilemap[40] = B82W(v0 + 4);
@@ -925,6 +926,7 @@ static void EquipmentScreenHudReserveAutoTilemap_On_BUGGY(void) {  // 0x82AEFD (
 }
 
 static void EquipmentScreenHudReserveAutoTilemap_Off(void) {  // 0x82AF33
+  hud_tm_dirty = 1;
   hud_tilemap[8] = 11279;
   hud_tilemap[9] = 11279;
   hud_tilemap[40] = 11279;

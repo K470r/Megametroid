@@ -1783,6 +1783,7 @@ static void UpdateMinimapInside(uint16 r18, uint16 r22, uint16 r34, uint16 r30, 
   #define MAPW(p, i) ((uint16)((i) >> 1) < 2048 - ((p) - r0) ? (p)[(uint16)(i) >> 1] : 0)
   int n = 5;
   uint16 v3 = 0;
+  hud_tm_dirty = 1;
   do {
     int v6 = v3 >> 1;
     bool b = r38 >> 15; r38 <<= 1;

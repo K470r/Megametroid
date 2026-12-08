@@ -84,6 +84,7 @@ extern uint16 nt_fade_count;
 #define NT_LATE_DATA
 #endif
 #include "vars.h"
+extern uint8 hud_tm_dirty;                      /* hud.c: hud_tilemap cambió (lo mira la Genesis) */
 /* memcpy(g_ram + dirección, RomPtr_XX(src), n) del decomp (p. ej. Dachora_Func_1: su paleta): las paletas de
    7E:C000-C3FF (palette_buffer y target_palettes) desde la ROM, palabra por palabra */
 void nt_unimpl(const char *what);

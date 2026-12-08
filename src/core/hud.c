@@ -5,6 +5,10 @@
 #include "samus.h"
 #include "game.h"
 
+/* hud_tilemap cambió (o pudo cambiar) desde el último cuadro: lo marca cada escritura y la Genesis solo lo mira entonces
+   (md_engine.c: hud_prepare; antes comparaba las 96 celdas en cada cuadro) */
+uint8 hud_tm_dirty;
+
 static const uint16 kEnergyTankIconTilemapOffsets[14] = { 0x42, 0x44, 0x46, 0x48, 0x4a, 0x4c, 0x4e, 2, 4, 6, 8, 0xa, 0xc, 0xe };
 static const uint16 kHudItemTilemapOffsets[5] = { 0x14, 0x1c, 0x22, 0x28, 0x2e };
 
@@ -14,6 +18,7 @@ static void ToggleHudItemHighlight(uint16 a, uint16 k) {  // 0x809CEA
   if (v2 >= 0) {
     int v3 = kHudItemTilemapOffsets[v2] >> 1;
     static const int8 offs[6] = { 0, 1, 32, 33, 2, 34 };
+    hud_tm_dirty = 1;
     for (int i = 0; i < (v2 == 0 ? 6 : 4); i++) {
       uint16 *p = &hud_tilemap[v3 + offs[i]];
       if (*p != 11279)
@@ -23,11 +28,13 @@ static void ToggleHudItemHighlight(uint16 a, uint16 k) {  // 0x809CEA
 }
 
 static void DrawTwoHudDigits(const uint16 *t, uint16 a, uint16 k) {  // 0x809D98
+  hud_tm_dirty = 1;
   hud_tilemap[k >> 1] = t[a / 10];
   hud_tilemap[(k >> 1) + 1] = t[a % 10];
 }
 
 static void DrawThreeHudDigits(const uint16 *t, uint16 a, uint16 k) {  // 0x809D78
+  hud_tm_dirty = 1;
   hud_tilemap[k >> 1] = t[a / 100];
   DrawTwoHudDigits(t, a % 100, k + 2);
 }
@@ -35,6 +42,7 @@ static void DrawThreeHudDigits(const uint16 *t, uint16 a, uint16 k) {  // 0x809D
 void HandleHudTilemap(void) {  // 0x809B44
   if (reserve_health_mode == 1) {
     const uint16 *v1 = kHudTilemaps_AutoReserve + (samus_reserve_health ? 0 : 6);
+    hud_tm_dirty = 1;
     hud_tilemap[8] = v1[0];
     hud_tilemap[9] = v1[1];
     hud_tilemap[40] = v1[2];
@@ -44,6 +52,7 @@ void HandleHudTilemap(void) {  // 0x809B44
   }
   if (samus_health != samus_prev_health) {
     samus_prev_health = samus_health;
+    hud_tm_dirty = 1;
     uint16 r20 = samus_health / 100;
     uint16 r18 = samus_health % 100;
     int v2 = 0;
@@ -91,6 +100,7 @@ void HandleHudTilemap(void) {  // 0x809B44
 static void AddToTilemapInner(uint16 k, const uint16 *j) {  // 0x809A4C
   int v2 = k >> 1;
   if ((hud_tilemap[v2] & 0x3FF) == 15) {
+    hud_tm_dirty = 1;
     hud_tilemap[v2] = j[0];
     hud_tilemap[v2 + 1] = j[1];
     hud_tilemap[v2 + 32] = j[2];
@@ -104,6 +114,7 @@ void AddSuperMissilesToHudTilemap(void) { AddToTilemapInner(0x1C, kHudTilemaps_M
 void AddPowerBombsToHudTilemap(void) { AddToTilemapInner(0x22, kHudTilemaps_Missiles + 10); }    // 0x809A1E
 void AddMissilesToHudTilemap(void) {  // 0x8099CF
   if ((hud_tilemap[10] & 0x3FF) == 15) {
+    hud_tm_dirty = 1;
     hud_tilemap[10] = kHudTilemaps_Missiles[0];
     hud_tilemap[11] = kHudTilemaps_Missiles[1];
     hud_tilemap[12] = kHudTilemaps_Missiles[2];
@@ -114,6 +125,7 @@ void AddMissilesToHudTilemap(void) {  // 0x8099CF
 }
 
 void InitializeHud(void) {  // 0x809A79 (las 4 filas de la VRAM: la Genesis)
+  hud_tm_dirty = 1;
   for (int i = 0; i < 96; i++)
     hud_tilemap[i] = kHudTilemaps_Row1to3[i];
   if (equipped_items & 0x8000) AddXrayToHudTilemap();

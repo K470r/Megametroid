@@ -12,6 +12,7 @@ void nt_clear_ram(uint16 from, uint16 to) {   /* [from, to), direcciones del SNE
     uint16 end = v->addr + v->esize * v->n;
     if (end <= from || v->addr >= to)
       continue;
+    if (v->p == (void *)hud_tilemap) hud_tm_dirty = 1;
     for (uint16 e = 0; e < v->n; e++) {
       uint16 a = v->addr + e * v->esize;
       if (v->esize == 1) {
@@ -65,6 +66,7 @@ static void nt_ram_set_b(uint16 a, uint8 x) {
     if (a < v->addr) { hi = m - 1; continue; }
     uint16 o = a - v->addr;
     if (o >= v->bytes) { lo = m + 1; continue; }
+    if (v->p == (void *)hud_tilemap) hud_tm_dirty = 1;
     if (v->esize == 1) { ((uint8 *)v->p)[o] = x; return; }
     uint16 *w = &((uint16 *)v->p)[o >> 1];
     *w = (o & 1) ? (uint16)((*w & 0x00FF) | x << 8) : (uint16)((*w & 0xFF00) | x);

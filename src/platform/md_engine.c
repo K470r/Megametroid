@@ -2777,8 +2777,7 @@ static void hud_prepare(void) {
       return;
     }
 #else
-    static uint8 hud_net;
-    if (!hud_tm_dirty && (++hud_net & 15)) return;
+    if (!hud_tm_dirty && ((uint8)md_frame_count & 15)) return;   /* (sin contador propio: la RAM está justa) */
 #endif
     hud_tm_dirty = 0;
     const uint16 *a = hud_tilemap, *b = hud_shown;

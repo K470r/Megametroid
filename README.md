@@ -63,21 +63,52 @@ En Linux, o en Windows con WSL (Ubuntu). La primera vez tarda un rato (las herra
 
        . work/inputs/env.sh && make full
 
-La ROM queda en **`/Megametroid/out/rom.bin`** (12,5 MB MB de los 16 que permite el mapeador SSF2): se carga en MiSTer, en la Mega EverDrive o en un emulador
-con SSF2 (Genesis Plus GX, BlastEm). Sale igual byte a byte para cualquiera que use la misma ROM (ver
-[docs/45](docs/45_REPRODUCIBLE.md)): con `md5sum out/rom.bin` se puede comparar con la de otro.
+La ROM queda en **`Megametroid/out/`** con su versión en el nombre, por ejemplo **`out/Megametroid_beta_062.bin`**
+(12,5 MB de los 16 que permite el mapeador SSF2), y también como `out/rom.bin` (la misma, la que usan las pruebas). Se
+carga en MiSTer, en la Mega EverDrive o en un emulador con SSF2 (Genesis Plus GX, BlastEm). Sale igual byte a byte para
+cualquiera que use la misma ROM (ver [docs/45](docs/45_REPRODUCIBLE.md)): con `md5sum out/rom.bin` se puede comparar con
+la de otro.
+
+**La versión** es el número del último cambio que entró a `main` (su pull request en GitHub): cada vez que se pasa algo a
+`main`, la ROM que compiles después lleva el número siguiente. Las ROM de versiones anteriores se quedan en `out/`. Si
+compilas una rama de trabajo que todavía no está en `main`, el nombre lleva `_dev` (por ejemplo
+`Megametroid_beta_062_dev.bin`).
 
 ### Actualizar a lo último si hay cambios
-En consola:
+
+Siempre desde la carpeta del proyecto, en consola:
 
     cd ~/Megametroid
-    git fetch origin
     git checkout main
+    git fetch origin
     git reset --hard origin/main
+    . work/inputs/env.sh && make full
+
+Con eso tu copia queda **igual a la de GitHub** y la ROM nueva sale en `out/` con su versión. `git reset --hard` descarta
+lo que hayas cambiado a mano en los archivos del proyecto (tu ROM `sm/sm.smc`, `work/` y `out/` no se tocan: no son
+parte de git).
+
+Solo si el cambio lo pide (lo dice la nota del cambio), o si `make full` se queja de que falta una herramienta o
+`work/inputs/`, hace falta además rehacer las herramientas y las grabaciones antes de `make full` (tarda):
+
     sh tools/setup/setup_tools.sh
     rm -f work/inputs/hlref
     sh tools/inputs/make_inputs.sh
-    . work/inputs/env.sh && make full
+
+#### Probar una rama antes de que pase a `main`
+
+A veces se pide probar un cambio que todavía está en una rama (p. ej. `claude/trusting-galileo-ct4zjp`). Para no
+mezclarla con tu `main`, se baja aparte y después se vuelve:
+
+    cd ~/Megametroid
+    git fetch origin
+    git checkout -B prueba origin/claude/trusting-galileo-ct4zjp
+    . work/inputs/env.sh && make full        # la ROM sale con _dev en el nombre
+
+    git checkout main                        # al terminar, de vuelta a main (y "Actualizar a lo último")
+
+Si alguna vez hiciste `git pull` de una rama estando en `main` y ya no sabes en qué estado quedó, los cuatro comandos de
+"Actualizar a lo último" lo arreglan: dejan `main` igual a la de GitHub.
 
 ### Comandos
 
@@ -208,7 +239,7 @@ Organizada como un proyecto de SGDK (`src/`, `inc/`, `res/`, `out/`):
 | `src/front/`, `inc/front/` | título y menú (con SGDK) |
 | `src/boot/` | cabecera del cartucho (`rom_header.c`) y enlace SSF2 (`md_ssf2.ld`) |
 | `res/` | recursos: `resources.res` (rescomp, arte propio), `snes_ref/` (claves de dibujo), `gen/` (lo que sale de tu ROM, fuera de git) |
-| `out/` | lo compilado: `rom.bin`, `rom.out`, `rom.map`, `symbol.txt` |
+| `out/` | lo compilado: `Megametroid_beta_NNN.bin` (la ROM con su versión), `rom.bin`, `rom.out`, `rom.map`, `symbol.txt` |
 | `host/` | el motor en el PC: comparación con el SNES (`check`), estado inicial (`mkinit`) |
 | `tools/conv/` | conversores de la ROM a datos de la Genesis (`mkdata`, `mkmd`, `mkzebes`, `mkzobj`, `mkintro`...) |
 | `tools/snd/` | el sonido: el N-SPC del decomp en el PC (`spcrun.c`), `mksnd.py` (XGM2), `mkfur.py` y `fur2tabla.py` (Furnace) |

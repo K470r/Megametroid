@@ -581,7 +581,35 @@ void NormalEnemyTouchAiSkipDeathAnim(void) {  // 0xA0A4A1
     knockback_x_dir = (int16)(samus_x_pos - E->x_pos) >= 0;
     return;
   }
-  nt_unimpl("NormalEnemyTouchAiSkipDeathAnim (daño de contacto de Samus)");
+  /* Samus daña al enemigo al tocarlo: Speed Booster (1), Shinespark (2), Screw Attack (3), pseudo Screw (4). La
+     columna de la tabla de vulnerabilidad ($B4) es el índice + 15 (el pseudo Screw, + 16) */
+  uint16 r20 = samus_contact_damage_index + 15, r22;
+  if (samus_contact_damage_index == 1) {
+    r22 = 500;
+  } else if (samus_contact_damage_index == 2) {
+    r22 = 300;
+  } else if (samus_contact_damage_index == 3) {
+    r22 = 2000;
+  } else {
+    ++r20;
+    if (samus_contact_damage_index == 4)
+      CallSomeSamusCode(4);
+    r22 = 200;
+  }
+  const uint8 *vp = &kBankB4B[(uint16)((ED->vulnerability_ptr ? ED->vulnerability_ptr : 0xEC1C) + r20 - 0x8000)];
+  last_enemy_power = (uint16)(vp[0] | vp[1] << 8);
+  uint16 m = last_enemy_power & 0x7F;
+  if (m) {
+    uint16 dmg = (uint16)((r22 >> 1) * m);
+    if (dmg) {
+      E->flash_timer = ED->hurt_ai_time ? ED->hurt_ai_time : 4;
+      E->ai_handler_bits |= 2;                      /* kEnemyAiBits_Hurt */
+      samus_invincibility_timer = 0;
+      samus_knockback_timer = 0;
+      E->health = (int16)(E->health - dmg) < 0 ? 0 : (uint16)(E->health - dmg);
+      QueueSfx2_Max1(0xB);
+    }
+  }
 }
 
 /* caja que envuelve todas las cajas de golpe de un spritemap extendido (relativa a la posición del enemigo), para

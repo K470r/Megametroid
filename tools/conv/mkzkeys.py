@@ -610,6 +610,12 @@ for ra in rooms:
                     for t_ in re.findall(r'EnemyDeathAnimation\(\w+, (\d)\)', mm.group(0)):
                         if int(t_) < 5:
                             eps |= DEATH[int(t_)]
+                    if re.search(r'\bEnemy_NormalTouchAI_\w+\(|\bNormalEnemyTouchAi\(', mm.group(0)):
+                        eps |= DEATH[1]
+            # al tocarlo Samus con Speed Booster, Screw Attack o Shinespark: NormalEnemyTouchAi ($A0:A477) muere con la
+            # explosión 1 (EnemyDeathAnimation(k, 1)); su IA de contacto es la normal de su banco ($xx:8023) o esa
+            if w(d + 0x30) == 0x8023 or ((bank << 16) | w(d + 0x30)) == 0xA0A477:
+                eps |= DEATH[1]
             dc = w(d + 0x3A)
             if dc:
                 for i, pk in DROP_TO_PICKUP.items():

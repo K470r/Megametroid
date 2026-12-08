@@ -154,3 +154,16 @@ Comprobado: sus salas y el depósito común (`kZebesFrz*`) salen idénticos; lo 
 quedan los trozos de tiles comprimidos (`kZS*`, `kZP*`) al crecer los datos (con las claves viejas y el conversor de
 ahora vuelven a 0,0 %). Es ruido del reparto: en otra versión Draygon salía -0,4 %. Mother Brain varía ±0,6 % por
 ritmo con o sin las claves.
+
+Recorrido contra el decomp (todas las salas; IA de contacto `$xx:8023` / `NormalEnemyTouchAi` o código propio que la
+llama, y columnas 16/17/18/20 de la vulnerabilidad):
+- **Mueren con la explosión 1:** 69 definiciones de enemigos comunes (piratas, Sidehoppers, Zoomers, Rios, Kihunters,
+  Waver, Skree, bichos de tubería, etc.). Dentro de una sala de jefe, solo las uñas de Kraid (Speed / Screw / pseudo).
+  La cola de Draygon tiene vulnerabilidad 1 al Shinespark y 2 al pseudo Screw, con 6000 de vida (150 y 200 por toque:
+  en la práctica no muere; su sala va por cuadro y la explosión queda afuera igual).
+- **Llaman a la rutina pero el contacto no les hace daño** (vulnerabilidad 0): Ridley, la lengua de Crocomire, el vapor
+  de Ceres, Kago, Shaktool, las tortugas, Roach, los Sidehoppers de 1500, las chispas del barco, etc. Nunca explotan.
+- **Rutina propia o sin explosión:** Kraid, Phantoon, Draygon, Spore Spawn, Botwoon, Torizo y Golden Torizo, Crocomire,
+  Mother Brain, Metroids, Rinkas, Zebetites, Fake Kraid (la suya es la 3).
+Ningún jefe muere por contacto. `mkzkeys.py` agrega la explosión solo si el contacto le hace daño (el `eprojopt` pasa
+de 165 a 149 salas: salen Ridley B32E, Crocomire A98D, Botwoon D95E y 13 más).

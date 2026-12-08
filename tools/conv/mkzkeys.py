@@ -618,7 +618,11 @@ for ra in rooms:
             # explosión 1 (EnemyDeathAnimation(k, 1)); su IA de contacto es la normal de su banco ($xx:8023) o esa.
             # Opcionales (eprojopt): si con ellas los objetos de la sala no entran, mkzobj.py las deja afuera (sin la
             # explosión; antes de 2026-12 nunca se dibujó)
-            if touch1 or w(d + 0x30) == 0x8023 or ((bank << 16) | w(d + 0x30)) == 0xA0A477:
+            # (solo si el contacto le hace daño: columnas 16/17/18/20 de su tabla de vulnerabilidad, $B4; los jefes
+            # tienen 0 ahí y nunca mueren así: Kraid, Ridley, Crocomire, Botwoon)
+            vp_ = w(d + 0x3C) or 0xEC1C
+            hurt = any(rom.b(0xB40000 | (vp_ + i)) & 0x7F for i in (16, 17, 18, 20))
+            if hurt and (touch1 or w(d + 0x30) == 0x8023 or ((bank << 16) | w(d + 0x30)) == 0xA0A477):
                 for sm in DEATH[1]:
                     opt_lines.add('%04X eprojopt %04X 0000' % (ra, sm))
             dc = w(d + 0x3A)

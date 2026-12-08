@@ -506,6 +506,7 @@ if len(sys.argv) > 5 and sys.argv[5] == 'todas':
 else:
     rooms = sorted({int(x.split(':')[0], 16) for x in sys.argv[5].split(',')}) if len(sys.argv) > 5 else []
 lines = set()
+opt_lines = set()                                   # (explosión por contacto: opcionales, abajo)
 for ra in rooms:
     for st in room_states(ra):
         pop = w(0x8F0000 | st + 8)
@@ -605,17 +606,21 @@ for ra in rooms:
             # al morir: su explosión (0 al dispararle; death_anim) y lo que puede soltar
             eps = DEATH[0] | (DEATH[w(d + 0x22)] if w(d + 0x22) < 5 else set())
             # explosiones que pide el código de la familia con su tipo (Kago_Shot: EnemyDeathAnimation(k, 4))
+            touch1 = False
             if fam:
                 for mm in re.finditer(r'^\S[^\n]*\b%s_\w+\([^)]*\) \{.*?^\}' % re.escape(fam), bank_src.get(bank, ''), re.M | re.S):
                     for t_ in re.findall(r'EnemyDeathAnimation\(\w+, (\d)\)', mm.group(0)):
                         if int(t_) < 5:
                             eps |= DEATH[int(t_)]
                     if re.search(r'\bEnemy_NormalTouchAI_\w+\(|\bNormalEnemyTouchAi\(', mm.group(0)):
-                        eps |= DEATH[1]
+                        touch1 = True
             # al tocarlo Samus con Speed Booster, Screw Attack o Shinespark: NormalEnemyTouchAi ($A0:A477) muere con la
-            # explosión 1 (EnemyDeathAnimation(k, 1)); su IA de contacto es la normal de su banco ($xx:8023) o esa
-            if w(d + 0x30) == 0x8023 or ((bank << 16) | w(d + 0x30)) == 0xA0A477:
-                eps |= DEATH[1]
+            # explosión 1 (EnemyDeathAnimation(k, 1)); su IA de contacto es la normal de su banco ($xx:8023) o esa.
+            # Opcionales (eprojopt): si con ellas los objetos de la sala no entran, mkzobj.py las deja afuera (sin la
+            # explosión; antes de 2026-12 nunca se dibujó)
+            if touch1 or w(d + 0x30) == 0x8023 or ((bank << 16) | w(d + 0x30)) == 0xA0A477:
+                for sm in DEATH[1]:
+                    opt_lines.add('%04X eprojopt %04X 0000' % (ra, sm))
             dc = w(d + 0x3A)
             if dc:
                 for i, pk in DROP_TO_PICKUP.items():
@@ -637,6 +642,7 @@ for ra in rooms:
                     lines.add('%04X eproj %04X 0000' % (ra, sm))
             print('%04X %04X %s: %d listas, %d spritemaps' % (st, ed, fam, len(starts), len(sms)), file=sys.stderr)
             e += 16
+lines |= {l_ for l_ in opt_lines if l_.replace('eprojopt', 'eproj') not in lines}
 Path(OUT).write_text('\n'.join(sorted(lines)) + '\n')
 print('%d claves' % len(lines), file=sys.stderr)
 print('instrucciones sin traducir:', ' '.join('%06X %s' % (a, fn.get(a, '?')) for a in sorted(UNKNOWN)), file=sys.stderr)

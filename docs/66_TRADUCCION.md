@@ -64,6 +64,11 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
 - **"CERES STATION WAS UNDER ATTACK!!"** (después del diario, `[ceres]`): su lista ($8C:D511) tiene el formato de
   las páginas; va en la palabra 7 de `kIntroEs8C` (la 6 es el mapa) y `IntroLangList` la cambia igual. El final de
   la lista (borrar el texto, más instrucciones) se copia tal cual. (2026-12)
+- **"SPACE COLONY"** (al llegar a Ceres, `[space]`: COLONIA ESPACIAL): también es una lista de objetos de letra
+  ($8C:D629, BG1 de 4bpp con las letras en $6000), pero de una sola fila y con solo las letras de SPACE COLONY. La
+  lista española (palabra 8 de `kIntroEs8C`) usa los objetos ingleses y uno nuevo para la I, con el tile 0x1FC (vacío
+  en el SNES); en la Genesis `mkintro.py` dibuja ahí la I (solo en el plano A del grupo FLIGHT). Centrada en las
+  mismas columnas. (2026-12)
 - Las letras que el español usa y el inglés del diario no (la J de "DEJÉ" no se veía) se agregan a las tablas del
   grupo TEXT (solo las que se usan: la página 19 está justa).
 - En inglés la intro no cambia (regresión: 0 distintos).
@@ -106,6 +111,25 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
   7E:3640, que `pz_plane_b` también dibuja). Solo con `g_lang` y en la Genesis.
 - Probado en el emulador: mapa y equipo con todo, objetos sin equipar (paleta gris), modo AUTO y MANUAL, la nave. En
   inglés no cambia (regresión: intro 0, Ceres 486, Zebes 933).
+- **El mapa de la partida** (2026-12): el pie (MAP / SCROLL, START, CANCEL; `[pie]` de `pause_es.txt`: MOVER / MAPA,
+  JUGAR, VOLVER) es `kPzEsFsel` (las filas 25-29 de $81:B14B con las palabras cambiadas, letras de 8x8 desde la misma
+  columna), que `pz_plane_b` usa con `g_lang`; sus palabras van en la tabla de la pausa. En el planeta, "PLANET ZEBES"
+  y "WRECKED SHIP" son sprites de $82 (`mkfilemap.py`): en español (`[areas]`) PLANETA ZEBES con las letras grandes
+  (centrado) y NAVE / HUNDIDA con las chicas (escalonado como WRECKED / SHIP); `kFmSprIdx` tiene 28 entradas
+  (+14 en español, `fm_spr`).
+
+## Las huidas en español (2026-12)
+
+- **Texto**: `tools/lang/huida_es.txt`: `[ceres]` (EMERGENCIA; AUTODESTRUCCIÓN ACTIVADA / EVACUEN LA COLONIA / DE
+  INMEDIATO) y `[zebes]` (¡BOMBA DE TIEMPO ACTIVADA! / ¡ESCAPA DE INMEDIATO!).
+- **Sin tocar la lógica**: el juego escribe una letra por vez (la máquina de escribir de $A6:C2A7; "EMERGENCY" de una
+  vez, $A6:C15D) en una celda del BG. `tools/conv/mkhuida_es.py` (desde `mkmd.py`) arma por línea qué letras
+  españolas salen con cada letra inglesa (la parte proporcional, como el final), y `esc_es` (md_engine.c) las pone en
+  vez de la inglesa: en Ceres desde `EscapeTextCell`, en Zebes desde `esc_scan` (md_zebes.c). No guarda estado: sale
+  de la celda de la letra inglesa. Las líneas empiezan en la columna de la inglesa (EMERGENCIA, centrada).
+- **Letras**: en Ceres las del BG3 (0x3582 / 0x3982 + letra, en `kEscText` de la sala de Ridley); la tilde de la Ó
+  va en la fila de arriba (las líneas van en filas alternas) con un tile dibujado por `mkhuida_es.py`. En Zebes la
+  fuente de la huida (A-Z y !, `kZebesEscFont`); ¡ es el ! volteado (bit 0x8000 en `esc_q`).
 
 ## El fin de juego en español (2026-12)
 

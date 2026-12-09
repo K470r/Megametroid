@@ -953,6 +953,8 @@ static void kq_push(uint32 src, uint16 cell, uint16 n) {
 NT_GAMEHI static uint16 esc_q[ESC_QN][2];       /* (fila << 5 | columna del BG2, tile del SNES) para el vblank */
 uint8 zebes_esc_text_on(void) { return esc_on; }
 uint16 nt_ram_w(uint16 a);                        /* nt_ram.c: una palabra de la RAM del SNES */
+uint16 esc_es(const uint16 *t, uint16 dst, uint16 (*out)[2], uint16 max);   /* md_engine.c: las huidas en español */
+extern uint8 g_lang;                              /* menu.c: 1 = español */
 static void esc_scan(const uint8 *q, uint16 n) {
   uint16 base = (uint16)((reg_BG2SC & 0xFC) << 8);
   for (uint16 i = 0; i + 7 <= n; i += 7) {
@@ -961,6 +963,13 @@ static void esc_scan(const uint8 *q, uint16 n) {
     if (size != 2 || q[i + 4] != 0x7E || src != 0x8034 || off >= 0x800) continue;
     if (t < 0x210 || t >= 0x210 + ZEBES_ESC_FONT_N || esc_n >= ESC_QN) continue;
     if (!esc_on) { esc_on = 1; esc_font_pend = 1; }
+    if (g_lang) {                                 /* en español: las letras de kEscEsZebes (0x8000: volteada, "¡") */
+      uint16 o[4][2], k = esc_es(kEscEsZebes, dst, o, 4);
+      if (k != 0xFFFF) {
+        for (uint16 j = 0; j < k && esc_n < ESC_QN; j++) { esc_q[esc_n][0] = o[j][0] - base; esc_q[esc_n][1] = o[j][1]; esc_n++; }
+        continue;
+      }
+    }
     esc_q[esc_n][0] = off; esc_q[esc_n][1] = t; esc_n++;
   }
 }
@@ -968,7 +977,8 @@ static void esc_vblank(void) {
   if (esc_font_pend) { esc_font_pend = 0; vdp_dma_vram(kZebesEscFont, ESC_TILE * 32, ZEBES_ESC_FONT_N * 16); }
   for (uint16 i = 0; i < esc_n; i++) {
     uint16 off = esc_q[i][0], row = (off >> 5) & 63, col = off & 31;
-    uint16 w = 0x8000 | (1 << 13) | (ESC_TILE + esc_q[i][1] - 0x210);
+    uint16 t = esc_q[i][1];
+    uint16 w = 0x8000 | (1 << 13) | (t & 0x8000 ? 0x1000 : 0) | (ESC_TILE + (t & 0x7FFF) - 0x210);
     vdp_set_vram_write(MD_VRAM_PLANE_B + row * 128 + col * 2); VDP_DATA = w;
     vdp_set_vram_write(MD_VRAM_PLANE_B + row * 128 + (col + 32) * 2); VDP_DATA = w;
   }

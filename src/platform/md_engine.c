@@ -1762,7 +1762,33 @@ void DrawTimerSpritemap(uint16 sm, uint16 x, uint16 y) {  // 0x809FB3
 #define TEXT_MAX 128
 static uint16 text_q[TEXT_MAX][2], text_ql[TEXT_MAX][2];   /* del vblank, de la lógica */
 static uint8 text_n, text_nl;
+/* en español (kEscEsCeres / kEscEsZebes, mkhuida_es.py): la letra inglesa de la celda dst se cambia por las letras
+   españolas que le tocan (out: celda y palabra; 0xFFFF: dst no es de ninguna línea inglesa, se deja como está) */
+uint16 esc_es(const uint16 *t, uint16 dst, uint16 (*out)[2], uint16 max) {
+  uint16 n = 0, hit = 0;
+  for (; t[0]; t += 4 + t[1] + t[3]) {
+    uint16 i = dst - t[0];
+    if (i >= t[1]) continue;
+    hit = 1;
+    uint16 m = t[4 + i];
+    for (uint16 j = m >> 8; j < (m & 0xFF) && n < max; j++)
+      if (t[4 + t[1] + j]) { out[n][0] = t[2] + j; out[n][1] = t[4 + t[1] + j]; n++; }
+  }
+  return hit ? n : 0xFFFF;
+}
+
+static void esc_cell(uint16 dst, uint16 word);
 void EscapeTextCell(uint16 dst, uint16 word) {
+  if (g_lang) {
+    uint16 o[8][2], n = esc_es(kEscEsCeres, dst, o, 8);
+    if (n != 0xFFFF) {
+      for (uint16 i = 0; i < n; i++) esc_cell(o[i][0], o[i][1]);
+      return;
+    }
+  }
+  esc_cell(dst, word);
+}
+static void esc_cell(uint16 dst, uint16 word) {
   if (text_nl < TEXT_MAX) {
     uint16 row = (dst - 0x5000) >> 5, col = dst & 31;
     text_ql[text_nl][0] = MD_VRAM_PLANE_A + (row * g_room->plane_w + col) * 2;

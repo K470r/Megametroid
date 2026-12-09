@@ -181,11 +181,12 @@ extern uint8 g_lang;
 static inline uint16 C8W(uint16 a) { return a < 0x8000 ? nt_paged_w(kIntroEs8C - 0x8000, a) : B8CW(a); }
 static inline uint8 C8B(uint16 a) { return a < 0x8000 ? nt_paged_b(kIntroEs8C - 0x8000, a) : B8CB(a); }
 static uint16 IntroLangList(uint16 p) {
-  /* las 5 páginas del diario (palabras 1-5) y "CERES STATION WAS UNDER ATTACK!!" (palabra 7; la 6 es el mapa) */
-  static const uint16 kPages[6] = { 0xC383, 0xC797, 0xCB45, 0xCE33, 0xD15D, 0xD511 };
+  /* las 5 páginas del diario (palabras 1-5), "CERES STATION WAS UNDER ATTACK!!" (palabra 7; la 6 es el mapa) y
+     "SPACE COLONY" (palabra 8) */
+  static const uint16 kPages[7] = { 0xC383, 0xC797, 0xCB45, 0xCE33, 0xD15D, 0xD511, 0xD629 };
   if (g_lang)
-    for (uint16 k = 0; k < 6; k++)
-      if (p == kPages[k]) { uint16 e = C8W(k < 5 ? 2 + 2 * k : 14); return e ? e : p; }
+    for (uint16 k = 0; k < 7; k++)
+      if (p == kPages[k]) { uint16 e = C8W(k < 5 ? 2 + 2 * k : 2 * k + 4); return e ? e : p; }
   return p;
 }
 static void IntroEsClearRow3(void) {          /* al borrar la página: también la fila 3 (las tildes de la línea 1) */

@@ -54,3 +54,7 @@ CINTURÓN DE ASTEROIDES CUANDO
 # (después del diario: "CERES STATION WAS UNDER ATTACK!!")
 ¡LA ESTACIÓN CERES
 ESTABA BAJO ATAQUE!
+
+[space]
+# (al llegar a Ceres: "SPACE COLONY", letras de 8x8 del vuelo; la I se dibuja)
+COLONIA ESPACIAL

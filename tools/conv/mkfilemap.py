@@ -148,6 +148,49 @@ for i in range(SM0, SM0 + 7):
             used.append(tt)
         ents.append((dx, y, used.index(tt), (t >> 14) & 1, (t >> 15) & 1))
     smaps.append(ents)
+# en español (g_lang; [areas] de pause_es.txt): "PLANETA ZEBES" con las letras grandes (arriba y abajo, 8 de ancho,
+# centrado como el inglés) y "NAVE" / "HUNDIDA" con las chicas (0x6A + letra; la I de 7 de ancho), escalonado como
+# "WRECKED" / "SHIP" (la primera línea desde la misma x, la segunda hasta el mismo borde derecho)
+sys.path.insert(0, str(HERE))
+import mkpause_es  # noqa: E402
+ES = mkpause_es.parse().get("areas", {})
+
+
+def tix(tt):
+    if tt not in used:
+        used.append(tt)
+    return used.index(tt)
+
+
+big = {}                                               # letra -> (tile de arriba, tile de abajo) de "PLANET ZEBES"
+_top = sorted((e for e in smaps[0] if e[1] == -8), key=lambda e: e[0])
+_bot = sorted((e for e in smaps[0] if e[1] == 0), key=lambda e: e[0])
+for ch, a, b in zip("PLANETZEBES", _top, _bot):
+    big[ch] = (a[2], b[2])
+es_smaps = list(smaps)
+if "PLANET ZEBES" in ES:
+    txt = ES["PLANET ZEBES"]
+    x0 = _top[0][0] + 4 * (len("PLANET ZEBES") - len(txt))
+    es_smaps[0] = [e for k, ch in enumerate(txt) if ch != " "
+                   for e in ((x0 + 8 * k, -8, big[ch][0], 0, 0), (x0 + 8 * k, 0, big[ch][1], 0, 0))]
+
+
+def small(txt, x0, y):
+    out, x = [], x0
+    for k, ch in enumerate(txt):
+        if ch == "I" and k:
+            x -= 1
+        out.append((x, y, tix(0x6A + ord(ch) - 65), 0, 0))
+        x += 7 if ch == "I" else 8
+    return out, x
+
+
+if "WRECKED SHIP" in ES:
+    l1, l2 = ES["WRECKED SHIP"].split(" ", 1)
+    e1 = sorted((e for e in smaps[4] if e[1] == -8), key=lambda e: e[0])
+    e2 = sorted((e for e in smaps[4] if e[1] == 0), key=lambda e: e[0])
+    _, end = small(l2, 0, 0)
+    es_smaps[4] = small(l1, e1[0][0], -8)[0] + small(l2, e2[-1][0] + 8 - end, 0)[0]
 spr_tiles = b""
 for dim in (0, 1):                                     # 0 encendido (13, 14), 1 apagado (11, 12)
     for tt in used:
@@ -159,8 +202,8 @@ for dim in (0, 1):                                     # 0 encendido (13, 14), 1
 FM_SPR_BASE = 920                                       # tiles de los sprites (después del planeta)
 assert FM_TILE_BASE + 100 <= FM_SPR_BASE and FM_SPR_BASE + 2 * len(used) <= 1280
 recs, idx = [], []                                      # como kDeathRecs (put_recs, md_engine.c)
-for dim in (0, 1):
-    for ents in smaps:
+for lst, dim in ((smaps, 0), (smaps, 1), (es_smaps, 0), (es_smaps, 1)):
+    for ents in lst:
         idx.append(len(recs))
         out = [(dy, 0, 1 << 15 | 3 << 13 | vf << 12 | hf << 11 | (FM_SPR_BASE + dim * len(used) + t), dx)
                for dx, dy, t, hf, vf in ents]
@@ -177,7 +220,7 @@ for i in range(0, len(spr_tiles), 32):
     C.append("  " + ", ".join("0x%X" % v for v in spr_tiles[i:i + 32]) + ",")
 C.append("};")
 C.append("FM_ATTR const uint16_t kFmSprRecs[%d] = { %s };" % (len(recs), ", ".join(str(v) for v in recs)))
-C.append("FM_ATTR const uint16_t kFmSprIdx[14] = { %s };" % ", ".join(str(v) for v in idx))
+C.append("FM_ATTR const uint16_t kFmSprIdx[28] = { %s };" % ", ".join(str(v) for v in idx))
 C.append("FM_ATTR const uint16_t kFmSprPal[16] = { %s };" % ", ".join(str(v) for v in spr_pal))
 
 H = ['/* Generado por tools/conv/mkfilemap.py (docs/67). No editar. */', '#ifndef MD_FMAP_DATA_H',
@@ -191,7 +234,7 @@ H = ['/* Generado por tools/conv/mkfilemap.py (docs/67). No editar. */', '#ifnde
      'extern const FmImage kFmPlanet[%d];' % AREAS,
      'extern const uint8_t kFmSprTiles[%d];' % len(spr_tiles),
      'extern const uint16_t kFmSprRecs[%d];   /* como kDeathRecs */' % len(recs),
-     'extern const uint16_t kFmSprIdx[14];   /* spritemap - FM_SM0 (+7: apagado) -> kFmSprRecs */',
+     'extern const uint16_t kFmSprIdx[28];   /* spritemap - FM_SM0 (+7: apagado; +14: en español) -> kFmSprRecs */',
      '#define FM_SPR_BASE %d' % FM_SPR_BASE,
      'extern const uint16_t kFmSprPal[16];   /* línea 3 de la CRAM */',
      '#endif']

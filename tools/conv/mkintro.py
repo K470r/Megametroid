@@ -296,6 +296,9 @@ ES_PAGES = ["page1", "page2", "page3", "page4", "page5", "ceres"]
 ES_PAGE_LISTS = [0xC383, 0xC797, 0xCB45, 0xCE33, 0xD15D,   # (CinematicBgObjectDef $8B:CF3F...: su lista en $8C)
                  0xD511]                                     # "CERES STATION WAS UNDER ATTACK!!" ($8B:CF5D)
 ES_PAGE_SLOT = [1, 2, 3, 4, 5, 7]                            # palabra de kIntroEs8C con su lista (la 6: el mapa)
+ES_SPACE_LIST = 0xD629                            # "SPACE COLONY" ($8B:CF69: su lista en $8C; palabra 8 de kIntroEs8C)
+ES_SPACE_I = 0x1FC                                # tile vacío de $6000 que en la Genesis es la I nueva (solo plano A)
+ES_SPACE_I_PX = ["..3333..", "..3113..", "..3113..", "..3113..", "..3113..", "..3113..", "..3113..", "..3333.."]
 COLD_PAGE = 7                                     # página fría del SSF2 (mkdata.py: COLD_PAGE; intro.c la lee así)
 
 
@@ -355,7 +358,7 @@ def intro_es(rom, vr_capt, usage):
     for k, ch in enumerate(ES_CHARS8):
         ob_of.setdefault(ch, 0xD685 + 6 * k)
     ob_of[" "] = 0xD67D
-    data = [0] * 8                                  # palabras; la 0 no se usa (puntero 0 = nada)
+    data = [0] * 9                                  # palabras; la 0 no se usa (puntero 0 = nada)
     def here():
         return len(data) * 2
     # objetos nuevos: [DrawChar][ancho, alto][palabras]
@@ -443,6 +446,39 @@ def intro_es(rom, vr_capt, usage):
         usage["CAPT"]["bgA"] += m
         data[6] = here()
         data += m
+    # "SPACE COLONY": entradas (tiempo, fila/columna, objeto de 1x1) con las letras del inglés y una I nueva, centradas
+    # en las mismas columnas; el final de la lista (desde la primera instrucción) tal cual
+    sp = pages.get("space")
+    if sp:
+        p, ents = 0x8C0000 | ES_SPACE_LIST, []
+        while not (w(p) & 0x8000):
+            ents.append((w(p), w(p + 2), w(p + 4))); p += 6
+        tail = []
+        while True:
+            v = w(p)
+            if v & 0x8000:
+                tail.append(v); p += 2
+                if v == 0x9698:
+                    break
+            else:
+                tail += [v, w(p + 2), w(p + 4)]; p += 6
+        obj = {}
+        for (tm, pos, ob), ch in zip(ents, "SPACECOLONY"):
+            obj[ch] = ob
+        tm, pos0 = ents[0][0], ents[0][1]
+        lo, hi = ents[0][1] & 0xFF, ents[-1][1] & 0xFF
+        obj["I"] = here()
+        data += [w(0x8C0000 | ents[0][2]), 0x0101, (w(0x8C0000 | ents[0][2] + 4) & ~0x3FF) | ES_SPACE_I]
+        usage["SPACE"]["bgA"].append(data[-1])
+        txt = sp[0]
+        c0 = (lo + hi + 1 - len(txt)) // 2
+        data[8] = here()
+        for ci, ch in enumerate(txt):
+            if ch == " ":
+                continue
+            assert ch in obj, f"intro_es.txt [space]: la letra '{ch}' no está (solo SPACE COLONY e I)"
+            data += [tm, (pos0 & 0xFF00) | (c0 + ci), obj[ch]]
+        data += tail
     assert here() < 0x8000, "kIntroEs8C: no entra por debajo de $8000"
     b = bytearray()
     for v in data:
@@ -509,7 +545,10 @@ def main():
             ch, pal = e & 0x3FF, (e >> 10) & 7
             if ("A", ch, pal) in pix:
                 continue
-            if a_4bpp:
+            if a_4bpp and ch == ES_SPACE_I:                 # (la I de "COLONIA ESPACIAL")
+                t = np.array([[int(c, 16) if c != "." else 0 for c in r] for r in ES_SPACE_I_PX])
+                pix[("A", ch, pal)] = [np.where(t > 0, pal * 16 + t, 0)]
+            elif a_4bpp:
                 t = tile(v, 0x6000, ch, 4)
                 pix[("A", ch, pal)] = [np.where(t > 0, pal * 16 + t, 0)]
             else:

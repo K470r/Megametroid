@@ -20,6 +20,7 @@ extern uint8 md_spr_reserved;
 
 uint8 pz_on;                                   /* la pausa se está dibujando (de PAUSE_GFX_ENTER a la sala otra vez) */
 uint8 pz_fsel;                                 /* el mapa de la partida (md_filemap.c): sin HUD, el pie del marco */
+extern uint8 g_lang;                           /* menu.c: 1 = español */
 uint8 pz_dim;                                  /* estados 12-18 (md_post y md_vblank pasan por aquí) */
 static uint8 pz_line3;                         /* 12 y 18: los colores de la línea 3 están oscurecidos (pz_line3_save) */
 static uint16 pz_line3_save[15];
@@ -204,7 +205,7 @@ NT_LATE static void pz_plane_b(void) {                 /* (pantalla apagada) el 
     for (uint16 c = 0; c < 32; c++)              /* BB6W(0xE000 + ...); el mapa de la partida: desde la fila 25 el pie
                                                     (kFileSelectExpandingSquareTilemap, $81:B14B, corrido una palabra)
                                                     y 0x2801 (FileSelectMap_5_ExpandingSquare) */
-      VDP_DATA = pz_lookup(!pz_fsel || r < 25 ? pz_b6(r * 32 + c) : r < 30 ? B81W(0xB14B + 2 * ((r - 25) * 32 + c + 1)) : 0x2801);
+      VDP_DATA = pz_lookup(!pz_fsel || r < 25 ? pz_b6(r * 32 + c) : r < 30 ? (g_lang ? kPzEsFsel[(r - 25) * 32 + c] : B81W(0xB14B + 2 * ((r - 25) * 32 + c + 1))) : 0x2801);
     for (uint16 c = 0; c < 32; c++) VDP_DATA = 0;
   }
 }

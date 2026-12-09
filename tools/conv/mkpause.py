@@ -162,6 +162,18 @@ def put_tile(px):
 
 es_src, es_pmt, es_words = mkpause_es.build(w, ws, tile_px, put_tile)
 words |= es_words
+# el pie del mapa de la partida en español (filas 25-29 de $81:B14B; [pie] de pause_es.txt): las palabras con las
+# letras de 8x8 (0x2830 + letra) desde la misma columna que la inglesa
+fsel_es = ws(0x81B14B, 161)[1:]
+_pie = mkpause_es.parse().get("pie", {})
+for en, es in _pie.items():
+    ew = [0x2830 + ord(ch) - 65 for ch in en]
+    at = next(k for k in range(len(fsel_es)) if fsel_es[k:k + len(ew)] == ew)
+    n = max(len(en), len(es))
+    assert all(v == 0x2801 for v in fsel_es[at + len(en):at + n]), ("pie: no entra", es)
+    fsel_es[at:at + n] = [0x2830 + ord(ch) - 65 if ch != " " else 0x2801 for ch in es.ljust(n)]
+for v in fsel_es:
+    add(v)
 
 # ---------------------------------------------------------------- spritemaps ($82:C569) y paletas que se usan
 SPR = {}   # id -> set de paletas
@@ -519,6 +531,7 @@ for p_, wl in es_src:
 arr("uint16", "kPzEsSrc", es_s + [0])
 arr("uint16", "kPzEsW", es_w)
 arr("uint16", "kPzEsPmt", [x for pr in es_pmt for x in pr] + [0xFFFF])
+arr("uint16", "kPzEsFsel", fsel_es)
 h = ["/* Generado por tools/conv/mkpause.py (docs/53). No editar. */", "#ifndef MD_PAUSE_DATA_H", "#define MD_PAUSE_DATA_H",
      "#include <stdint.h>", "typedef uint8_t uint8; typedef uint16_t uint16;",
      "#define PZ_TILE_BASE %d" % PZ_TILE_BASE, "#define PZ_TILE_COUNT %d" % len(tiles),
@@ -535,6 +548,7 @@ h = ["/* Generado por tools/conv/mkpause.py (docs/53). No editar. */", "#ifndef 
      "extern const uint16 kPzSprRecs[%d];" % len(recs),
      "extern const uint16 kPzSprIdx[%d];   /* [spritemap * 8 + paleta] -> kPzSprRecs (0xFFFF: no está) */" % len(idx),
      "extern const uint16 kPzEsSrc[], kPzEsW[], kPzEsPmt[];   /* la pausa en español (mkpause_es.py) */",
+     "extern const uint16 kPzEsFsel[160];   /* el pie del mapa de la partida en español (filas 25-29) */",
      "#endif"]
 (OUT / "md_pause_data.h").write_text("\n".join(h) + "\n")
 (OUT / "md_pause_data.c").write_text("\n".join(c) + "\n")

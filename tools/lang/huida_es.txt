@@ -1,0 +1,18 @@
+# Los textos de las huidas (tools/conv/mkhuida_es.py; docs/66): inglés = español, una línea de la pantalla cada uno.
+# Letras: A-Z, espacio y "!"; en Ceres también Á É Í Ó Ú (la tilde en la fila de arriba, que está vacía) y en Zebes "¡".
+# Cada línea en español empieza en la columna de la inglesa (EMERGENCIA va centrada) y se escribe a medida que el
+# juego escribe la inglesa.
+
+[ceres]
+EMERGENCY = EMERGENCIA
+SELF DESTRUCT SEQUENCE = AUTODESTRUCCIÓN ACTIVADA
+ACTIVATED EVACUATE = EVACUEN LA COLONIA
+COLONY IMMEDIATELY = DE INMEDIATO
+
+[zebes]
+TIME BOMB SET! = ¡BOMBA DE TIEMPO ACTIVADA!
+ESCAPE IMMEDIATELY! = ¡ESCAPA DE INMEDIATO!
+
+# el viaje a Zebes después de la huida de Ceres: el letrero (spritemap $8C:9654, letras de 8x8; centrado)
+[viaje]
+PLANET ZEBES = PLANETA ZEBES

@@ -20,6 +20,7 @@ extern uint8 md_spr_reserved;
 
 uint8 pz_on;                                   /* la pausa se está dibujando (de PAUSE_GFX_ENTER a la sala otra vez) */
 uint8 pz_fsel;                                 /* el mapa de la partida (md_filemap.c): sin HUD, el pie del marco */
+extern uint8 g_lang;                           /* menu.c: 1 = español */
 uint8 pz_dim;                                  /* estados 12-18 (md_post y md_vblank pasan por aquí) */
 static uint8 pz_line3;                         /* 12 y 18: los colores de la línea 3 están oscurecidos (pz_line3_save) */
 static uint16 pz_line3_save[15];
@@ -189,13 +190,22 @@ NT_LATE static void md_pause_post(void) {
   }
 }
 
+/* $B6:E000 (el marco); en español, los botones de abajo (filas 25-26) como quedan en 7E:3640 (kPzEsPmt) */
+NT_LATE static uint16 pz_b6(uint16 i) {
+  extern uint8 g_lang;
+  if (g_lang && i >= 25 * 32 && i < 27 * 32)
+    for (const uint16 *p = kPzEsPmt; *p != 0xFFFF; p += 2)
+      if (p[0] == 0x320 + i - 25 * 32) return p[1];
+  return kBankB6_Pause[i];
+}
+
 NT_LATE static void pz_plane_b(void) {                 /* (pantalla apagada) el marco: $B6:E000, 32x32, y el nombre del área */
   vdp_set_vram_write(MD_VRAM_PLANE_B);
   for (uint16 r = 0; r < 32; r++) {
     for (uint16 c = 0; c < 32; c++)              /* BB6W(0xE000 + ...); el mapa de la partida: desde la fila 25 el pie
                                                     (kFileSelectExpandingSquareTilemap, $81:B14B, corrido una palabra)
                                                     y 0x2801 (FileSelectMap_5_ExpandingSquare) */
-      VDP_DATA = pz_lookup(!pz_fsel || r < 25 ? kBankB6_Pause[r * 32 + c] : r < 30 ? B81W(0xB14B + 2 * ((r - 25) * 32 + c + 1)) : 0x2801);
+      VDP_DATA = pz_lookup(!pz_fsel || r < 25 ? pz_b6(r * 32 + c) : r < 30 ? (g_lang ? kPzEsFsel[(r - 25) * 32 + c] : B81W(0xB14B + 2 * ((r - 25) * 32 + c + 1))) : 0x2801);
     for (uint16 c = 0; c < 32; c++) VDP_DATA = 0;
   }
 }
@@ -203,8 +213,10 @@ NT_LATE static void pz_plane_b(void) {                 /* (pantalla apagada) el 
 NT_LATE static void pz_label(void) {                   /* kPauseAreaLabelTilemap ($82:965F) -> BG2, fila 5, columna 10 */
   uint16 a = area_index < 7 ? area_index : 0;
   uint16 p = B82W(0x965F + 2 * a);
+  const uint16 *PauseEsText(uint16 src);
+  const uint16 *es = PauseEsText(p);              /* (en español: NAVE HUNDIDA, COLONIA) */
   vdp_set_vram_write(MD_VRAM_PLANE_B + (5 * 64 + 10) * 2);
-  for (uint16 i = 0; i < 12; i++) VDP_DATA = pz_lookup(B82W(p + 2 * i) & (pz_fsel ? 0xEFFF : 0xFFFF));
+  for (uint16 i = 0; i < 12; i++) VDP_DATA = pz_lookup((es ? es[i] : B82W(p + 2 * i)) & (pz_fsel ? 0xEFFF : 0xFFFF));
 }
 
 /* lo propio de la pausa en la VRAM (desde md_pause_frame; la CRAM, los sprites, el HUD y el scroll los escribe md_vblank

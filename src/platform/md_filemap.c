@@ -20,6 +20,7 @@ _Static_assert(FM_PAGE == 23, "FM_CODE: la sección de la página");
 #define FM_CODE NT_LATE
 #endif
 
+extern uint8 g_lang;                            /* menu.c: 1 = español */
 uint8 fm_on;                                    /* estado 5: md_post pasa por md_filemap_frame */
 static uint8 fm_room;                           /* el mapa del área: la pausa (pz_on) */
 static uint8 fm_load;                           /* falta preparar la VRAM (tiles del planeta y de los sprites) */
@@ -66,7 +67,7 @@ FM_CODE void fm_spr(uint16 idx, uint16 x, uint16 y, uint16 chr) {   /* DrawMenuS
   if (i >= 7 || fm_room) return;
   FmRect r = fm_rect();
   if (!fm_shown(&r, reg_WOBJSEL, 0x10, (int16)x, (int16)y)) return;   /* (por el punto del nombre) */
-  put_recs(kFmSprRecs + kFmSprIdx[i + ((chr & 0x200) ? 7 : 0)], (int16)x, (int16)y, 0);
+  put_recs(kFmSprRecs + kFmSprIdx[i + ((chr & 0x200) ? 7 : 0) + (g_lang ? 14 : 0)], (int16)x, (int16)y, 0);
 }
 
 /* --------------------------------------------------------------- lo que pide filemap.c */

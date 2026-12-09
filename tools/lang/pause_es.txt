@@ -1,0 +1,51 @@
+# Pausa en español (tools/conv/mkpause_es.py; pause.c y md_pause.c las usan con g_lang).
+# INGLÉS = ESPAÑOL. Letras: A-Z (las del juego más la F), '-', '.', '[', ']' y el espacio. Límites:
+#   [rayos]      4 celdas (unas 6 letras)       [equipo]     8 celdas (unas 12 letras)
+#   [titulos]    los recuadros: hasta 4 o 5 celdas según el recuadro
+#   [reserva]    MODE: 3 celdas; RESERVE TANK: 7 celdas
+#   [areas]      12 letras (las de la fuente de los nombres; también en el mapa de la partida)
+#   [botones]    MAP: 5 celdas (letra grande); EXIT: 4 celdas (letra de EXIT)
+
+[rayos]
+CHARGE = CARGA
+ICE = HIELO
+WAVE = ONDA
+HYPER = HIPER
+
+[equipo]
+VARIA SUIT = VARIA
+GRAVITY SUIT = GRAVEDAD
+MORPHING BALL = BOLA MORFOSIS
+BOMB = BOMBAS
+SPRING BALL = BOLA RESORTE
+SCREW ATTACK = TORNILLO
+HI-JUMP BOOTS = SUPERSALTO
+SPACE JUMP = SALTO ESPACIAL
+SPEED BOOSTER = ACELERADOR
+
+[titulos]
+SUPPLY = RESERVA
+BEAM = RAYO
+SUIT = TRAJE
+MISC. = VARIOS
+BOOTS = BOTAS
+
+[reserva]
+MODE = MODO
+RESERVE TANK = EN RESERVA
+
+[areas]
+WRECKED SHIP = NAVE HUNDIDA
+PLANET ZEBES = PLANETA ZEBES
+COLONY = COLONIA
+
+[botones]
+MAP = MAPA
+EXIT = SALIR
+
+# el pie del mapa de la partida (MAP / SCROLL, START, CANCEL; letras de 8x8)
+[pie]
+MAP = MOVER
+SCROLL = MAPA
+START = JUGAR
+CANCEL = VOLVER

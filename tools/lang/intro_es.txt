@@ -2,16 +2,59 @@
 # (make_menu_data.py) y aquí va la traducción. Una sección por página; cada línea de la sección es una
 # línea en pantalla (máximo 30 letras en las páginas del diario, 24 en la primera). Si una página
 # queda vacía, se muestra en inglés.
-# Letras: A-Z, 0-9, . , ' : ! ? y las vocales con tilde, Ñ, ¿ ¡.
+# Letras: A-Z, 0-9, . , ' : ! ¡ y Á É Í Ó Ú Ü Ñ (en la primera página solo A-Z . , y las tildes). Las páginas del
+# diario tienen hasta 10 líneas; la primera, 3.
 [captivity]
+EL ÚLTIMO METROID ESTÁ
+EN CAUTIVERIO. LA
+GALAXIA ESTÁ EN PAZ...
 
 [page1]
+COMBATÍ POR PRIMERA VEZ A LOS
+METROIDS EN EL PLANETA ZEBES.
+ALLÍ FRUSTRÉ LOS PLANES DE
+MOTHER BRAIN, LÍDER DE LOS
+PIRATAS ESPACIALES, DE USAR A
+ESAS CRIATURAS PARA ATACAR A
+LA CIVILIZACIÓN GALÁCTICA...
 
 [page2]
+DESPUÉS ME ENFRENTÉ A LOS
+METROIDS EN SU MUNDO NATAL,
+SR388. LOS EXTERMINÉ A TODOS
+MENOS A UNA LARVA QUE, AL
+NACER, ME SIGUIÓ COMO UN NIÑO
+CONFUNDIDO...
 
 [page3]
+LA LLEVÉ YO MISMA A LA
+ESTACIÓN DE INVESTIGACIÓN
+GALÁCTICA DE CERES PARA QUE
+LOS CIENTÍFICOS ESTUDIARAN
+SU CAPACIDAD DE PRODUCIR
+ENERGÍA...
 
 [page4]
+¡LOS HALLAZGOS DE LOS
+CIENTÍFICOS FUERON ASOMBROSOS!
+¡DESCUBRIERON QUE EL PODER DEL
+METROID PODRÍA APROVECHARSE
+PARA EL BIEN DE LA
+CIVILIZACIÓN!
 
 [page5]
+CONVENCIDA DE QUE TODO ESTABA
+BIEN, DEJÉ LA ESTACIÓN PARA
+BUSCAR UNA NUEVA PRESA. PERO
+APENAS HABÍA CRUZADO EL
+CINTURÓN DE ASTEROIDES CUANDO
+¡CAPTÉ UNA SEÑAL DE AUXILIO!
 
+[ceres]
+# (después del diario: "CERES STATION WAS UNDER ATTACK!!")
+¡LA ESTACIÓN CERES
+ESTABA BAJO ATAQUE!
+
+[space]
+# (al llegar a Ceres: "SPACE COLONY", letras de 8x8 del vuelo; la I se dibuja)
+COLONIA ESPACIAL

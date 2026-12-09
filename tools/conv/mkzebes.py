@@ -34,7 +34,8 @@ PAGE_MARGIN = int(os.environ.get("MM_PAGE_MARGIN", "1536"))   # bytes libres al 
 # enlace falla si una página pasa de 512 KB (md_ssf2.ld)
 CINE_BLOBS = ("kM7Tiles", "kM7Maps", "kGetawayTiles", "kGetawayMaps",   # cinemáticas de Ceres en páginas (docs/48)
               "kRoomTiles_C001", "kRoomPlaneA_C001", "kRoomTiles_C002", "kRoomPlaneA_C002",   # y las salas de las
-              "kRoomTiles_C0FF", "kRoomPlaneA_C0FF")                     # cinemáticas y del fin de juego (mkmd.py)
+              "kRoomTiles_C0FF", "kRoomPlaneA_C0FF",                     # cinemáticas y del fin de juego (mkmd.py;
+              "kRoomPlaneA_C0FE")                                        # C0FE: su plano A en español)
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent / "tools" / "genesis_convert"))
 from convert_rooms import snes_to_genesis, gen_to_cram, gen_to_rgb, color_dist, genesis_tile_bytes, snes_tile, \

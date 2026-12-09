@@ -34,6 +34,7 @@ Por grupo:
 Uso: mkintro.py rom extracted_full snes_ref salida_gen
 """
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -279,6 +280,211 @@ def key_pieces(rom, key):
     return mkmd.key_pieces(rom, (kind, "%04X" % a, "%04X" % b))
 
 
+
+# ------------------------------------------------------------------ el texto en español (tools/lang/intro_es.txt)
+ES_ACUTE, ES_TILDE, ES_DIAER = 0x90, 0x91, 0x92   # tiles nuevos de BG3: ninguna escena usa 0x90-0x9F (intro_usage.json)
+ES_GLYPHS = {   # relleno (color 1) de cada marca; el borde (color 3) se agrega alrededor y llega a la última línea: la tilde
+                # queda pegada a la letra de abajo.
+    ES_ACUTE: [(4, 4), (4, 5), (4, 6), (5, 3), (5, 4), (5, 5), (6, 2), (6, 3), (6, 4)],
+    ES_TILDE: [(5, 1), (5, 2), (5, 3), (6, 1), (5, 6), (6, 4), (6, 5), (6, 6)],
+    ES_DIAER: [(5, 1), (5, 2), (6, 1), (6, 2), (5, 5), (5, 6), (6, 5), (6, 6)],
+}
+ES_ACC = {"Á": ("A", ES_ACUTE), "É": ("E", ES_ACUTE), "Í": ("I", ES_ACUTE), "Ó": ("O", ES_ACUTE),
+          "Ú": ("U", ES_ACUTE), "Ñ": ("N", ES_TILDE), "Ü": ("U", ES_DIAER)}
+ES_CHARS8 = [chr(65 + k) for k in range(26)] + [str(d) for d in range(10)] + list(".,.':!")   # objetos $8C:D685 + 6k
+ES_PAGES = ["page1", "page2", "page3", "page4", "page5", "ceres"]
+ES_PAGE_LISTS = [0xC383, 0xC797, 0xCB45, 0xCE33, 0xD15D,   # (CinematicBgObjectDef $8B:CF3F...: su lista en $8C)
+                 0xD511]                                     # "CERES STATION WAS UNDER ATTACK!!" ($8B:CF5D)
+ES_PAGE_SLOT = [1, 2, 3, 4, 5, 7]                            # palabra de kIntroEs8C con su lista (la 6: el mapa)
+ES_SPACE_LIST = 0xD629                            # "SPACE COLONY" ($8B:CF69: su lista en $8C; palabra 8 de kIntroEs8C)
+ES_SPACE_I = 0x1FC                                # tile vacío de $6000 que en la Genesis es la I nueva (solo plano A)
+ES_SPACE_I_PX = ["..3333..", "..3113..", "..3113..", "..3113..", "..3113..", "..3113..", "..3113..", "..3333.."]
+COLD_PAGE = 7                                     # página fría del SSF2 (mkdata.py: COLD_PAGE; intro.c la lee así)
+
+
+def es_glyph_words(fill):
+    """tile de 2bpp del SNES (8 palabras de VRAM) con el relleno en color 1 y el borde en color 3"""
+    px = [[0] * 8 for _ in range(8)]
+    for y, x in fill:
+        px[y][x] = 1
+    for y, x in fill:
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                yy, xx = y + dy, x + dx
+                if 0 <= yy < 8 and 0 <= xx < 8 and not px[yy][xx]:
+                    px[yy][xx] = 3
+    out = []
+    for row in px:
+        lo = sum((c & 1) << (7 - x) for x, c in enumerate(row))
+        hi = sum(((c >> 1) & 1) << (7 - x) for x, c in enumerate(row))
+        out.append(lo | hi << 8)
+    return out
+
+
+def es_put_glyphs(vr):
+    vr = vr.copy()
+    for t, fill in ES_GLYPHS.items():
+        vr[0x4000 + t * 8:0x4000 + t * 8 + 8] = es_glyph_words(fill)
+    return vr
+
+
+def parse_intro_es(path):
+    pages, cur = {}, None
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            continue
+        m = re.match(r"\[(\w+)\]", line.strip())
+        if m:
+            cur = m.group(1)
+            pages[cur] = []
+        elif cur is not None and line.strip():
+            pages[cur].append(line.rstrip().upper())
+    for name, lines in pages.items():
+        lim, nmax = (24, 3) if name == "captivity" else (30, 10)
+        assert len(lines) <= nmax, f"intro_es.txt [{name}]: {len(lines)} líneas (máximo {nmax})"
+        for ln in lines:
+            assert len(ln) <= lim, f"intro_es.txt [{name}]: la línea tiene {len(ln)} letras (máximo {lim}): {ln}"
+    return pages
+
+
+def intro_es(rom, vr_capt, usage):
+    """kIntroEs8C (bytes en el orden del SNES, direcciones 'virtuales' de $8C por debajo de $8000; intro.c): palabra 1-5
+    la lista de cada página del diario (0: en inglés), 6 el mapa de BG3 de la primera página (0: en inglés), 7 la
+    lista de "CERES STATION WAS UNDER ATTACK!!"; después
+    los objetos de las letras nuevas, las listas y el mapa. Agrega a usage las palabras de los tiles nuevos."""
+    pages = parse_intro_es(Path(__file__).resolve().parents[1] / "lang" / "intro_es.txt")
+    w = rom.w
+    ob_of = {}
+    for k, ch in enumerate(ES_CHARS8):
+        ob_of.setdefault(ch, 0xD685 + 6 * k)
+    ob_of[" "] = 0xD67D
+    data = [0] * 9                                  # palabras; la 0 no se usa (puntero 0 = nada)
+    def here():
+        return len(data) * 2
+    # objetos nuevos: [DrawChar][ancho, alto][palabras]
+    draw_char = w(0x8C0000 | 0xD685)
+    word_of = {ch: w(0x8C0000 | (ob + 4)) for ch, ob in ob_of.items()}
+    for ch, (base, acc) in ES_ACC.items():
+        ob_of[ch] = here()
+        data += [draw_char, 0x0201, (word_of[base] & ~0x3FF) | acc, word_of[base]]
+    ob_of["¡"] = here()
+    data += [draw_char, 0x0101, word_of["!"] | 0x8000]     # ¡: el ! volteado
+    # palabras nuevas para las tablas de la Genesis: las paletas con que aparecen las letras del diario
+    a_attrs = {e & ~0x3FF for e in usage["TEXT"]["bgA"] if (e & 0x3FF) == (word_of["A"] & 0x3FF)}
+    for t in ES_GLYPHS:
+        usage["TEXT"]["bgA"] += [a | t for a in a_attrs]
+    # y las letras que usa el español (alguna puede no estar en el inglés: la J de "DEJÉ" no se veía)
+    used = {ch for name in ES_PAGES for ln in pages.get(name) or () for ch in ln if ch in word_of}
+    for ch in sorted(used):
+        usage["TEXT"]["bgA"] += [a | (word_of[ch] & 0x3FF) for a in a_attrs]
+    # páginas del diario
+    for pi, name in enumerate(ES_PAGES):
+        lines = pages.get(name)
+        if not lines:
+            continue
+        lst = 0x8C0000 | ES_PAGE_LISTS[pi]
+        p, head, tail = lst, [], []
+        head.append(w(p)); p += 2                                   # instrucción del principio
+        assert w(p) == 1 and w(p + 4) == 0xD683, f"{name}: lista inesperada"
+        head += [1, w(p + 2), 0xD683]; p += 6
+        while not (w(p) & 0x8000):
+            p += 6
+        while True:          # el final, tal cual: instrucciones (sin argumentos) y entradas (borrar el texto) hasta 9698
+            v = w(p)
+            if v & 0x8000:
+                tail.append(v); p += 2
+                if v == 0x9698:
+                    break
+            else:
+                tail += [v, w(p + 2), w(p + 4)]; p += 6
+            assert len(tail) < 16, f"{name}: fin de lista inesperado"
+        data[ES_PAGE_SLOT[pi]] = here()
+        data += head
+        for li, ln in enumerate(lines):
+            row = 4 + 2 * li
+            for ci, ch in enumerate(ln):
+                assert ch in ob_of, f"intro_es.txt [{name}]: la letra '{ch}' no está en la fuente de la intro"
+                up = ch in ES_ACC
+                data += [5, (row - up) << 8 | (1 + ci), ob_of[ch]]
+        data += tail
+    # primera página: mapa de BG3 (fuente de 8x16: A-P arriba 0x30+k, Q-Z 0x50+k; abajo +0x10)
+    cap = pages.get("captivity")
+    if cap:
+        m = [int(x) for x in vr_capt[0x4C00:0x5000]]
+        attr = next(x & ~0x3FF for x in m if 0x30 <= (x & 0x3FF) < 0x40)
+        blank = m[8 * 32]
+        for r in range(7, 17):
+            m[r * 32:r * 32 + 32] = [blank] * 32
+        def g16(ch):
+            if "A" <= ch <= "Z":
+                k = ord(ch) - 65
+                t = 0x30 + k if k < 16 else 0x50 + k - 16
+                return t, t + 0x10
+            return {" ": (0x2F, 0x2F), ".": (0x2F, 0x26), ",": (0x2F, 0x25)}[ch]
+        # letras con tilde: la mitad de arriba con la marca en sus 2 líneas vacías (en color 1, sin borde: pegada)
+        MARK16 = {ES_ACUTE: [(0, 4), (0, 5), (1, 3), (1, 4)], ES_TILDE: [(0, 2), (0, 3), (0, 6), (1, 1), (1, 4), (1, 5)],
+                  ES_DIAER: [(0, 2), (1, 2), (0, 5), (1, 5)]}
+        top_of = {}
+        for li, ln in enumerate(cap):
+            row = 8 + 3 * li
+            for ci, ch in enumerate(ln):
+                base, acc = ES_ACC.get(ch, (ch, None))
+                assert base in "ABCDEFGHIJKLMNOPQRSTUVWXYZ .,", f"intro_es.txt [captivity]: la letra '{ch}' no está"
+                top, bot = g16(base)
+                if acc:
+                    if ch not in top_of:
+                        t = ES_ACUTE + 3 + len(top_of)
+                        assert t < 0xA0, "intro_es.txt [captivity]: demasiadas letras con tilde distintas"
+                        words = [int(x) for x in vr_capt[0x4000 + top * 8:0x4000 + top * 8 + 8]]
+                        for y, x in MARK16[acc]:
+                            words[y] = (words[y] | 0x80 >> x) & ~(0x8000 >> x)
+                        vr_capt[0x4000 + t * 8:0x4000 + t * 8 + 8] = words
+                        top_of[ch] = t
+                    top = top_of[ch]
+                m[row * 32 + 5 + ci] = attr | top
+                m[(row + 1) * 32 + 5 + ci] = attr | bot
+        usage["CAPT"]["bgA"] += m
+        data[6] = here()
+        data += m
+    # "SPACE COLONY": entradas (tiempo, fila/columna, objeto de 1x1) con las letras del inglés y una I nueva, centradas
+    # en las mismas columnas; el final de la lista (desde la primera instrucción) tal cual
+    sp = pages.get("space")
+    if sp:
+        p, ents = 0x8C0000 | ES_SPACE_LIST, []
+        while not (w(p) & 0x8000):
+            ents.append((w(p), w(p + 2), w(p + 4))); p += 6
+        tail = []
+        while True:
+            v = w(p)
+            if v & 0x8000:
+                tail.append(v); p += 2
+                if v == 0x9698:
+                    break
+            else:
+                tail += [v, w(p + 2), w(p + 4)]; p += 6
+        obj = {}
+        for (tm, pos, ob), ch in zip(ents, "SPACECOLONY"):
+            obj[ch] = ob
+        tm, pos0 = ents[0][0], ents[0][1]
+        lo, hi = ents[0][1] & 0xFF, ents[-1][1] & 0xFF
+        obj["I"] = here()
+        data += [w(0x8C0000 | ents[0][2]), 0x0101, (w(0x8C0000 | ents[0][2] + 4) & ~0x3FF) | ES_SPACE_I]
+        usage["SPACE"]["bgA"].append(data[-1])
+        txt = sp[0]
+        c0 = (lo + hi + 1 - len(txt)) // 2
+        data[8] = here()
+        for ci, ch in enumerate(txt):
+            if ch == " ":
+                continue
+            assert ch in obj, f"intro_es.txt [space]: la letra '{ch}' no está (solo SPACE COLONY e I)"
+            data += [tm, (pos0 & 0xFF00) | (c0 + ci), obj[ch]]
+        data += tail
+    assert here() < 0x8000, "kIntroEs8C: no entra por debajo de $8000"
+    b = bytearray()
+    for v in data:
+        b += struct.pack("<H", v & 0xFFFF)
+    return bytes(b)
+
 KIND = {"spr8c": 0, "proj": 1, "trail": 2}
 
 
@@ -291,8 +497,9 @@ def main():
         return next((ext / "blobs" / "decompressed").glob(name + "_*.bin")).read_bytes()
     usage = json.loads((snap / "intro_usage.json").read_text())
     draw = read_draw_log(snap / "intro_draw.log")
-    vr_capt = snes_vram(rom, blob, False)
-    vr_main = snes_vram(rom, blob, True)
+    vr_capt = es_put_glyphs(snes_vram(rom, blob, False))
+    vr_main = es_put_glyphs(snes_vram(rom, blob, True))
+    es8c = intro_es(rom, vr_capt, usage)            # (agrega a usage las palabras de las letras nuevas)
     vr_fly = flight_vram(rom, blob, 0)
     C = ["/* Generado por tools/conv/mkintro.py (docs/38): gráficos de la intro para la Genesis. No editar. */",
          '#include "md_intro_data.h"', ""]
@@ -338,7 +545,10 @@ def main():
             ch, pal = e & 0x3FF, (e >> 10) & 7
             if ("A", ch, pal) in pix:
                 continue
-            if a_4bpp:
+            if a_4bpp and ch == ES_SPACE_I:                 # (la I de "COLONIA ESPACIAL")
+                t = np.array([[int(c, 16) if c != "." else 0 for c in r] for r in ES_SPACE_I_PX])
+                pix[("A", ch, pal)] = [np.where(t > 0, pal * 16 + t, 0)]
+            elif a_4bpp:
                 t = tile(v, 0x6000, ch, 4)
                 pix[("A", ch, pal)] = [np.where(t > 0, pal * 16 + t, 0)]
             else:
@@ -536,8 +746,8 @@ def main():
     C += group_rows
     C.append("};")
     # mapa de BG3 inicial ($97:8D12, el DMA de Intro_Initial a $4C00)
-    C.append(f"{INB} const uint16 kIntroBg3Initial[1024] = {{" + ",".join(str(int(x)) for x in vr_capt[0x4C00:0x5000]) + "};")
-    H.append("extern const uint16 kIntroBg3Initial[1024];   /* en la página INTRO_PAGE */")
+    C.append(f"__attribute__((section(\".bank{COLD_PAGE}\"))) const uint16 kIntroBg3Initial[1024] = {{" + ",".join(str(int(x)) for x in vr_capt[0x4C00:0x5000]) + "};")
+    H.append(f"extern const uint16 kIntroBg3Initial[1024];   /* en la página {COLD_PAGE} (la fría) */")
     # escena -> grupo
     scene_group = [next(i for i, (g, ss) in enumerate(GROUPS) if s in ss) for s in SCENES]
     C.append("const uint8 kIntroSceneGroup[%d] = {%s};" % (len(SCENES), ",".join(map(str, scene_group))))
@@ -576,6 +786,9 @@ def main():
           "extern const uint8 kIntroShipPage[INTRO_SHIP_N];     /* página del SSF2 del cuadro */",
           "extern const uint32 kIntroShipOff[INTRO_SHIP_N];     /* desplazamiento dentro de la página */",
           "#define INTRO_SHIP_ADDR(i) ((const uint16 *)(0x380000 + kIntroShipOff[i]))"]
+    C.append(f"__attribute__((section(\".bank{COLD_PAGE}\"))) const uint8 kIntroEs8C[{len(es8c)}] "
+             f"__attribute__((aligned(2))) = {{" + ",".join(map(str, es8c)) + "};")
+    H.append(f"extern const uint8 kIntroEs8C[{len(es8c)}];   /* el diario en español (intro.c), página {COLD_PAGE} */")
     H.append("#endif")
     (out / "md_intro_data.c").write_text("\n".join(C) + "\n")
     (out / "md_intro_data.h").write_text("\n".join(H) + "\n")

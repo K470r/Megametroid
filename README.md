@@ -205,12 +205,17 @@ Funcionan, pero no se ven igual que en el SNES:
 10. La niebla sin la forma de las nubes y la neblina con un color medio en vez del degradado.
 
 Traducción al español ([docs/66](docs/66_TRADUCCION.md); el menú, las opciones y copiar/borrar partidas ya están):
-11. La intro (`tools/lang/intro_es.txt` está vacío y la intro todavía no lo usa).
-12. Las cajas de mensaje (28: ítems, "¿guardar?", recargas...).
-13. La pausa (MAP / SAMUS / EQUIPMENT, los nombres de los ítems).
-14. El fin de juego (GAME OVER, FIND THE METROID LARVA, TRY AGAIN, YES / NO).
-15. El final (SEE YOU NEXT MISSION, CLEAR TIME, GENESIS DOES...).
-16. El mapa de la partida ("PLANET ZEBES", "MAP SCROLL / START / CANCEL").
+11. (Hecho) La intro: `tools/lang/intro_es.txt` ([docs/66](docs/66_TRADUCCION.md)); las voces siguen en inglés.
+12. (Hecho) Las cajas de mensaje: `tools/lang/msgbox_es.txt` ([docs/66](docs/66_TRADUCCION.md)).
+13. (Hecho) La pausa: `tools/lang/pause_es.txt` ([docs/66](docs/66_TRADUCCION.md)); los nombres de las áreas, también
+    en el mapa de la partida.
+14. (Hecho) El fin de juego: `tools/lang/gameover_es.txt` ([docs/66](docs/66_TRADUCCION.md)); el mismo menú al morir,
+    al acabarse el tiempo en Ceres y en la huida de Zebes.
+15. (Hecho) El final: `tools/lang/ending_es.txt` ([docs/66](docs/66_TRADUCCION.md)): la nave, los cargos de los créditos
+    y la última pantalla. "GENESIS DOES..." queda en inglés (el eslogan del comercial).
+16. (Hecho) El mapa de la partida (PLANETA ZEBES, NAVE HUNDIDA, MOVER / MAPA, JUGAR, VOLVER), "SPACE COLONY" al
+    llegar a Ceres (COLONIA ESPACIAL), "PLANET ZEBES" en el viaje a Zebes (PLANETA ZEBES) y los textos de las
+    huidas de Ceres y de Zebes (`tools/lang/huida_es.txt`) ([docs/66](docs/66_TRADUCCION.md)).
 
 Extras futuros:
 17. La música en CD (Mega CD, modo 1): si hay Mega CD y el disco de MegaMetroid, la música sale del CD; si no, la del
@@ -224,6 +229,11 @@ Extras futuros:
     MODE con 6 botones y START corto con 3).
 20. Espacio en la ROM: las copias de los bancos del SNES ya van recortadas ([docs/68](docs/68_RECORTE_BANCOS.md)); la
     parte común (los primeros 3 MB) sigue casi llena y lo nuevo va en las páginas del SSF2.
+21. El japonés del original (decidido: después de terminar el español): una sola ROM con tres idiomas, ENGLISH /
+    SPANISH / JAPANESE TEXT. En el SNES el japonés no traduce el juego: agrega subtítulos en japonés a la intro (la
+    primera página y el diario) y a algunos letreros de las cinemáticas (la huida de Ceres, la bomba de Mother Brain),
+    con los caracteres de la fuente de la ROM. Falta portar ese camino (`japanese_text_flag`, intro.c) y convertir sus
+    caracteres ([docs/66](docs/66_TRADUCCION.md)).
 
 ## Las escenas en modo 7
 

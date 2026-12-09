@@ -51,6 +51,21 @@ static const uint16 kTileNumbersForButtonLetters[8] = { 0x28e0, 0x3ce1, 0x2cf7, 
 
 static uint16 message_box_das0l_value;
 
+/* Genesis: las cajas en español (kMsgEs, mkmsges.py, página fría): mapas completos de la caja (bordes incluidos: la
+   tilde de una mayúscula va en la fila de arriba), la posición del botón y las filas 3-4 de la confirmación de guardar */
+#ifdef NT_SSF2
+extern const uint8 kMsgEs[];
+extern uint8 g_lang;
+static uint16 EsW(uint16 off) { return nt_paged_w(kMsgEs, (uint16)(off + 0x8000)); }
+static uint16 EsMap(void) { return g_lang ? EsW(2 * (message_box_index - 1)) : 0; }
+#endif
+static uint16 SpecialButtonOffs(void) {
+#ifdef NT_SSF2
+  if (EsMap()) return EsW(56 + 2 * (message_box_index - 1));
+#endif
+  return kMsgBoxSpecialButtonTilemapOffs[message_box_index - 1];
+}
+
 static void InitializePpuForMessageBoxes(void) {  // 0x858143
   save_confirmation_selection = 0;
   wb3000(1002, reg_HDMAEN);                         // ram3000.msgbox.backup_of_enabled_hdma_channels
@@ -105,6 +120,12 @@ static void WriteMessageBoxTilemap(const uint16 *border) {  // 0x85825A / 0x8582
   uint16 i = WriteMessageTilemap();
   for (int n = 0; n < 32; n++, i++)
     PMT[i + 256] = border[n];
+#ifdef NT_SSF2
+  uint16 es = EsMap();
+  if (es)
+    for (uint16 j = 0; j < i; j++)
+      PMT[j + 256] = EsW(es + 2 * j);
+#endif
 }
 
 static void MsgBoxMakeHdmaTable(void) {  // 0x8583??: tabla del desplazamiento vertical del BG3 (la caja se abre)
@@ -168,7 +189,7 @@ static void DrawSpecialButtonAndSetupPpuForLargeMessageBox(uint16 a) {
       }
     }
   }
-  PMT[256 + (kMsgBoxSpecialButtonTilemapOffs[message_box_index - 1] >> 1)] = kTileNumbersForButtonLetters[v1 >> 1];
+  PMT[256 + (SpecialButtonOffs() >> 1)] = kTileNumbersForButtonLetters[v1 >> 1];
   SetupPpuForActiveMessageBox(416);
 }
 
@@ -183,7 +204,7 @@ static void InitializeMessageBox(void) {  // 0x858241
   /* Genesis (md_main.c): disparar es Y con 6 botones y B con 3, así que va un ícono de disparo (MSG_SHOOT_WORD,
      mkmd.py) en lugar de la letra; correr es A con los dos mandos (el B del SNES): la A de las letras */
   case 0x83C5: DrawSpecialButtonAndSetupPpuForLargeMessageBox(button_config_shoot_x);         // DrawShootButton...
-    PMT[256 + (kMsgBoxSpecialButtonTilemapOffs[message_box_index - 1] >> 1)] = 0x29FF;
+    PMT[256 + (SpecialButtonOffs() >> 1)] = 0x29FF;
     break;
   case 0x83CC: DrawSpecialButtonAndSetupPpuForLargeMessageBox(kButton_A); break;              // DrawRunButton...
   case 0x8436: SetupPpuForActiveMessageBox(448); break;                                        // SetupPpuForSmallMessageBox
@@ -213,6 +234,13 @@ static void ToggleSaveConfirmationSelection(void) {
     ++v1;
     v0 += 2;
   } while (--r52);
+#ifdef NT_SSF2
+  if (EsMap()) {                                    /* SÍ / NO, con la tilde en la fila 3 */
+    uint16 t = EsW(112) + (save_confirmation_selection == 2 ? 256 : 128);   /* variantes 2 (NO) y 1 (SÍ) */
+    for (uint16 j = 0; j < 64; j++)
+      PMT[256 + 96 + j] = EsW(t + 2 * j);
+  }
+#endif
   nt_msgbox_serial++;
 }
 

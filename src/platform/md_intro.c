@@ -547,9 +547,19 @@ void IntroGfx(uint16 which) {
     intro_on = 1;
     it_scene = -1; it_group = -1; it_load = -1;
     it_dest = 0x4C00;
-    it_page();                                  /* el mapa de BG3 inicial ($97:8D12): el del grupo CAPT */
-    for (uint16 i = 0; i < 1024; i++) it_shadow[i] = kIntroBg3Initial[i];
-    it_page_back();
+    {                                           /* el mapa de BG3 inicial ($97:8D12): el del grupo CAPT; en español,
+                                                   el de kIntroEs8C (intro.c, mkintro.py). Los dos, en la página fría */
+      extern uint8 g_lang;
+      it_map(NT_COLD_PAGE);
+      const uint16 *src = kIntroBg3Initial;
+      uint16 es = (uint16)(kIntroEs8C[12] | kIntroEs8C[13] << 8);
+      if (g_lang && es) src = (const uint16 *)(kIntroEs8C + es);   /* (palabras del SNES: al revés) */
+      for (uint16 i = 0; i < 1024; i++) {
+        uint16 v = src[i];
+        it_shadow[i] = src == kIntroBg3Initial ? v : (uint16)(v << 8 | v >> 8);
+      }
+      it_page_back();
+    }
     it_dirty = 0xFFFFFFFF;
     it_cram_bright = 0xFF;
     for (uint16 i = 0; i < sizeof(IntroOvl) / 2; i++) md_ovl[i] = 0;   /* (md_ovl: como al arrancar, docs/60) */

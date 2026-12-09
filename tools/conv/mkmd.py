@@ -322,7 +322,19 @@ def msgbox_words(rom):
     ws |= {0x28e0, 0x3ce1, 0x2cf7, 0x38f8, 0x38d0, 0x38eb, 0x38f1, 0x284e}   # kTileNumbersForButtonLetters
     ws |= {0x3c4e, 0x38cc, 0x38cd, 0x3cf8, 0x3ce4, 0x3cf2, 0x2ced, 0x2cee, 0x2cf8, 0x2ce4, 0x2cf2, 0x3ced, 0x3cee}  # kSaveConfirmation...
     ws.add(MSG_SHOOT_WORD)
+    ws |= msgbox_es(rom)[1]                                          # las cajas en español (mkmsges.py)
     return ws
+
+
+_MSG_ES = {}
+
+
+def msgbox_es(rom):
+    """(kMsgEs, palabras de sus mapas, {palabra nueva: píxeles}) (mkmsges.py)"""
+    if id(rom) not in _MSG_ES:
+        import mkmsges
+        _MSG_ES[id(rom)] = mkmsges.build(rom, snes_tile2)
+    return _MSG_ES[id(rom)]
 
 
 # Genesis: el botón de disparar es Y (6 botones) o B (3 botones); en las cajas de mensaje, en lugar de la letra, un
@@ -546,8 +558,9 @@ def main():
         draws[tuple(l.split()[:6])] += 1
     hud_words = {int(x, 16) for x in Path(hud_log).read_text().split()}
     # texto de la huida (EscapeTextCell): palabras del BG3 como las del HUD (misma letra, $9A:B200)
-    global ESC_VRAM
+    global ESC_VRAM, ESC_ES
     ESC_VRAM = (Path(vram_dir) / "E0B5_ESC.bin").read_bytes()[:0x10000]
+    ESC_ES = mkhuida_es.build(rom.b)
 
     # ---------- 2) Samus: tiles por definición ($92) y spritemaps
     T = Path(gen_dir) / "tables.c"
@@ -729,6 +742,8 @@ def main():
         t, pal = wv & 0x3FF, (wv >> 10) & 7
         if wv == MSG_SHOOT_WORD:
             msg_px[(t, pal)] = np.array([[int(ch) for ch in r] for r in MSG_SHOOT_PX], np.int32)
+        elif (wv & 0x7FFF) in msgbox_es(rom)[2]:
+            msg_px[(t, pal)] = msgbox_es(rom)[2][wv & 0x7FFF]
         elif t < 0x200:
             msg_px[(t, pal)] = snes_tile2(hud_gfx[t * 16:t * 16 + 16])
     hud_cells["msg"] = msg_px
@@ -804,6 +819,10 @@ def main():
     # Ridley de Ceres: todas sus spritemaps (cola, alas, cuerpo), las bolas de fuego y la bebé, aunque la grabación
     # no las muestre todas
     obj_draws[0xE0B5] |= ridley_keys(rom)
+    # letreros de las cinemáticas en español (mkhuida_es.SPR8C): la misma clave con chr | 1
+    for keys in obj_draws.values():
+        keys |= {(k[0], k[1], "%04X" % (int(k[2], 16) | 1)) + tuple(k[3:]) for k in list(keys)
+                 if k[0] == "spr8c" and int(k[1], 16) in mkhuida_es.SPR8C}
     # puertas de Ceres (enemigo $E23F): todas sus spritemaps vistas en cualquier sala, con las dos paletas que usa
     door_sms = {k[2] for ks in obj_draws.values() for k in ks if k[0] == "enemy" and k[1] == "A6"}
     # familias de spritemaps de la puerta (cada tipo de puerta usa una; se agrega la familia completa de las que
@@ -881,7 +900,8 @@ def main():
         room_recs.append(dict(id=rid, addr=room_addr, state=state_addr, W=W, H=H, pw=pw, ph=ph, la=la, lb=lb,
                               lb_lib=(lb is not None and st["bg_data"] != "$8F0000"), cg=cg, vram=vram,
                               obj_keys=obj_keys, regs=ram_regs, extra=ROOM_EXTRA.get(rid),
-                              text=sorted({int(k[2], 16) for k in obj_draws.get(rid, ()) if k[0] == "text"}),
+                              text=sorted({int(k[2], 16) for k in obj_draws.get(rid, ()) if k[0] == "text"} |
+                                          (ESC_ES[1] if rid == 0xE0B5 else set())),
                               bg1_base=bg1_base))
         if "pal" in ROOM_EXTRA.get(rid, {}):
             pal = vram_dir / ROOM_EXTRA[rid]["pal"]
@@ -897,7 +917,12 @@ def main():
             words = [vram[0xA000 + 2 * i] | vram[0xA001 + 2 * i] << 8 for i in range(32 * 32)]   # primera pantalla 32x32
             W, H = 32, 28
             la = [cells_from_words(words[:W * 32], W, 32, lambda t: snes_tile4(vram[t * 32:t * 32 + 32]))[:H]]
-            extra = dict(no_hud=True)
+            # el texto en español (mkgameover_es.py): sus tiles en la misma sala y otro plano A, kRoomPlaneA_C0FE
+            # (paginado; md_use_room lo elige con g_lang). Así no hay otra sala en lo común de la ROM.
+            import mkgameover_es
+            vram_es, words_es = mkgameover_es.build(vram, words)
+            la.append(cells_from_words(words_es[:W * 32], W, 32, lambda t: snes_tile4(vram_es[t * 32:t * 32 + 32]))[:H])
+            extra = dict(no_hud=True, alt_plane="C0FE")
         else:
             W, H = 1, 1
             la = [[[None]]]
@@ -1046,6 +1071,10 @@ def key_pieces(rom, key):
         f = lambda t: a | (t & 0xF1FF)
     elif kind == "spr8c":                       # cinemáticas: DrawSpritemap($8C, sm, x, y, chr)
         bank, sm, a = 0x8C, int(key[1], 16), int(key[2], 16)
+        if a & 1:                               # (chr | 1: el letrero en español, mkhuida_es.SPR8C)
+            en = mkhuida_es.SPR8C[sm]
+            es = mkhuida_es.parse().get("viaje", {}).get(en, en)
+            return mkhuida_es.spr_letters(key_pieces(rom, (kind, key[1], "%04X" % (a & ~1))), en, es)
         f = lambda t: a | (t & 0xF1FF)
     elif kind == "spr82":                       # menús: DrawMenuSpritemap(i, x, y, chr) = $82:(g_off_82C569[i])
         bank, sm, a = 0x82, rom.w(0x82C569 + 2 * int(key[1], 16)), int(key[2], 16)
@@ -1063,6 +1092,8 @@ def key_pieces(rom, key):
 
 MERGE_STATS = [0, 0]
 ESC_TEXT = []     # (palabra del SNES, celda de la Genesis) del texto de la huida
+import mkhuida_es  # noqa: E402  (los textos de las huidas en español)
+ESC_ES = None     # (tabla de Ceres, palabras que usa, tabla de Zebes, {palabra de la tilde: píxeles})
 ESC_VRAM = None   # VRAM de la sala de Ridley ya en la huida: los tiles del contador (los demás cuartos los tienen)
 
 
@@ -1207,7 +1238,12 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
         if k not in msg_tiles:
             msg_tiles.append(k)
         msg_cells += [wv, msg_tiles.index(k)]
+    assert len(msg_tiles) <= 256, ("cajas de mensaje: kMsgTiles pasa de 256 (índices de un byte)", len(msg_tiles))
     binfile("kMsgTiles", b"".join(msg_tiles))
+    es = msgbox_es(rom)[0]                  # cajas en español (mkmsges.py), en la página fría como kIntroEs8C
+    C.append(f"__attribute__((section(\".bank7\"))) const uint8 kMsgEs[{len(es)}] = {{" + ",".join(str(b) for b in es) + "};")
+    Hh.append(f"extern const uint8 kMsgEs[{len(es)}];   /* cajas de mensaje en español (mkmsges.py; msgbox.c), página 7 */")
+    print(f"cajas de mensaje: {len(msg_tiles)} tiles, {len(msg_cells) // 2} celdas; en español {len(es)} bytes")
     carray("uint16", "kMsgCells", msg_cells)
     Hh.append(f"#define MSG_CELL_COUNT {len(msg_cells) // 2}")
     Hh.append(f"#define MSG_TILE_COUNT {len(msg_tiles)}")
@@ -1318,6 +1354,8 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
         for wv in R.get("text", ()):
             a = (R["bg1_base"] + (wv & 0x3FF) * 32) & 0xFFFF
             px = snes_tile4(ESC_VRAM[a:a + 32])
+            if wv in ESC_ES[3]:                        # (la tilde del español: mkhuida_es.py)
+                px = np.array(ESC_ES[3][wv], np.int32)
             px = np.where(px != 0, px + ((wv >> 10) & 7) * 16, 0).astype(np.int32)
             if wv & 0x4000:
                 px = px[:, ::-1]
@@ -1467,7 +1505,11 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
         patches = []
         if len(la) > 1:
             pa1 = plane_of("A1", la[1], False)
-            patches = [(i, pa[i], pa1[i]) for i in range(len(pa)) if pa[i] != pa1[i]]
+            if X.get("alt_plane"):                 # otro plano entero (el menú en español), no parches
+                binfile(f"kRoomPlaneA_{X['alt_plane']}", struct.pack(f">{len(pa1)}H", *pa1))
+                Hh.append(f"extern const uint16 kRoomPlaneA_{X['alt_plane']}[];")
+            else:
+                patches = [(i, pa[i], pa1[i]) for i in range(len(pa)) if pa[i] != pa1[i]]
         for (cx, cy), cell in sorted(R.get("door_cells", {}).items()):
             i = cy * pw + cx
             patches.append((i, pa[i], cell_word("D", cx, cy, (cell[0], cell[1]))))
@@ -1729,6 +1771,9 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
     carray("uint16", "kEscText", [v for p in sorted(ESC_TEXT) for v in p] or [0, 0])
     Hh.append(f"#define ESC_TEXT_N {len(ESC_TEXT)}")
     Hh.append("extern const uint16 kEscText[];  /* pares (palabra del BG1 del SNES, celda del plano A) */")
+    carray("uint16", "kEscEsCeres", ESC_ES[0])
+    carray("uint16", "kEscEsZebes", ESC_ES[2])
+    Hh.append("extern const uint16 kEscEsCeres[], kEscEsZebes[];  /* las huidas en español (mkhuida_es.py, esc_es) */")
     binfile("kObjRecs", bytes(obj_recs))
     # tiles dinámicos (Ridley): al pedir el juego la copia (dst, src) a la VRAM, la Genesis copia esos 4 tiles
     binfile("kDynTiles", b"".join(d[3] for d in DYN) or bytes(2))
@@ -1770,9 +1815,9 @@ def write_out(out_dir, C, Hh, bins):
         # las salas de Ceres (tiles y planos) van en la página 7: se leen con la ventana 7 en 7, la página del nivel de
         # Ceres (nt_map_level_page(0)). Así lo común queda debajo de 0x300000 (docs/48, docs/55)
         m = re.match(r"kRoom(?:Tiles|PlaneA|PlaneB)_([0-9A-F]{4})$", sym)
-        # (las de las cinemáticas y el fin de juego, C001/C002/C0FF, las reparte mkzebes.py en las páginas, como los
+        # (las de las cinemáticas y el fin de juego, C001/C002/C0FF y el plano A en español C0FE, las reparte mkzebes.py en las páginas, como los
         # bloques de las cinemáticas: CINE_BLOBS, md_cine.s; md_engine.c pone su página al cargarlas)
-        if m and int(m.group(1), 16) in (0xC001, 0xC002, 0xC0FF):
+        if m and int(m.group(1), 16) in (0xC001, 0xC002, 0xC0FF, 0xC0FE):
             continue
         sec = ".rodata_page7,\"a\"" if m and 0xDF45 <= int(m.group(1), 16) <= 0xE0B5 else ".rodata"
         s += [f"    .section {sec}", "    .align 2", f"    .global {sym}", f"{sym}:", f'    .incbin "bins/{f}"']

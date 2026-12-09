@@ -1,0 +1,10 @@
+# Menú de fin de juego en español (tools/conv/mkgameover_es.py, docs/66). Una línea por texto: clave = texto.
+# titulo: letras grandes (dos filas). larva y otra: letra chica. si y no: letras grandes; si2 y no2: la línea chica
+# que va debajo, a la derecha. Letras: A-Z, espacio, ! ? ( ), ¡ ¿ (tiles propios), Í (tilde en la fila de arriba).
+titulo = FIN DEL JUEGO
+larva  = ¡ENCUENTRA LA LARVA METROIDE!
+otra   = ¿INTENTAR DE NUEVO?
+si     = SÍ
+si2    = (VOLVER AL JUEGO)
+no     = NO
+no2    = (IR AL TÍTULO)

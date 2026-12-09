@@ -1,0 +1,44 @@
+# El final en español (tools/conv/mkending_es.py, docs/66). Una línea por texto: INGLÉS = ESPAÑOL.
+# El inglés es el texto del SNES tal como se ve (mayúsculas, un espacio entre palabras). Lo que no está aquí queda en
+# inglés (los nombres del equipo; "GENESIS DOES..." es el eslogan del comercial: no se traduce).
+# Letras: A-Z, espacio, Á É Í Ó Ú y Ñ (tiles propios). En las filas de letra grande (dos filas) y en los sprites no
+# hay Ñ. Un texto centrado en inglés queda centrado; si no, empieza en la misma columna (o, con ">" al principio del
+# español, termina donde terminaba el inglés).
+
+[nave]
+# los sprites de la llegada de la nave (aparecen letra por letra; el tiempo, con sus números, va a la derecha)
+THE OPERATION WAS = LA OPERACIÓN FUE
+COMPLETED SUCCESSFULLY = COMPLETADA CON ÉXITO
+CLEAR TIME = >TIEMPO TOTAL
+
+[creditos]
+SUPER METROID STAFF = EQUIPO DE SUPER METROID
+EXECUTIVE PRODUCER = PRODUCTOR EJECUTIVO
+PRODUCER = PRODUCTORES
+DIRECTOR = DIRECTOR
+BACK GROUND DESIGNERS = DISEÑO DE FONDOS
+OBJECT DESIGNERS = DISEÑO DE OBJETOS
+SAMUS ORIGINAL DESIGNER = DISEÑO ORIGINAL DE SAMUS
+SAMUS DESIGNER = DISEÑO DE SAMUS
+PROGRAM DIRECTOR = DIRECTOR DE PROGRAMACIÓN
+SPECIAL THANKS TO = AGRADECIMIENTOS ESPECIALES
+SYSTEM COORDINATOR = COORDINACIÓN DEL SISTEMA
+SYSTEM PROGRAMMER = PROGRAMACIÓN DEL SISTEMA
+SAMUS PROGRAMMER = PROGRAMACIÓN DE SAMUS
+EVENT PROGRAMMER = PROGRAMACIÓN DE EVENTOS
+ENEMY PROGRAMMER = PROGRAMACIÓN DE ENEMIGOS
+MAP PROGRAMMER = PROGRAMACIÓN DE MAPAS
+SOUND PROGRAM = PROGRAMA DE SONIDO
+AND SOUND EFFECTS = Y EFECTOS DE SONIDO
+MUSIC COMPOSERS = COMPOSICIÓN MUSICAL
+PRINTED ART WORK = ILUSTRACIONES
+ASSISTANT PROGRAMMER = ASISTENTES DE PROGRAMACIÓN
+COORDINATORS = COORDINACIÓN
+AND ALL OF R&D1 STAFFS = Y TODO EL EQUIPO DE R&D1
+GENERAL MANAGER = GERENTE GENERAL
+
+[pantalla]
+# la última pantalla (aparecen letra por letra)
+SEE YOU NEXT MISSION = HASTA LA PRÓXIMA MISIÓN
+YOUR RATE FOR = PORCENTAJE DE
+COLLECTING ITEMS IS = OBJETOS RECOGIDOS

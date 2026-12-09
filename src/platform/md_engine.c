@@ -103,6 +103,7 @@ static uint16 samus_dma_tiles[2];
 
 static uint16 scroll_ax, scroll_ay, scroll_bx, scroll_by;
 extern uint8 pz_on;                           /* la pausa (md_pause.c) */
+extern uint8 g_lang;                          /* el idioma (src/front/menu.c): el plano A del fin de juego */
 extern uint8 pz_dim;                          /* estados 12-18: md_post de la pausa (md_pause.c) */
 void md_pause_frame(void);
 /* pozo girado en la huida (modo 7 con B != 0): la Genesis no gira; se aproxima con scroll por línea (corrimiento
@@ -122,7 +123,8 @@ static uint8 room_blob_page(const MdRoom *R, uint8 plane) {   /* (por sala: en p
   switch (R->room) {
     case 0xC001: return plane ? CINE_PAGE_kRoomPlaneA_C001 : CINE_PAGE_kRoomTiles_C001;
     case 0xC002: return plane ? CINE_PAGE_kRoomPlaneA_C002 : CINE_PAGE_kRoomTiles_C002;
-    case 0xC0FF: return plane ? CINE_PAGE_kRoomPlaneA_C0FF : CINE_PAGE_kRoomTiles_C0FF;
+    case 0xC0FF: return plane ? (g_lang ? CINE_PAGE_kRoomPlaneA_C0FE : CINE_PAGE_kRoomPlaneA_C0FF)
+                              : CINE_PAGE_kRoomTiles_C0FF;   /* (C0FE: el plano A en español, mkgameover_es.py) */
   }
   return 7;
 }
@@ -1232,7 +1234,7 @@ static inline __attribute__((always_inline)) uint16 drawkey(uint16 kind, uint16 
 
 uint16 md_missing_ring[8][4];                   /* pruebas: las últimas claves que faltaron (distintas; 8: la RAM es justa) */
 uint8 md_missing_rpos;
-static void missing(uint16 kind, uint16 a, uint16 b, uint16 c) {
+__attribute__((noinline)) static void missing(uint16 kind, uint16 a, uint16 b, uint16 c) {
   if (!md_missing) { md_missing_key[0] = kind; md_missing_key[1] = a; md_missing_key[2] = b; md_missing_key[3] = c; }
   md_missing++;
   for (uint8 i = 0; i < 8; i++)
@@ -1760,7 +1762,33 @@ void DrawTimerSpritemap(uint16 sm, uint16 x, uint16 y) {  // 0x809FB3
 #define TEXT_MAX 128
 static uint16 text_q[TEXT_MAX][2], text_ql[TEXT_MAX][2];   /* del vblank, de la lógica */
 static uint8 text_n, text_nl;
+/* en español (kEscEsCeres / kEscEsZebes, mkhuida_es.py): la letra inglesa de la celda dst se cambia por las letras
+   españolas que le tocan (out: celda y palabra; 0xFFFF: dst no es de ninguna línea inglesa, se deja como está) */
+uint16 esc_es(const uint16 *t, uint16 dst, uint16 (*out)[2], uint16 max) {
+  uint16 n = 0, hit = 0;
+  for (; t[0]; t += 4 + t[1] + t[3]) {
+    uint16 i = dst - t[0];
+    if (i >= t[1]) continue;
+    hit = 1;
+    uint16 m = t[4 + i];
+    for (uint16 j = m >> 8; j < (m & 0xFF) && n < max; j++)
+      if (t[4 + t[1] + j]) { out[n][0] = t[2] + j; out[n][1] = t[4 + t[1] + j]; n++; }
+  }
+  return hit ? n : 0xFFFF;
+}
+
+static void esc_cell(uint16 dst, uint16 word);
 void EscapeTextCell(uint16 dst, uint16 word) {
+  if (g_lang) {
+    uint16 o[8][2], n = esc_es(kEscEsCeres, dst, o, 8);
+    if (n != 0xFFFF) {
+      for (uint16 i = 0; i < n; i++) esc_cell(o[i][0], o[i][1]);
+      return;
+    }
+  }
+  esc_cell(dst, word);
+}
+static void esc_cell(uint16 dst, uint16 word) {
   if (text_nl < TEXT_MAX) {
     uint16 row = (dst - 0x5000) >> 5, col = dst & 31;
     text_ql[text_nl][0] = MD_VRAM_PLANE_A + (row * g_room->plane_w + col) * 2;
@@ -2698,6 +2726,7 @@ extern uint8 ed_on;
 void DrawCinematicSpritemap(uint16 sm, uint16 x, uint16 y, uint16 chr, uint8 off) {   /* $81:879F con banco $8C */
   if (ed_on) { ed_spr(sm, x, y, chr); return; }
   if (intro_on) { if (!it_skip_cursor(sm, x, y)) it_draw(INTRO_KIND_SPR8C, sm, chr, it_x9(x), (uint8)y); return; }
+  if (g_lang && drawkey(9, sm, chr | 1, 0, (int16)x, (int16)y - 2)) return;   /* el letrero en español (mkhuida_es) */
   if (!drawkey(9, sm, chr, 0, (int16)x, (int16)y - 2)) missing(9, sm, chr, 0);   /* sin HUD: sin las 2 líneas del juego */
 }
 #include "nmath.h"
@@ -3379,7 +3408,7 @@ static void load_room_vram(void) {
     for (int16 i = 0; i < 64; i++) ring_row_write(ring_top + i);
     ring_n = 0;
   } else
-    vdp_dma_vram(R->planeA, MD_VRAM_PLANE_A, R->plane_w * R->plane_h);
+    vdp_dma_vram(R->room == 0xC0FF && g_lang ? kRoomPlaneA_C0FE : R->planeA, MD_VRAM_PLANE_A, R->plane_w * R->plane_h);
   if (R->planeB) vdp_dma_vram(R->planeB, MD_VRAM_PLANE_B, R->plane_w * R->plane_h);
   else vdp_fill_vram(MD_VRAM_PLANE_B, 0, 0x1000);
   map_page_ext(lp7);

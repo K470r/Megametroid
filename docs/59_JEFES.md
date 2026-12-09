@@ -1076,6 +1076,22 @@ lado) para no gastar miles de cuadros. Se ve igual que en el SNES (cuerpo, brazo
   el cuerpo igual (la boca no se atrasa); solo cambia el destello del golpe (paridad) y los cuadros verdes de antes.
   Queda: la DMA en el vblank del emulador rinde mucho menos que la cuenta (~1,5 líneas por tile en la pelea, aunque
   384 bytes desde la ROM o la RAM tardan 3 líneas en una prueba aislada): no se encontró por qué.
+- **Garras verdes: los 3 que quedaban (2026-12-09)**. Medido con un anillo de eventos del vblank (instrumentación
+  temporal, en el final de `rb_tiles`, libre en esta sala): eran las subidas "todo de una vez" (filas esperando dos
+  cuadros: `bc_vblank(96, 0)`), que empezaban en la línea ~238 y terminaban en la 161-218 de la imagen siguiente; la
+  interrupción de la línea 31 no llegaba y la línea 3 quedaba con los colores del HUD. Ahora:
+  - sin la subida sin límite: con las filas esperando `BC_HOLD` (3) cuadros, `nt_enemy_bg2_transfer` no toma mapas
+    nuevos hasta que sus tiles entren (la cola ya no crece; las sumas de las filas quedan las del último convertido);
+  - `BC_STOP` 16 -> 8 y DMA de 4 tiles como mucho (`BC_RUN`): la parada miraba la línea antes de cada tile pero la
+    racha salía junta al final, y el vblank igual se pasaba de la línea 30 (ese cuadro, sin la franja de lava).
+  En la prueba (9000 cuadros): 0 verdes sueltos (antes 3); quedan las 3 tandas de 6-7 cuadros de los saltos de cámara
+  de la prueba (pokes y `SETXY`: `full_redraw` redibuja toda la ventana con la imagen encendida). Cuadros sin lava:
+  casi igual (8 contra 11 en la comparación por cuadro del motor; varía entre corridas). Precio: vblanks con la boca
+  esperando 32 -> 52 (de unos 95 con filas nuevas); con `BC_HOLD` 2, 56. Contra el SNES en los cambios de boca, las
+  dos versiones se atrasan 1-2 cuadros a ratos. Rendimiento de los jefes igual (`gc1` / `sb3`).
+  Medido también: en el vblank un tile tarda ~3 líneas y llegar a la DMA de uno solo, ~8, sin sonido igual
+  (`MD_SND_MUTE`), aunque GPGX cuenta la DMA bien (166 accesos por línea en H32) y el perfil da a `bc_vblank` 0,08 %:
+  sigue sin saberse por qué.
 - Regresión (con el límite probado): las mismas diferencias que main desde el cuadro 10083 (Ceres 462, Zebes 908; ver
   docs/44).
 

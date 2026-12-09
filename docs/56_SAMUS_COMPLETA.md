@@ -134,3 +134,38 @@ direcciones de la parte fija, como en docs/48 y docs/49). Comparando la misma im
 cambian entre 0 y 340 píxeles, todos en el borde derecho del círculo de la explosión: en `main` ese borde sale
 desgarrado (la tabla del círculo se cambia mientras se dibuja la pantalla) y aquí sale limpio, o al revés según el
 cuadro. No se aprobaron (`UPDATE=1`): lo decide Edwin.
+
+## Daño de contacto de Samus (2026-12-08)
+
+Con el Speed Booster a toda velocidad, el Screw Attack, el Shinespark o el pseudo Screw (`samus_contact_damage_index`
+1-4) Samus daña a los enemigos al tocarlos. En el port `NormalEnemyTouchAiSkipDeathAnim` ($A0:A4A1, enemy_main.c)
+terminaba en `nt_unimpl` para ese caso: los enemigos no recibían nada (tampoco empujaban a Samus). Ahora igual que el
+decomp: daño 500 / 300 / 2000 / 200 por la columna índice + 15 (+ 16 el pseudo Screw) de la vulnerabilidad ($B4),
+destello, sonido $0B, y `NormalEnemyTouchAi` mata con la explosión 1 (`EnemyDeathAnimation(k, 1)`).
+La explosión 1 no estaba en las claves de dibujo de las salas (nunca había pasado): `mkzkeys.py` la agrega como
+`eprojopt` a los enemigos con la IA de contacto normal ($xx:8023 o $A0:A477). Son opcionales (`mkzobj.OPT_KEYS`): si
+con ellas los objetos de la sala no entran juntando piezas, van afuera y la sala queda como antes. Con ellas la 9E52
+pasaba a los tiles del SNES y los bichos salían grises. Quedan afuera en 58 de 294 estados; ahí el enemigo muere sin
+la explosión. Probado lado a lado con el SNES (Screw Attack, sala 9E52 por la puerta 8EFE): mueren en el mismo cuadro y,
+donde entra, la explosión es igual.
+En las salas por cuadro de los jefes y en las fases (`STREAM_ROOMS`, `PHASE_SETS`) la explosión va siempre afuera.
+Medido (`hd2` / `sb2`, `jefes.sh`): igual salvo Ridley +0,6 % y Golden Torizo +0,3 % (dibujo de enemigos +3,5 / +2,5 %).
+Comprobado: sus salas y el depósito común (`kZebesFrz*`) salen idénticos; lo que cambia es en qué páginas del SSF2
+quedan los trozos de tiles comprimidos (`kZS*`, `kZP*`) al crecer los datos (con las claves viejas y el conversor de
+ahora vuelven a 0,0 %). Es ruido del reparto: en otra versión Draygon salía -0,4 %. Mother Brain varía ±0,6 % por
+ritmo con o sin las claves.
+
+Recorrido contra el decomp (todas las salas; IA de contacto `$xx:8023` / `NormalEnemyTouchAi` o código propio que la
+llama, y columnas 16/17/18/20 de la vulnerabilidad):
+- **Mueren con la explosión 1:** 69 definiciones de enemigos comunes (piratas, Sidehoppers, Zoomers, Rios, Kihunters,
+  Waver, Skree, bichos de tubería, etc.). Dentro de una sala de jefe, solo las uñas de Kraid (Speed / Screw / pseudo).
+  La cola de Draygon tiene vulnerabilidad 1 al Shinespark y 2 al pseudo Screw, con 6000 de vida (150 y 200 por toque:
+  en la práctica no muere; su sala va por cuadro y la explosión queda afuera igual).
+- **Llaman a la rutina pero el contacto no les hace daño** (vulnerabilidad 0): Ridley, la lengua de Crocomire, el vapor
+  de Ceres, Kago, Shaktool, las tortugas, Roach, los Sidehoppers de 1500, las chispas del barco, etc. Nunca explotan.
+- **Rutina propia o sin explosión:** Kraid, Phantoon, Draygon, Spore Spawn, Botwoon, Torizo y Golden Torizo, Crocomire,
+  Mother Brain, Metroids, Rinkas, Zebetites, Fake Kraid (la suya es la 3).
+Ningún jefe muere por contacto. `mkzkeys.py` agrega la explosión solo si el contacto le hace daño (el `eprojopt` pasa
+de 165 a 149 salas: salen Ridley B32E, Crocomire A98D, Botwoon D95E y 13 más).
+Medido con el filtro (`sb3` contra `hd2`): igual que antes, Ridley +0,6 % y Golden +0,3 % aunque sus salas ya no lleven
+la explosión; confirma que es el reparto de las páginas del SSF2, no el dibujo de la explosión.

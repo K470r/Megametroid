@@ -93,6 +93,7 @@ static void MarkMapTileAsExplored(uint16 r18, uint16 r24) {  // 0x90A8A6
 
 void DisableMinimapAndMarkBossRoomAsExplored(void) {  // 0x90A7E2
   debug_disable_minimap = 1;
+  hud_tm_dirty = 1;
   for (int i = 0; i < 5; i++) {
     hud_tilemap[i + 26] = 11295;
     hud_tilemap[i + 58] = 11295;

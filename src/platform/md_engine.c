@@ -89,6 +89,9 @@ static uint16 cram_off[64];                   /* desplazamiento en bytes en pale
 static uint8 cram_rev[256], cram_next[64];    /* índice de palette_buffer -> primer color de la CRAM que sale de él; siguiente */
 
 static uint16 hud_shown[96];
+#ifdef MD_HUD_VERIFY
+uint8 hud_verify_miss;                          /* (comprobación) cambios del HUD sin marcar (la RAM no da para más) */
+#endif
 static uint8 hud_dirty_all;                    /* todo el HUD otra vez (sala nueva) */
 static uint16 hud_vram[96];                    /* filas ya convertidas a celdas de la Genesis (en md_frame) */
 static uint8 hud_rows, hud_black;              /* filas por escribir en el vblank; fila 0 negra por escribir */
@@ -2764,7 +2767,19 @@ static const SamusTileDef *find_tiledef_bs(uint16 addr) {
 /* HUD: las filas de hud_tilemap que cambiaron pasan a celdas de la Genesis aquí, fuera del vblank */
 static void hud_prepare(void) {
   uint8 all = hud_dirty_all;
-  if (!all) {                                    /* lo normal: nada cambió (las 3 filas, 48 comparaciones largas) */
+  if (!all) {
+    /* lo normal: nadie escribió en hud_tilemap (hud_tm_dirty lo marca cada escritura) y no hay nada que mirar. Cada 16
+       cuadros se compara igual, por las dudas (red de seguridad: un cambio que no se marcara tarda a lo sumo 16 cuadros) */
+#ifdef MD_HUD_VERIFY
+    if (!hud_tm_dirty) {                         /* comprobación (sin la red): un cambio sin marcar cuenta en hud_verify_miss */
+      for (uint16 i = 0; i < 96; i++)
+        if (hud_tilemap[i] != hud_shown[i]) { if (hud_verify_miss < 255) hud_verify_miss++; break; }
+      return;
+    }
+#else
+    if (!hud_tm_dirty && ((uint8)md_frame_count & 15)) return;   /* (sin contador propio: la RAM está justa) */
+#endif
+    hud_tm_dirty = 0;
     const uint16 *a = hud_tilemap, *b = hud_shown;
     uint16 n = 47, r;
     __asm__ volatile("1: cmpm.l (%1)+,(%2)+\n\tdbne %3,1b\n\tseq %0" : "=d"(r), "+a"(a), "+a"(b), "+d"(n) : : "cc", "memory");

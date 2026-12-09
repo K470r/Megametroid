@@ -284,3 +284,11 @@ mismo, ~775 ciclos por enemigo, y las instrucciones de los enemigos), `HdmaObjec
 `EprojRunAll`), estelas de las explosiones de Samus (`DrawPlayerExplosions2`, ~6,7 mil ciclos en Botwoon), la onda de
 Phantoon y el choque de enemigos con bloques. Y, aparte, el parpadeo de las garras de Crocomire (docs/59): la subida
 atómica de la caché del cuerpo se pasa del vblank.
+10. **HUD** (`hud_prepare`, md_engine.c): comparaba las 96 celdas de `hud_tilemap` con las mostradas en cada cuadro
+   (48 `cmpm.l`, ~1,4 mil ciclos). Ahora cada escritura pone `hud_tm_dirty` (hud.c, la pausa, el minimapa, Ceres y los
+   caminos por dirección de nt_ram.c: `nt_clear_ram` y `nt_ram_set_b` cuando la variable es `hud_tilemap`) y solo
+   entonces se mira; cada 16 cuadros (`md_frame_count & 15`) se compara igual, como red de seguridad. Comprobado con
+   `-DMD_HUD_VERIFY` (cuenta los cambios sin marcar, `hud_verify_miss`): 0 en intro, Ceres, Zebes y las 10 peleas de
+   `jefes.sh`; el control (sin las marcas de los dígitos) llega a 255. Medido (`im3` / `hd2`): -0,3 % (Golden Torizo)
+   a -1,4 % (Mother Brain), menos cuadros perdidos en todos. Regresión: las mismas diferencias. La RAM está justa al
+   byte: con un contador propio para la red de seguridad las ROM de prueba de `jefes.sh` ya no entraban (`.gamehi`).

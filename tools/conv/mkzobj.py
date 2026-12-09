@@ -580,6 +580,11 @@ CONE_SLOTS = (14, 15)  # modo sombra/luz (md_cone.c): en los sprites, el 14 de l
 SAMUS_PROJ_WEIGHT = 1 / 64
 
 
+# claves opcionales por sala (zkeys.log: eprojopt, la explosión de muerte por contacto de mkzkeys.py): si con ellas los
+# objetos de la sala no entran juntando piezas, van afuera (build); así no pasan la sala a los tiles del SNES
+OPT_KEYS = {}
+
+
 def read_logs(paths):
     """registros de dibujo -> {sala: set((banco, sm, pal, tiles))} (solo enemigos con spritemap normal)"""
     keys = {}
@@ -590,8 +595,10 @@ def read_logs(paths):
                 k = ("e", f[2], f[3], f[4], f[5])                 # banco, spritemap, paleta, tiles
             elif len(f) == 5 and f[1] == "sprobj":
                 k = ("s", f[2], f[3], f[4])                       # objeto de sprite ($B4): spritemap, paleta, tiles
-            elif len(f) == 4 and f[1] == "eproj":
+            elif len(f) == 4 and f[1] in ("eproj", "eprojopt"):
                 k = ("p", f[2], f[3])                             # proyectil enemigo: spritemap ($8D), tiles y paleta
+                if f[1] == "eprojopt":                            # (opcional: OPT_KEYS)
+                    OPT_KEYS.setdefault(int(f[0], 16), set()).add(k)
             elif len(f) == 6 and f[1] == "enemyext" and f[4] not in ("0000", FROZEN_PAL):
                 k = ("x", f[2], f[3], f[4], f[5])                 # spritemap extendido entero (convert_state: EXT_KEYS)
             else:
@@ -1534,6 +1541,22 @@ def build(rom_path, log_paths, states, frozen=None):
         if k & TIMER_KEYS:                        # (el contador, con sus tiles)
             kc = dict(kc or {})
             kc.update({tk: TIMER_COPIES for tk in TIMER_KEYS})
+        opt = k & OPT_KEYS.get(room, set())
+        if opt and (phase or room in STREAM_ROOMS):
+            # (salas de jefes por cuadro y fases: afuera; en el depósito común correrían los números de las entradas de
+            # las salas siguientes y con ellos el caché frz_hc de md_zebes.c: Ridley +0,6 %, Golden Torizo +0,3 %)
+            k = k - opt
+        elif opt:
+            sl_ = [x for x in OBJ_SLOT_LIST if x not in CONE_SLOTS] if eye else \
+                [x for x in OBJ_SLOT_LIST if x != RAINBOW_SLOT] if room in RAINBOW_ROOMS else OBJ_SLOT_LIST
+            fits = any(convert_state(rom, k, ts, None, slots=sl_, extra_pal=ipal, **({"base": b_} if b_ is not None else {}),
+                                     boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room),
+                                     corpse=cp, room_line=ROOM_SPR_LINE.get(st)) is not None
+                       for b_ in ((None, low) if low < ZOBJ_BASE else (None,)))
+            if not fits:
+                print(f"  sala {room:04X} estado {st:04X}: sin la explosión por contacto ({len(opt)} claves): no entra",
+                      file=sys.stderr)
+                k = k - opt
         ck = (frozenset(k), ts, eye, tuple(sorted(ipal.items())), low, repr(boss), tuple(vc), frozenset(fb), repr(an), tuple(vo),
               room if kc else None, room in RAINBOW_ROOMS, repr(sorted(BG_EXTRA.get(room, {}).items())), repr(cp),
               repr(ROOM_SPR_LINE.get(st)))

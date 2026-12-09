@@ -216,16 +216,90 @@ Extras futuros:
 17. La música en CD (Mega CD, modo 1): si hay Mega CD y el disco de MegaMetroid, la música sale del CD; si no, la del
     cartucho ([docs/48](docs/48_TAMANO_ROM.md)).
 18. Los instrumentos ajustados a oído (el eco del SNES no existe en la Genesis).
-19. Los botones como en la Genesis (decidido): con el mando de 3 y el de 6 botones, en los menús y pantallas fuera del
-    juego (título, ranuras, opciones, mapa de la partida, fin de juego, mensajes) se confirma con START o A y se cancela
-    con B; C no hace nada. Lo mismo en el juego con las cajas de mensaje: la que sale al agarrar un ítem se cierra con
-    START o A, y en "¿guardar?" (y las demás con SÍ / NO) START o A confirma y B cancela. Hoy el mapa de la partida y las pantallas del SNES usan la disposición del SNES (inicia B
-    —o C con 3 botones— y cancela A) y muestran las letras del SNES ("Ⓐ START", "Ⓑ CANCEL"): hay que pasarlas a esto
-    y dibujar las letras de la Genesis. Además, los botones dibujados como los de la Genesis: en la pausa "L" / "R" (en el mando de 6 botones son C, al mapa, y
-    Z, a SAMUS; con 3 botones, A y B) y los botones que muestran las cajas de mensaje al agarrar un ítem nuevo
-    (SELECT, X, Y, L, R del SNES).
+19. (Hecho) Los botones como en la Genesis, con el mando de 3 y el de 6 botones: en el título, los menús, el mapa de la
+    partida, el fin de juego y las cajas de mensaje se acepta con A o START y se vuelve con B; C no hace nada. En la
+    pausa A pone o quita, B va al mapa, C al equipo y START sale; los botones de abajo de la pausa muestran B y C. Las
+    cajas de los ítems muestran el ícono de disparo (en vez de X) y A para correr; la pantalla de controles muestra el
+    ícono junto a SHOOT y la línea de la pausa. Queda: las cajas de las armas todavía dicen SELECT (en la Genesis es
+    MODE con 6 botones y START corto con 3).
 20. Espacio en la ROM: las copias de los bancos del SNES ya van recortadas ([docs/68](docs/68_RECORTE_BANCOS.md)); la
     parte común (los primeros 3 MB) sigue casi llena y lo nuevo va en las páginas del SSF2.
+
+## Las escenas en modo 7
+
+El SNES tiene el **modo 7**: el chip de video (la PPU) gira y escala un plano entero en cada cuadro con una matriz
+(registros M7A-M7D, el centro M7X/M7Y y el scroll). La Genesis no tiene nada parecido: su VDP solo mueve los planos
+(scroll por pantalla, por línea o por columnas de 16 píxeles). Por eso cada escena en modo 7 se resolvió aparte,
+casi siempre **dibujando las imágenes en el PC al compilar** (`make data`, con tu ROM) con la misma cuenta que hace la
+PPU del SNES, de modo que salgan los mismos píxeles. La Genesis solo copia tiles y mueve el scroll. Todas esas imágenes
+salen de tu ROM y van en `res/gen/` (no se distribuyen).
+
+### Cuáles son
+
+| Escena | Qué gira o escala en el SNES | Cómo se hace en la Genesis | Dónde |
+|---|---|---|---|
+| Título: las 3 tomas del laboratorio | la cámara del modo 7 con zoom fijo (72, 96, 96) | 3 imágenes anchas o altas ya dibujadas; solo se desplaza el plano | `make_title_data.py`, `front/title.c` |
+| Título: el alejamiento (zoom 67 → 256) | el laboratorio se aleja | 33 tamaños ya dibujados, en doble búfer | ídem |
+| Título: el bebé metroide | objeto de modo 7 que reescribe 4 tiles del plano | 4 tiles propios que se cambian según el cuadro grabado | ídem |
+| Intro: el vuelo a Ceres | la nave (BG1) cambia de tamaño y posición | 385 cuadros ya dibujados, uno por cada juego de registros | `mkintro.py`, `md_intro.c` |
+| Ceres: Ridley se va con la bebé | Ridley, capa de modo 7 | 113 cuadros armados desde capturas del SNES, en doble búfer | `snap_getaway.py`, `mkgetaway.py` |
+| Ceres: el pozo del ascensor en la huida | el pozo se balancea (hasta ~8 grados) | se aproxima con scroll por línea y por columnas, sin imágenes | `md_engine.c` |
+| Ceres explota y el viaje a Zebes | la estación, la nave al explotar, Ceres con Samus adentro, el viaje y Zebes con mosaico | 238 imágenes ya dibujadas, en doble búfer | `snap_cine.py`, `mkm7.py`, `md_engine.c` |
+| Final: Zebes de cerca, las nubes, Zebes se aleja, la nave que se acerca, el símbolo que gira | la superficie, las nubes, la nave y el símbolo | la Genesis calcula la imagen a bloques de 8x4 píxeles | `mkending.py`, `md_ending.c` |
+
+### Cómo están hechas
+
+**1. Imágenes ya dibujadas en el PC (título, vuelo de la intro, Ceres explota).** El convertidor replica la cuenta de
+la PPU del SNES con numpy (`render_m7` en `mkintro.py` y `mkm7.py`): para cada píxel de la pantalla calcula, con la
+matriz y el centro en aritmética entera, de qué texel del mapa de modo 7 viene, y lee el tile y el color como lo haría
+el SNES (fuera del mapa de 1024x1024, transparente o repetido según el registro M7SEL). La imagen se pasa a tiles de la
+Genesis (4 bits, sin repetir) con su mapa de celdas y su paleta. Los registros de cada cuadro salen del motor (es el
+mismo código del juego) o de grabaciones del SNES con tu ROM (`snes_ref/`).
+
+- **Título** (`make_title_data.py`): la grabación del SNES (`title.rec`) da por cuadro la cámara del modo 7, el
+  brillo, los sprites y la paleta. Las 3 tomas se dibujan como una sola imagen grande (584x224, 480x224 y 256x552) y la
+  Genesis solo las desplaza. Para el alejamiento, el generador simula el cargador de la Genesis y elige cuántos tamaños
+  caben sin perder cuadros: se carga el siguiente (comprimido con LZ4W) en un banco de la VRAM mientras se ve el otro.
+  El alejamiento va 1,4 veces más rápido que en el SNES (`ZOOM_SPEED`) para que todo entre.
+- **Vuelo a Ceres** (`mkintro.py`): la nave no gira, solo cambia de tamaño y de lugar. Cada uno de los 385 juegos de
+  registros que usa el juego se dibuja y se guarda en tiles (en las páginas del SSF2). En cada cuadro la Genesis busca
+  el que corresponde a los registros del motor. Los cuadros muy grandes (la nave pegada a la cámara) se mandan en
+  varios vblanks; los pocos que pasan de 512 tiles no se dibujan y queda el anterior.
+- **Ceres explota y el viaje a Zebes** (`mkm7.py`): una imagen por cuadro no entraría en la ROM. Se dibuja una nueva
+  solo cuando la escala cambia más de un 3 % o el ángulo más de 2,5 grados; entre tanto se usa la anterior y se mueve
+  con el scroll (el desplazamiento del modo 7 no cambia la imagen, solo la mueve). Cada imagen tiene hasta 14 colores y
+  hasta 200 tiles (si son más, se juntan los más parecidos). La tabla `kM7Keys` dice qué imagen va con cada matriz
+  (M7A-D) y la Genesis la busca con los valores del motor (`m7_lookup`). La parte de Zebes con mosaico usa el nivel
+  del mosaico en lugar de la matriz.
+
+**Doble búfer.** El plano A tiene dos mitades. La imagen que se ve está en una; la siguiente se arma en la otra
+durante uno o varios vblanks (tiles, después las celdas). Cuando está completa, se cambia de mitad con el scroll y se
+suben sus colores en el mismo vblank: nunca se ve una imagen a medio cambiar. Cuánto trabajo se hace por cuadro se
+calcula de antemano, así que la imagen no depende de cuánto vblank sobre y el resultado es siempre el mismo
+([docs/54](docs/54_CINEMATICA_DETERMINISTA.md)).
+
+**2. Cuadros armados desde capturas del SNES (Ridley se va con la bebé).** Aquí la capa de modo 7 se mezcla con el
+color math, así que en lugar de rehacer la cuenta se toman capturas del SNES con y sin esa capa (`snap_getaway.py`).
+Cada uno de los 113 cuadros queda como un rectángulo del plano B con prioridad alta, una paleta de 15 colores y sus
+tiles sin repetir, en doble búfer ([docs/33](docs/33_RIDLEY_CERES.md)).
+
+**3. Un truco de scroll (el pozo del ascensor).** El balanceo de la huida es un giro chico. La Genesis no gira, pero
+lo imita con el scroll horizontal por línea (el corrimiento crece con la altura) y el vertical por columnas de 16
+píxeles (crece hacia los lados). Para menos de ~8 grados se ve casi igual. El pozo usa un plano de 64x64: la pared
+que el SNES repite fuera del pozo en las columnas 32-63 y el pozo en las 0-31, en un anillo que sigue a la cámara
+([docs/34](docs/34_ESCAPE_CERES.md)).
+
+**4. Calculado en la Genesis, a bloques (el final).** Las escenas del final cambian mucho y durante mucho tiempo:
+no entrarían ya dibujadas. El 68000 calcula la imagen con la misma matriz del motor, pero a bloques de 8x4 píxeles
+en lugar de píxel a píxel. Cada celda son dos bloques (arriba y abajo) y hay un tile fijo por cada par de colores
+(256 tiles), así que solo se escriben celdas, no tiles. La textura (256x256 texels, hasta 15 colores) la prepara
+`mkending.py`. Solo se arma una imagen nueva si cambian los registros, y solo con el tiempo que le sobra al cuadro:
+en los momentos pesados la imagen cambia menos veces por segundo, pero el final no se atrasa. Cuesta ~10 líneas por
+fila de celdas. Con bloques de 4x4 se veía mejor, pero cada imagen costaba ~600 líneas
+([docs/63](docs/63_FINAL.md)).
+
+Más detalles: título [docs/29](docs/29_INTRO_GENESIS.md) y [docs/36](docs/36_TITULO_MENU_NATIVO.md), intro
+[docs/38](docs/38_INTRO_NATIVA.md), Ceres [docs/35](docs/35_CINEMATICAS_CERES.md).
 
 ## Estructura
 

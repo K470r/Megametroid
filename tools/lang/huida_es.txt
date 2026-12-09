@@ -12,3 +12,7 @@ COLONY IMMEDIATELY = DE INMEDIATO
 [zebes]
 TIME BOMB SET! = ¡BOMBA DE TIEMPO ACTIVADA!
 ESCAPE IMMEDIATELY! = ¡ESCAPA DE INMEDIATO!
+
+# el viaje a Zebes después de la huida de Ceres: el letrero (spritemap $8C:9654, letras de 8x8; centrado)
+[viaje]
+PLANET ZEBES = PLANETA ZEBES

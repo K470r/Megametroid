@@ -130,6 +130,10 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
 - **Letras**: en Ceres las del BG3 (0x3582 / 0x3982 + letra, en `kEscText` de la sala de Ridley); la tilde de la Ó
   va en la fila de arriba (las líneas van en filas alternas) con un tile dibujado por `mkhuida_es.py`. En Zebes la
   fuente de la huida (A-Z y !, `kZebesEscFont`); ¡ es el ! volteado (bit 0x8000 en `esc_q`).
+- **"PLANET ZEBES"** en el viaje a Zebes después de la huida de Ceres (`[viaje]`: PLANETA ZEBES): es el spritemap
+  $8C:9654 (una letra de 8x8 por pieza; el planeta en modo 1 no tiene texto). `mkmd.py` agrega a la sala C002 la
+  clave (9654, chr | 1) con las mismas letras en español (la A que falta es la de PLANET), centrada
+  (`mkhuida_es.spr_letters`), y `DrawCinematicSpritemap` la busca primero con `g_lang`, como el final.
 
 ## El fin de juego en español (2026-12)
 

@@ -819,6 +819,10 @@ def main():
     # Ridley de Ceres: todas sus spritemaps (cola, alas, cuerpo), las bolas de fuego y la bebé, aunque la grabación
     # no las muestre todas
     obj_draws[0xE0B5] |= ridley_keys(rom)
+    # letreros de las cinemáticas en español (mkhuida_es.SPR8C): la misma clave con chr | 1
+    for keys in obj_draws.values():
+        keys |= {(k[0], k[1], "%04X" % (int(k[2], 16) | 1)) + tuple(k[3:]) for k in list(keys)
+                 if k[0] == "spr8c" and int(k[1], 16) in mkhuida_es.SPR8C}
     # puertas de Ceres (enemigo $E23F): todas sus spritemaps vistas en cualquier sala, con las dos paletas que usa
     door_sms = {k[2] for ks in obj_draws.values() for k in ks if k[0] == "enemy" and k[1] == "A6"}
     # familias de spritemaps de la puerta (cada tipo de puerta usa una; se agrega la familia completa de las que
@@ -1067,6 +1071,10 @@ def key_pieces(rom, key):
         f = lambda t: a | (t & 0xF1FF)
     elif kind == "spr8c":                       # cinemáticas: DrawSpritemap($8C, sm, x, y, chr)
         bank, sm, a = 0x8C, int(key[1], 16), int(key[2], 16)
+        if a & 1:                               # (chr | 1: el letrero en español, mkhuida_es.SPR8C)
+            en = mkhuida_es.SPR8C[sm]
+            es = mkhuida_es.parse().get("viaje", {}).get(en, en)
+            return mkhuida_es.spr_letters(key_pieces(rom, (kind, key[1], "%04X" % (a & ~1))), en, es)
         f = lambda t: a | (t & 0xF1FF)
     elif kind == "spr82":                       # menús: DrawMenuSpritemap(i, x, y, chr) = $82:(g_off_82C569[i])
         bank, sm, a = 0x82, rom.w(0x82C569 + 2 * int(key[1], 16)), int(key[2], 16)

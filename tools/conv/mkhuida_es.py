@@ -6,6 +6,9 @@ escribir ($A6:C49C, tile 0x210 + letra; "!" = 0x22A). En los dos el juego escrib
 celda del BG; la Genesis (esc_es, md_engine.c) cambia cada una por la parte proporcional de la línea española (sin
 estado: sale de la columna de la letra inglesa), desde la misma columna ("EMERGENCIA": centrada).
 
+El letrero "PLANET ZEBES" del viaje a Zebes ($8C:9654, [viaje]): otro spritemap con la clave (sm, chr | 1), que
+DrawCinematicSpritemap busca primero en español (spr_letters).
+
 Tabla (uint16): por línea [celda inglesa (VRAM del SNES), largo inglés, celda española, largo español,
 largo inglés palabras (desde << 8 | hasta: letras españolas que salen con esa letra inglesa), largo español palabras
 (0: espacio)], 0 al final. Las tildes de Ceres son otra línea (una fila más arriba, el mismo largo, solo las tildes).
@@ -103,6 +106,27 @@ def table(lines, tr, word_of, acute_of=None):
         if any(accs):
             tab += [cell, len(en), start - 32, L] + mp + accs
     return tab + [0], used
+
+
+def spr_letters(pieces, en, es):
+    """un spritemap de letras de 8x8 (pieces: (x, y, atributo) en orden de x, una por letra de en sin espacios) ->
+    el mismo con el texto es (solo letras que ya están), centrado igual"""
+    ps = sorted(pieces, key=lambda p: (p[0] & 0x1FF) - (0x200 if p[0] & 0x100 else 0))
+    letters = [c for c in en if c != " "]
+    assert len(ps) == len(letters), ("letrero: no es de letras", en)
+    of = dict(zip(letters, ps))
+    x0 = (ps[0][0] & 0x1FF) - (0x200 if ps[0][0] & 0x100 else 0) - 4 * (len(es) - len(en))
+    out = []
+    for k, c in enumerate(es):
+        if c == " ":
+            continue
+        assert c in of, f"huida_es.txt: la letra '{c}' no está en '{en}'"
+        x, y, t = of[c]
+        out.append((((x0 + 8 * k) & 0x1FF) | (x & 0xFE00), y, t))
+    return out
+
+
+SPR8C = {0x9654: "PLANET ZEBES"}                  # spritemaps de $8C con letras ([viaje])
 
 
 def build(rom_b):

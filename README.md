@@ -214,8 +214,8 @@ Traducción al español ([docs/66](docs/66_TRADUCCION.md); el menú, las opcione
 15. (Hecho) El final: `tools/lang/ending_es.txt` ([docs/66](docs/66_TRADUCCION.md)): la nave, los cargos de los créditos
     y la última pantalla. "GENESIS DOES..." queda en inglés (el eslogan del comercial).
 16. (Hecho) El mapa de la partida (PLANETA ZEBES, NAVE HUNDIDA, MOVER / MAPA, JUGAR, VOLVER), "SPACE COLONY" al
-    llegar a Ceres (COLONIA ESPACIAL; al llegar a Zebes no hay letrero) y los textos de las huidas de Ceres y de Zebes
-    (`tools/lang/huida_es.txt`) ([docs/66](docs/66_TRADUCCION.md)).
+    llegar a Ceres (COLONIA ESPACIAL), "PLANET ZEBES" en el viaje a Zebes (PLANETA ZEBES) y los textos de las
+    huidas de Ceres y de Zebes (`tools/lang/huida_es.txt`) ([docs/66](docs/66_TRADUCCION.md)).
 
 Extras futuros:
 17. La música en CD (Mega CD, modo 1): si hay Mega CD y el disco de MegaMetroid, la música sale del CD; si no, la del

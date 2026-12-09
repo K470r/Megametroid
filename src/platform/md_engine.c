@@ -2726,6 +2726,7 @@ extern uint8 ed_on;
 void DrawCinematicSpritemap(uint16 sm, uint16 x, uint16 y, uint16 chr, uint8 off) {   /* $81:879F con banco $8C */
   if (ed_on) { ed_spr(sm, x, y, chr); return; }
   if (intro_on) { if (!it_skip_cursor(sm, x, y)) it_draw(INTRO_KIND_SPR8C, sm, chr, it_x9(x), (uint8)y); return; }
+  if (g_lang && drawkey(9, sm, chr | 1, 0, (int16)x, (int16)y - 2)) return;   /* el letrero en español (mkhuida_es) */
   if (!drawkey(9, sm, chr, 0, (int16)x, (int16)y - 2)) missing(9, sm, chr, 0);   /* sin HUD: sin las 2 líneas del juego */
 }
 #include "nmath.h"

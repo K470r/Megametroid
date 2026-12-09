@@ -207,7 +207,8 @@ Funcionan, pero no se ven igual que en el SNES:
 Traducción al español ([docs/66](docs/66_TRADUCCION.md); el menú, las opciones y copiar/borrar partidas ya están):
 11. (Hecho) La intro: `tools/lang/intro_es.txt` ([docs/66](docs/66_TRADUCCION.md)); las voces siguen en inglés.
 12. (Hecho) Las cajas de mensaje: `tools/lang/msgbox_es.txt` ([docs/66](docs/66_TRADUCCION.md)).
-13. La pausa (MAP / SAMUS / EQUIPMENT, los nombres de los ítems).
+13. (Hecho) La pausa: `tools/lang/pause_es.txt` ([docs/66](docs/66_TRADUCCION.md)); los nombres de las áreas, también
+    en el mapa de la partida.
 14. El fin de juego (GAME OVER, FIND THE METROID LARVA, TRY AGAIN, YES / NO).
 15. El final (SEE YOU NEXT MISSION, CLEAR TIME). "GENESIS DOES..." queda en inglés (el eslogan del comercial).
 16. El mapa de la partida ("PLANET ZEBES", "MAP SCROLL / START / CANCEL").

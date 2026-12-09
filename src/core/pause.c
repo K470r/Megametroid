@@ -85,9 +85,29 @@ static void QueueSamusMovementSfx(void) {  // 0x82BE2F
   CallSomeSamusCode(0x14);
 }
 
+/* Genesis: la pausa en español (kPzEsSrc/W/Pmt, mkpause_es.py): los mapas de texto de $82 que cambian y las palabras
+   que se escriben encima de los mapas base (títulos de los recuadros, botones de abajo) */
+#ifdef NT_SSF2
+extern uint8 g_lang;
+extern const uint16 kPzEsSrc[], kPzEsW[], kPzEsPmt[];
+const uint16 *PauseEsText(uint16 src) {
+  if (g_lang)
+    for (const uint16 *p = kPzEsSrc; *p; p += 2)
+      if (*p == src) return kPzEsW + p[1];
+  return 0;
+}
+#endif
+
 /* memcpy(g_ram + dst, RomPtr_82(src), n) */
 static void CopyFrom82(uint16 dst, uint16 src, uint16 n) {
   uint16 *d = R3(dst);
+#ifdef NT_SSF2
+  const uint16 *es = PauseEsText(src);
+  if (es) {
+    for (uint16 i = 0; i < n; i += 2) *d++ = *es++;
+    return;
+  }
+#endif
   for (uint16 i = 0; i < n; i += 2) *d++ = B82W(src + i);
 }
 
@@ -246,6 +266,10 @@ static void LoadPauseScreenBaseTilemaps(void) {  // 0x828EDA
   }
   WriteSamusWireframeTilemap();
   LoadEqupmentScreenReserveHealthTilemap();
+#ifdef NT_SSF2
+  if (g_lang)
+    for (const uint16 *p = kPzEsPmt; *p != 0xFFFF; p += 2) PMT[p[0]] = p[1];
+#endif
 }
 
 /* lo no explorado sin la estación del mapa: 0x1F en la pausa, 0xF en el mapa de la partida (DrawRoomSelectMap,

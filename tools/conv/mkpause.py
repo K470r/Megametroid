@@ -142,6 +142,27 @@ for tab, n, ln in eq_tabs:
             add(v, (3,))                                # ChangePaletteValues(…, 0xC00): sin equipar
 words.discard(0)
 
+# la pausa en español (mkpause_es.py, tools/lang/pause_es.txt): tiles nuevos en los números 0x300-0x3FF del BG
+import mkpause_es  # noqa: E402
+VRAM.extend(bytes(0x2000))
+_es_tiles = {}
+
+
+def put_tile(px):
+    k = tuple(tuple(int(c) for c in r) for r in px)
+    if k not in _es_tiles:
+        t = 0x300 + len(_es_tiles)
+        assert t < 0x400, "pausa en español: más de 256 tiles nuevos"
+        _es_tiles[k] = t
+        for y in range(8):
+            for x in range(8):
+                set_px(t, x, y, k[y][x])
+    return _es_tiles[k]
+
+
+es_src, es_pmt, es_words = mkpause_es.build(w, ws, tile_px, put_tile)
+words |= es_words
+
 # ---------------------------------------------------------------- spritemaps ($82:C569) y paletas que se usan
 SPR = {}   # id -> set de paletas
 
@@ -489,6 +510,15 @@ for i in range(NSM):
     for pal in range(8):
         idx.append(spr_idx.get((i, pal), 0xFFFF))
 arr("uint16", "kPzSprIdx", idx, per=8)
+# la pausa en español (pause.c, md_pause.c con g_lang): kPzEsSrc (puntero del mapa de texto en $82, posición en
+# kPzEsW; 0 al final), kPzEsPmt (índice de 7E:3000, palabra; 0xFFFF al final)
+es_w, es_s = [], []
+for p_, wl in es_src:
+    es_s += [p_, len(es_w)]
+    es_w += wl
+arr("uint16", "kPzEsSrc", es_s + [0])
+arr("uint16", "kPzEsW", es_w)
+arr("uint16", "kPzEsPmt", [x for pr in es_pmt for x in pr] + [0xFFFF])
 h = ["/* Generado por tools/conv/mkpause.py (docs/53). No editar. */", "#ifndef MD_PAUSE_DATA_H", "#define MD_PAUSE_DATA_H",
      "#include <stdint.h>", "typedef uint8_t uint8; typedef uint16_t uint16;",
      "#define PZ_TILE_BASE %d" % PZ_TILE_BASE, "#define PZ_TILE_COUNT %d" % len(tiles),
@@ -504,9 +534,11 @@ h = ["/* Generado por tools/conv/mkpause.py (docs/53). No editar. */", "#ifndef 
      "extern const uint16 kPzFselCol[64]; /* el mapa de la partida: color fijo de cada uno (0xFFFF: de palette_buffer) */",
      "extern const uint16 kPzSprRecs[%d];" % len(recs),
      "extern const uint16 kPzSprIdx[%d];   /* [spritemap * 8 + paleta] -> kPzSprRecs (0xFFFF: no está) */" % len(idx),
+     "extern const uint16 kPzEsSrc[], kPzEsW[], kPzEsPmt[];   /* la pausa en español (mkpause_es.py) */",
      "#endif"]
 (OUT / "md_pause_data.h").write_text("\n".join(h) + "\n")
 (OUT / "md_pause_data.c").write_text("\n".join(c) + "\n")
+print("pausa en español: %d tiles nuevos, %d textos, %d palabras encima" % (len(_es_tiles), len(es_src), len(es_pmt)))
 print("pausa: %d palabras, %d spritemaps, %d tiles (%d KB), colores por línea %s, colores juntados %s"
       % (len(words), sum(len(v) for v in SPR.values()), len(tiles), len(tb) // 1024, [len(l) for l in lines],
          ["%03X->%03X" % m for m in merged]))

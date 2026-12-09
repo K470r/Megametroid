@@ -17,7 +17,7 @@ de arriba, como hace `make_menu_data.py`).
 | Mapa de la partida: "PLANET ZEBES" y los nombres de las áreas (sprites), "MAP SCROLL / START / CANCEL" (pie del marco) | spritemaps del menú ($82) y $81:B14B (docs/67) | **no todavía**: los nombres de las áreas no se traducen; "PLANET ZEBES" y el pie, como las cajas de mensaje |
 | Intro: "THE LAST METROID IS IN CAPTIVITY..." y las 5 páginas del diario de Samus | el motor dibuja el texto del SNES (objetos de texto $8C, fuente de la ROM: `mkintro.py`) | **sí, ya funciona** (`tools/lang/intro_es.txt`, ver abajo); las voces siguen en inglés |
 | Cajas de mensaje (ítems obtenidos, "¿guardar?", MAP DATA, ENERGY RECHARGED, etc.: 28) | mapas de tiles del banco $85 (`kBank85_MsgBox`, msgbox.c) dibujados con la fuente del BG3 | **hecho**: `tools/lang/msgbox_es.txt` (ver abajo) |
-| Pausa: MAP / SAMUS / EQUIPMENT, los nombres de los ítems y de las áreas, START/L/R | tiles y mapas de la ROM (`mkpause.py`) | **no todavía**: mismo caso; los nombres son letras de la fuente de la pausa, así que se pueden armar |
+| Pausa: MAP / SAMUS / EQUIPMENT, los nombres de los ítems y de las áreas, START/L/R | tiles y mapas de la ROM (`mkpause.py`) | **hecho**: `tools/lang/pause_es.txt` (ver abajo) |
 | Fin de juego: GAME OVER, FIND THE METROID LARVA!, TRY AGAIN?, YES (RETURN TO GAME), NO (GO TO TITLE) | mapas de menú de la ROM ($81) | **no todavía**: mismo caso (fuente del menú: la misma de `menu.txt`, con tildes) |
 | Créditos y pantalla final (SEE YOU NEXT MISSION, CLEAR TIME) | mapas de la ROM (`mkending.py`) | nombres del equipo: no se traducen; las frases sí, con la fuente del final |
 | "GENESIS DOES..." (debajo del porcentaje) | `mkending.py` (letras grandes) | **no se traduce** (decidido: es el eslogan del comercial) |
@@ -34,7 +34,7 @@ de arriba, como hace `make_menu_data.py`).
    (msgbox.c, la pausa, gameover.c, el final, la intro).
 3. Por pantalla, el límite de letras (las cajas de mensaje tienen un ancho fijo; la pausa, recuadros).
 
-Orden acordado: intro (hecha), cajas de mensaje (hechas), pausa, fin de juego, final (todo menos "GENESIS DOES..."), mapa de la
+Orden acordado: intro (hecha), cajas de mensaje (hechas), pausa (hecha), fin de juego, final (todo menos "GENESIS DOES..."), mapa de la
 partida.
 
 ## El japonés (después)
@@ -82,4 +82,23 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
   las filas 3-4.
 - Probado en el emulador: estación de mapa, guardar (cambio SÍ/NO), la bola, y forzando el número de mensaje: misil,
   acelerador y bombas. En inglés las cajas no cambian.
+
+## La pausa en español (2026-12)
+
+- **Texto**: `tools/lang/pause_es.txt` (INGLÉS = ESPAÑOL por secciones: rayos, equipo, títulos de los recuadros,
+  MODE / RESERVE TANK, áreas, botones de abajo). SAMUS, SPAZER, PLASMA, START y los nombres propios de las áreas
+  quedan igual; WRECKED SHIP es NAVE HUNDIDA y COLONY (Ceres) COLONIA. Los nombres de las cajas de mensaje se
+  igualaron a los de la pausa (BOLA MORFOSIS, BOLA RESORTE, BOTAS SUPERSALTO).
+- **Las letras** (`tools/conv/mkpause_es.py`, desde `mkpause.py`): en la pausa las palabras son dibujos enteros, con
+  letras de 4x5 (equipo, MODE, RESERVE TANK), 4x6 (títulos), de 8 filas (MAP) o de trazo doble (EXIT) que cruzan los
+  tiles. Las letras salen de las palabras inglesas y las que faltan (F y Z; R, V y J de los títulos; S, A, L, R e I de
+  SALIR) se dibujaron con el mismo estilo. Los textos se vuelven a dibujar en tiles nuevos, los números 0x300-0x3FF del
+  BG (108 tiles), con los mismos colores (el reparto de colores de la pausa no cambia). Los títulos se centran en su
+  recuadro con las tapas y el borde corridos. Los nombres de las áreas usan las letras de 8x8 que ya están.
+- **El motor**: `kPzEsSrc`/`kPzEsW` (el mapa de texto de $82 que cambia y sus palabras en español) los usan
+  `CopyFrom82` (equipo, MODE, RESERVE TANK) y `pz_label` (nombre del área, también en el mapa de la partida);
+  `kPzEsPmt` se escribe encima de 7E:3000 después de `LoadPauseScreenBaseTilemaps` (títulos en 7E:3800, botones en
+  7E:3640, que `pz_plane_b` también dibuja). Solo con `g_lang` y en la Genesis.
+- Probado en el emulador: mapa y equipo con todo, objetos sin equipar (paleta gris), modo AUTO y MANUAL, la nave. En
+  inglés no cambia (regresión: intro 0, Ceres 486, Zebes 933).
 

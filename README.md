@@ -286,10 +286,12 @@ ya estaban):
 28. (En pausa, a la espera de capturas) Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de
     contorno.
 
-29. La lluvia de Crateria al salir de la nave (guardando o no) se ve como rayas azules.
+29. (Hecho) La lluvia de Crateria al salir de la nave se veía como rayas azules. Sus tiles convertidos estaban en la
+    misma RAM que las tablas de la bruma de la lluvia (lq_tab): al volver a subirlos salían pisados. Ahora van aparte.
 
-30. Los piratas espaciales que se pegan a las paredes salen sin el cuerpo completo (en todas las salas donde se
-    pegan).
+30. (Hecho) Los piratas espaciales que se pegan a las paredes salían sin el cuerpo completo (la sala 975C de
+    Crateria, con Zebes despierto: morph y misiles). Faltaban 39 claves de dibujo: zcover no entraba a ese estado de
+    la sala. Con `ZC_POKE` (zcover.c) se cubrieron y se agregaron a zdraw.log (también las de la huida en Tourian).
 
 ## Las escenas en modo 7
 

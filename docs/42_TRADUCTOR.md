@@ -86,6 +86,10 @@ las salas con enemigos tiene que dejarlo vacío.
 
   Con la semilla 7 salieron 53 claves (piratas de pared B2 en B3A5/B4AD, el caracol A3 en D5A7, Shaktool, proyectiles);
   se agregaron a `zdraw.log`. Más semillas o más cuadros por sala encuentran lo que solo sale jugando distinto.
+- Los estados de sala que piden objetos o eventos (Zebes despierto: morph y misiles, `RoomDefStateSelect` $8F:E652) no
+  salen desde el estado de la grabación: `ZC_POKE="dir:valor,..."` (zcover.c) pone palabras de la RAM al empezar.
+  Con `ZC_POKE=9A2:4,9A4:4,9C6:5,9C8:5` por todas las salas salieron 39 claves de los piratas de pared de 975C (con
+  el cuerpo incompleto en la Genesis), y con `D820:1` las de la huida en Tourian (DE7A/DEDE).
 
 ## Los bloques que dibujan los PLMs (mkzebes.py, plmaudit.py)
 

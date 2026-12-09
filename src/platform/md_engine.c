@@ -2995,7 +2995,10 @@ static const uint8 kRainPos[16][2] = {
   { 25, 175 }, { 88, 45 }, { 150, 150 }, { 212, 75 }, { 55, 250 }, { 118, 110 }, { 182, 35 }, { 244, 185 } };
 static uint8 rain_ox, rain_oy;
 static uint8 rain_slot, rain_up, rain_line, rain_fixed, rain_slot_k = 0xFF, rain_pal_dirty = 1;   /* color de las motas (línea, índice) */
-#define rain_tiles ((uint16 *)((uint8 *)cinematic_text_tilemap + 3776))   /* los 4 tiles ya convertidos (128 bytes) */
+/* los 4 tiles ya convertidos (128 bytes), entre lq_tab (3648-3839) y lq_steps (3968): antes en 3776, encima de
+   lq_tab, que la bruma de la lluvia (lq_prepare) reescribe; al volver a subirlos cada 64 cuadros la lluvia salía como
+   rayas (azules dobles al salir de la nave) */
+#define rain_tiles ((uint16 *)((uint8 *)cinematic_text_tilemap + 3840))
 extern volatile uint16 md_frame_count;
 uint8 zebes_cone_slot(uint16 c);
 static void rain_post(void) {

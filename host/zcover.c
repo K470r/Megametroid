@@ -25,6 +25,14 @@ int main(int argc, char **argv) {
   extern uint8 nt_viewer;
   nt_viewer = 0;
   cur_frame = from;
+  /* ZC_POKE="dir:valor,...": palabras de la RAM del SNES al empezar (los eventos, 7E:D820: con 1, Zebes despierto,
+     que trae a los piratas de pared de Crateria; si no, esos estados de sala no salen) */
+  if (getenv("ZC_POKE")) {
+    extern void nt_ram_set_w(uint16 a, uint16 x);
+    char *ps = strdup(getenv("ZC_POKE"));
+    for (char *t = strtok(ps, ","); t; t = strtok(0, ","))
+      nt_ram_set_w((uint16)strtoul(t, 0, 16), (uint16)strtoul(strchr(t, ':') + 1, 0, 16));
+  }
   char *ws = strdup(argv[4]);
   for (char *t = strtok(ws, ","); t; t = strtok(0, ",")) {
     unsigned room = strtoul(t, 0, 16), door = strtoul(strchr(t, ':') + 1, 0, 16);

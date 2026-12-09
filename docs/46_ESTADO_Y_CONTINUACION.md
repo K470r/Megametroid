@@ -254,8 +254,8 @@ Reglas de Edwin (no negociables):
 - **Phantoon vencido**: después de eliminarlo, al volver a entrar a su sala (CD13, estado CD3F) la sala se ve rota.
 - **Wrecked Ship, estatua del Torizo con Samus en bolita en la mano**: la estatua no se ve y no suenan sus efectos.
 - **Flores carnívoras (Samus Eater)**: al atrapar a Samus desaparece su sprite; solo se ve a Samus atrapada.
-- **Piratas espaciales en la pared**: al ir a disparar su rayo desaparecen casi por completo (solo se ve una pierna);
-  al saltar de pared a pared desaparecen por completo.
+- **(Hecho, 2026-12) Piratas espaciales en la pared**: al ir a disparar su rayo desaparecían casi por completo (solo
+  se veía una pierna). Faltaban sus claves de dibujo en el estado con Zebes despierto (sala 975C): ver docs/42, ZC_POKE.
 - **Shinespark en diagonal**: con el mando de 6 funciona (Edwin: L+R mantenidos y luego saltar; va en diagonal hacia
   donde mira). En el SNES, desde la preparación (poses C7/C8, kPoseTransitionTable $91:9EE2) arriba + salto es vertical,
   adelante + salto horizontal y R (apuntar en ángulo) + salto diagonal. El de 3 botones no tiene L ni R: ya está escrito

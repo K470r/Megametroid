@@ -276,9 +276,12 @@ ya estaban):
 
 25. (Hecho) Estaciones de misiles: lo mismo (PLMs de acceso $84:B6EF/B6F3).
 
-26. Guardar en la nave: salen colores raros en partes de la nave, a la izquierda o a la derecha según qué tan centrada
-    esté la nave en la pantalla. Causa: en las líneas de la caja de mensaje la paleta 3 pasa a los colores del HUD
-    (md_hint_msg), y la nave es un sprite con esa paleta: lo que queda a los lados de la caja sale rosado y verde.
+26. (Hecho) Guardar en la nave: salían colores raros en partes de la nave, a la izquierda o a la derecha según qué
+    tan centrada estuviera. En las líneas de la caja de mensaje la paleta 3 pasaba a los colores del HUD (md_hint_msg),
+    y la nave es un sprite con esa paleta. Ahora la caja usa la paleta 3 de la sala (mb_map): cada color suyo toma el
+    mismo color de los enemigos, o un lugar que ningún enemigo usa, o (si no queda ninguno) el más parecido. En la
+    sala de aterrizaje la nave usa los 15 colores: la flecha y el NO de la caja salen con colores parecidos (el NO
+    verde azulado en vez de azul).
 
 27. (En pausa, a la espera de capturas) HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD
     y la sala. En español no aparece.
@@ -292,6 +295,12 @@ ya estaban):
 30. (Hecho) Los piratas espaciales que se pegan a las paredes salían sin el cuerpo completo (la sala 975C de
     Crateria, con Zebes despierto: morph y misiles). Faltaban 39 claves de dibujo: zcover no entraba a ese estado de
     la sala. Con `ZC_POKE` (zcover.c) se cubrieron y se agregaron a zdraw.log (también las de la huida en Tourian).
+
+31. Piratas de pared (975C): en la Genesis les falta el rosado de las piernas y los brazos (salen verdes).
+
+32. Sala 975C: la tapa de la puerta sale parda en vez de azul.
+
+33. Sala de aterrizaje (91F8): el cielo de la Genesis no tiene las franjas de nubes del SNES (se ve liso).
 
 ## Las escenas en modo 7
 

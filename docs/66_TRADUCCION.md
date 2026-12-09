@@ -15,12 +15,12 @@ de arriba, como hace `make_menu_data.py`).
 |---|---|---|
 | Menú de partidas y opciones (SAMUS DATA, NO DATA, TIME, ENERGY, EXIT, OPTION MODE, controles, ajustes especiales, copiar y borrar partidas con sus preguntas) | `tools/lang/menu.txt` (clave \| inglés \| español) | **sí, ya funciona** |
 | Mapa de la partida: "PLANET ZEBES" y los nombres de las áreas (sprites), "MAP SCROLL / START / CANCEL" (pie del marco) | spritemaps del menú ($82) y $81:B14B (docs/67) | **no todavía**: los nombres de las áreas no se traducen; "PLANET ZEBES" y el pie, como las cajas de mensaje |
-| Intro: "THE LAST METROID IS IN CAPTIVITY..." y las 5 páginas del diario de Samus | el motor dibuja el texto del SNES (objetos de texto $8C, fuente de la ROM: `mkintro.py`) | **falta conectar**: `tools/lang/intro_es.txt` existe (lo lee `make_menu_data.py`, con el límite de letras por línea) pero está vacío y la intro nativa no lo usa |
+| Intro: "THE LAST METROID IS IN CAPTIVITY..." y las 5 páginas del diario de Samus | el motor dibuja el texto del SNES (objetos de texto $8C, fuente de la ROM: `mkintro.py`) | **sí, ya funciona** (`tools/lang/intro_es.txt`, ver abajo); las voces siguen en inglés |
 | Cajas de mensaje (ítems obtenidos, "¿guardar?", MAP DATA, ENERGY RECHARGED, etc.: 28) | mapas de tiles del banco $85 (`kBank85_MsgBox`, msgbox.c) dibujados con la fuente del BG3 | **no todavía**: son mapas de la ROM; hace falta un `msgbox.txt` y armar los mapas en español con la misma fuente |
 | Pausa: MAP / SAMUS / EQUIPMENT, los nombres de los ítems y de las áreas, START/L/R | tiles y mapas de la ROM (`mkpause.py`) | **no todavía**: mismo caso; los nombres son letras de la fuente de la pausa, así que se pueden armar |
 | Fin de juego: GAME OVER, FIND THE METROID LARVA!, TRY AGAIN?, YES (RETURN TO GAME), NO (GO TO TITLE) | mapas de menú de la ROM ($81) | **no todavía**: mismo caso (fuente del menú: la misma de `menu.txt`, con tildes) |
 | Créditos y pantalla final (SEE YOU NEXT MISSION, CLEAR TIME) | mapas de la ROM (`mkending.py`) | nombres del equipo: no se traducen; las frases sí, con la fuente del final |
-| "GENESIS DOES..." (debajo del porcentaje) | `mkending.py` (letras grandes) | **sí**, conviene pasarlo a un `.txt` como `menu.txt` |
+| "GENESIS DOES..." (debajo del porcentaje) | `mkending.py` (letras grandes) | **no se traduce** (decidido: es el eslogan del comercial) |
 | HUD (energía, misiles: números e íconos) | tiles de la ROM | no tiene palabras |
 | Título (© 1994 Nintendo) | imagen de la ROM | no se traduce |
 
@@ -34,4 +34,24 @@ de arriba, como hace `make_menu_data.py`).
    (msgbox.c, la pausa, gameover.c, el final, la intro).
 3. Por pantalla, el límite de letras (las cajas de mensaje tienen un ancho fijo; la pausa, recuadros).
 
-Orden sugerido: intro (ya tiene archivo y límites), cajas de mensaje, fin de juego, pausa, final.
+Orden acordado: intro (hecha), cajas de mensaje, pausa, fin de juego, final (todo menos "GENESIS DOES..."), mapa de la
+partida.
+
+## La intro en español (2026-12)
+
+- **Texto**: `tools/lang/intro_es.txt`, una sección por página (`[captivity]`: hasta 3 líneas de 24 letras; `[page1]` a
+  `[page5]`: hasta 10 líneas de 30). Una página vacía sale en inglés. Letras: A-Z, 0-9, `. , ' : ! ¡` y Á É Í Ó Ú Ü Ñ
+  (en la primera página, solo A-Z `. ,` y las tildes). `¿` y `?` no están en la fuente de la ROM.
+- **El diario** (`mkintro.py`, `intro_es`): con el mismo formato que las listas del SNES ($8C:C383...: cada letra es
+  un objeto con su tiempo, posición y forma) se arma una lista por página y los objetos de las letras nuevas, en
+  `kIntroEs8C` (página fría 7). En `intro.c` esas direcciones son "virtuales", por debajo de $8000 (`C8W`/`C8B`; en
+  el banco no hay nada ahí): `SpawnCinematicBgObject` cambia la lista de cada página por la española si `g_lang`
+  (`IntroLangList`). Así el tiempo de cada letra, el sonido, el brillo y el cursor son los del juego.
+- **Tildes**: las líneas van en filas alternas: la letra con tilde es un objeto de 1x2 (la marca en la fila libre de
+  arriba, pegada a la letra), y brilla junto con ella. La marca son tiles nuevos de BG3 (0x90-0x92: ninguna escena
+  los usa) que `mkintro.py` agrega a la VRAM del SNES que convierte y a las tablas del grupo TEXT. Al borrar la página
+  el juego limpia las filas 4-23; en español también la 3 (`IntroEsClearRow3`). ¡ es el ! volteado.
+- **La primera página** ("EL ÚLTIMO METROID..."): el mapa de BG3 inicial en español (fuente de 8x16), en
+  `kIntroEs8C`; `IntroGfx` (md_intro.c) lo copia en vez del de la ROM. Las letras con tilde tienen su propia mitad de
+  arriba con la marca en las 2 líneas vacías.
+- En inglés la intro no cambia (regresión: 0 distintos).

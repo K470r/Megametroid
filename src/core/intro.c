@@ -171,6 +171,34 @@ void ClearCinematicBgObjects(uint16 a) {  // 0x8B95CE
   cinematicbg_var1 = 0;
 }
 
+/* El diario en español (tools/lang/intro_es.txt -> mkintro.py: kIntroEs8C, en la página fría): listas de
+   instrucciones y objetos de letra con el mismo formato que los del banco $8C, en direcciones "virtuales" por debajo
+   de $8000 (en el banco no hay nada ahí). Palabras 1-5: dónde empieza la lista de cada página. Las letras con tilde y
+   la Ñ son objetos de 1x2 (la tilde en la fila libre de arriba): van una fila más arriba. */
+#ifdef NT_SSF2
+extern const uint8 kIntroEs8C[];
+extern uint8 g_lang;
+static inline uint16 C8W(uint16 a) { return a < 0x8000 ? nt_paged_w(kIntroEs8C - 0x8000, a) : B8CW(a); }
+static inline uint8 C8B(uint16 a) { return a < 0x8000 ? nt_paged_b(kIntroEs8C - 0x8000, a) : B8CB(a); }
+static uint16 IntroLangList(uint16 p) {
+  static const uint16 kPages[5] = { 0xC383, 0xC797, 0xCB45, 0xCE33, 0xD15D };
+  if (g_lang)
+    for (uint16 k = 0; k < 5; k++)
+      if (p == kPages[k]) { uint16 e = C8W(2 + 2 * k); return e ? e : p; }
+  return p;
+}
+static void IntroEsClearRow3(void) {          /* al borrar la página: también la fila 3 (las tildes de la línea 1) */
+  if (g_lang)
+    for (int i = 96; i < 128; i++)
+      cinematic_text_tilemap[i] = 47;
+}
+#else
+#define C8W B8CW
+#define C8B B8CB
+#define IntroLangList(p) (p)
+#define IntroEsClearRow3()
+#endif
+
 uint8 SpawnCinematicBgObject(uint16 j, uint16 a) {  // 0x8B95F0
   cinematicbg_var3 = a;
   int v = 3;
@@ -178,7 +206,7 @@ uint8 SpawnCinematicBgObject(uint16 j, uint16 a) {  // 0x8B95F0
     if (--v < 0)
       return 1;
   cinematicbg_preinstr[v] = B8BW(j + 2);
-  cinematicbg_instr_ptr[v] = B8BW(j + 4);
+  cinematicbg_instr_ptr[v] = IntroLangList(B8BW(j + 4));
   cinematicbg_instr_timer[v] = 1;
   cinematicbg_arr1[v] = 0;
   cinematicbg_arr6[v] = 0;
@@ -207,7 +235,7 @@ static void ProcessTextGlowObject(int v) {  // 0x8B9849
   uint16 j = cinematic_glow_ptr[v];
   uint16 r22 = 2 * (uint8)cinematic_glow_x[v] + (uint8)cinematic_glow_y[v] * 0x40;
   uint16 o = r22;
-  uint8 n0 = B8CB(j + 2), m = B8CB(j + 3), n = n0;
+  uint8 n0 = C8B(j + 2), m = C8B(j + 3), n = n0;
   cinematic_text_dirty = 1;
   for (;;) {
     do {
@@ -242,10 +270,10 @@ static void HandleTextGlowObjects(void) {  // 0x8B9828
 static void DrawToTextTilemap(uint16 j, uint16 r18) {  // 0x8B88B7
   cinematic_text_dirty = 1;
   uint16 offs = 2 * (uint8)r18 + HI8(r18) * 0x40, r22 = offs;
-  uint8 m0 = B8CB(j + 2), n = B8CB(j + 3), m = m0;
+  uint8 m0 = C8B(j + 2), n = C8B(j + 3), m = m0;
   for (;;) {
     do {
-      cinematic_text_tilemap[offs >> 1] = B8CW(j + 4);
+      cinematic_text_tilemap[offs >> 1] = C8W(j + 4);
       j += 2;
       offs += 2;
     } while (--m);
@@ -259,10 +287,10 @@ static void DrawToTextTilemap(uint16 j, uint16 r18) {  // 0x8B88B7
 
 static void DrawToBgTilemap(uint16 j, uint16 r18) {  // 0x8B88FD
   uint16 offs = 2 * (uint8)r18 + HI8(r18) * 0x40, r22 = offs;
-  uint8 m0 = B8CB(j + 2), n = B8CB(j + 3), m = m0;
+  uint8 m0 = C8B(j + 2), n = C8B(j + 3), m = m0;
   for (;;) {
     do {
-      cinematic_bg_tilemap[offs >> 1] = B8CW(j + 4);
+      cinematic_bg_tilemap[offs >> 1] = C8W(j + 4);
       j += 2;
       offs += 2;
     } while (--m);
@@ -276,29 +304,30 @@ static void DrawToBgTilemap(uint16 j, uint16 r18) {  // 0x8B88FD
 
 static void ProcessCinematicBgObject(uint16 k, uint16 r18) {  // 0x8B8839
   uint16 j = cinematicbg_arr1[k >> 1];
-  switch (B8CW(j)) {
+  switch (C8W(j)) {
   case FUNC16(ProcessCinematicBgObject_Nothing): break;
   case FUNC16(ProcessCinematicBgObject_DrawChar): {   // 0x8B884D: una letra del diario (con brillo y sonido)
     cinematicbg_var1 = cinematicbg_var1 == 0;
     SpawnTextGlowObject(j, r18);
     uint16 ip = cinematicbg_instr_ptr[k >> 1];
     int16 v3;
-    if ((int16)B8CW(ip + 6) < 0) {                  /* el cursor ("_") va detrás de la letra */
+    if ((int16)C8W(ip + 6) < 0) {                  /* el cursor ("_") va detrás de la letra */
       cinematicbg_arr7[15] = 8;
-      v3 = 8 * (B8CB(ip + 3) + 2);
+      v3 = 8 * (C8B(ip + 3) + 2);
     } else {
-      cinematicbg_arr7[15] = 8 * B8CB(ip + 8);
-      v3 = 8 * B8CB(ip + 9);
+      cinematicbg_arr7[15] = 8 * C8B(ip + 8);
+      v3 = 8 * C8B(ip + 9);
+      if (ip < 0x8000 && C8B(C8W(ip + 10) + 3) == 2) v3 += 8;   /* (español: la letra con tilde empieza arriba) */
     }
     cinematicbg_arr8[15] = v3 - 8;
-    if (B8CW(ip + 4) != 0xD67D && cinematicbg_var1)
+    if (C8W(ip + 4) != 0xD67D && cinematicbg_var1)
       QueueSfx3_Max6(0xD);
     DrawToTextTilemap(j, r18);
     break;
   }
   case FUNC16(ProcessCinematicBgObject_DrawToTextTilemap): DrawToTextTilemap(j, r18); break;
   case FUNC16(ProcessCinematicBgObject_DrawToBgTilemap): DrawToBgTilemap(j, r18); break;
-  default: nt_unimpl_v("ProcessCinematicBgObject (rutina sin portar: modo 7)", B8CW(j)); break;
+  default: nt_unimpl_v("ProcessCinematicBgObject (rutina sin portar: modo 7)", C8W(j)); break;
   }
 }
 
@@ -321,14 +350,14 @@ static void ProcessCinematicBgObjectsInstrs(uint16 k) {  // 0x8B9659
   int v2 = v1 >> 1;
   if (cinematicbg_instr_timer[v2]-- == 1) {
     uint16 p = cinematicbg_instr_ptr[v2], f;
-    while ((f = B8CW(p)) & 0x8000) {
+    while ((f = C8W(p)) & 0x8000) {
       p = CallCinematicBgInstr(f, v1, p + 2);
       if (!p)
         return;
     }
     cinematicbg_instr_timer[v2] = f;
-    cinematicbg_arr1[v2] = B8CW(p + 4);
-    ProcessCinematicBgObject(v1, B8CW(p + 2));
+    cinematicbg_arr1[v2] = C8W(p + 4);
+    ProcessCinematicBgObject(v1, C8W(p + 2));
     cinematicbg_instr_ptr[v2] = p + 6;
   }
 }
@@ -748,7 +777,7 @@ static uint16 CallCinematicBgInstr(uint16 f, uint16 k, uint16 j) {
     nt_unimpl("CinematicBgInstr (texto en japonés)");
   switch (f) {
   case FUNC16(CinematicBgInstr_Delete): cinematicbg_arr1[v] = 0; cinematicbg_instr_ptr[v] = 0; return 0;
-  case FUNC16(CinematicBgInstr_Goto): return B8CW(j);
+  case FUNC16(CinematicBgInstr_Goto): return C8W(j);
   case FUNC16(CinematicBgInstr_SetSomeStuffForSpriteObject_14): return CinematicBgInstr_SetSomeStuffForSpriteObject_14(j);
   case FUNC16(CinematicBgInstr_HandleCreateJpnText_Page1): case FUNC16(CinematicBgInstr_HandleCreateJpnText_Page2):
   case FUNC16(CinematicBgInstr_HandleCreateJpnText_Page3): case FUNC16(CinematicBgInstr_HandleCreateJpnText_Page4):
@@ -978,6 +1007,7 @@ static void ClearEnglishTextTilemap(void) {  // 0x8BA856
   cinematic_text_dirty = 1;
   for (int i = 128; i < 768; i++)
     cinematic_text_tilemap[i] = 47;
+  IntroEsClearRow3();
 }
 
 static void ResetButtonAssignmentsToDefault(void) {  // 0x8BBC08
@@ -1147,6 +1177,7 @@ static void XfadeEnd(void) {   /* fin de un fundido cruzado: solo el recuerdo; e
   cinematic_text_dirty = 1;
   for (int i = 128; i < 768; i++)
     cinematic_text_tilemap[i] = 47;
+  IntroEsClearRow3();
   cinematic_function = FUNC16(CinematicFunc_Nothing);
 }
 

@@ -262,23 +262,34 @@ ya estaban):
     con los caracteres de la fuente de la ROM. Falta portar ese camino (`japanese_text_flag`, intro.c) y convertir sus
     caracteres ([docs/66](docs/66_TRADUCCION.md)).
 
-**Errores encontrados al jugar (2026-12, por validar):**
+**Errores encontrados al jugar (2026-12):**
 
-22. Estaciones de guardado: en algunas se pierde la animación dentro de la cápsula (por ejemplo en las de Norfair
-    con calor). Revisar todas.
+22. (Hecho) Estaciones de guardado: en algunas se perdía la animación sobre la cápsula (y en las de Norfair con
+    calor la cápsula hasta desaparecía al guardar). Faltaban los bloques de la cápsula encendida: el análisis de
+    los PLMs (plmscan.py) se paraba en PlmInstr_Sleep, y lo que sigue al despertar no entraba en los tiles de la
+    sala.
 
-23. Estaciones de mapa: el brazo de Samus no conecta con la estación.
+23. (Hecho) Estaciones de mapa: el brazo de la estación no se estiraba hacia Samus. Lo dibujan los PLMs de acceso
+    ($84:B6D7/B6DB), que crea el bloque al tocarlo y no están en la lista de la sala: sus bloques no se convertían.
 
-24. Estaciones de energía: el brazo de Samus no conecta con la estación.
+24. (Hecho) Estaciones de energía: lo mismo (PLMs de acceso $84:B6E3/B6E7).
 
-25. Estaciones de misiles: el brazo de Samus no conecta con la estación.
+25. (Hecho) Estaciones de misiles: lo mismo (PLMs de acceso $84:B6EF/B6F3).
 
 26. Guardar en la nave: salen colores raros en partes de la nave, a la izquierda o a la derecha según qué tan centrada
-    esté la nave en la pantalla.
+    esté la nave en la pantalla. Causa: en las líneas de la caja de mensaje la paleta 3 pasa a los colores del HUD
+    (md_hint_msg), y la nave es un sprite con esa paleta: lo que queda a los lados de la caja sale rosado y verde.
 
-27. HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD y la sala (mejor que no esté).
+27. (En pausa, a la espera de capturas) HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD
+    y la sala. En español no aparece.
 
-28. Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de contorno (mejor que no estén).
+28. (En pausa, a la espera de capturas) Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de
+    contorno.
+
+29. La lluvia de Crateria al salir de la nave (guardando o no) se ve como rayas azules.
+
+30. Los piratas espaciales que se pegan a las paredes salen sin el cuerpo completo (en todas las salas donde se
+    pegan).
 
 ## Las escenas en modo 7
 

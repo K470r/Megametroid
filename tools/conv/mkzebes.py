@@ -491,6 +491,7 @@ def room_anims(ra, area):
 # ------------------------------------------------------------------ bloques que puede dibujar cada sala
 scan = PlmScan(w16)
 DOOR_SETUPS = {0xC794, 0xC7B1, 0xC7BB, 0xDA8C, 0xDAB9}
+STATION_ACCESS = {0xB6D3: (0xB6D7, 0xB6DB), 0xB6DF: (0xB6E3, 0xB6E7), 0xB6EB: (0xB6EF, 0xB6F3)}
 _plm_cache = {}
 
 
@@ -1417,6 +1418,11 @@ def main():
                     q = 0x8F0000 | plm_ptr
                     while w16(q):
                         bl_ = {x & 0x3FF for x in plm_blocks(w16(q))}
+                        # las estaciones de mapa, energía y misiles: el brazo que se estira hacia Samus lo dibujan los
+                        # PLMs de acceso, que crea el bloque al tocarlo (BTS 0x47/0x48..., no están en la lista de la
+                        # sala): mapa $84:B6D7/B6DB (bloques 0x128/0x129), energía B6E3/B6E7 y misiles B6EF/B6F3 (0xC1/0xC3)
+                        for h_ in STATION_ACCESS.get(w16(q), ()):
+                            blocks |= {x & 0x3FF for x in plm_blocks(h_)}
                         blocks |= bl_
                         if (w16(0x840000 | w16(q)) in DOOR_SETUPS) or w16(q) in GATE_SHOOTBLOCKS:
                             door_bl |= bl_

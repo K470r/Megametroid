@@ -81,7 +81,12 @@ class PlmScan:
                 if name in ('PlmInstr_DrawItemFrame0', 'PlmInstr_DrawItemFrame1'):
                     p += 2
                     continue
-                if stop or name in ('PlmInstr_Goto', 'PlmInstr_Return', 'PlmInstr_Call', 'PlmInstr_Sleep',
+                # PlmInstr_Sleep: la lista espera a que otro la despierte (las estaciones: PlmSetup_B76B_SaveStationTrigger
+                # y los accesos de las de mapa, energía y misiles le suman 2 al puntero) y sigue con la siguiente
+                if name == 'PlmInstr_Sleep':
+                    p += 2
+                    continue
+                if stop or name in ('PlmInstr_Goto', 'PlmInstr_Return', 'PlmInstr_Call',
                                     'PlmInstr_Delete', 'PlmInstr_DrawPlmBlock', 'PlmInstr_DrawItemFrame_Common'):
                     break
                 p += 2 + ln

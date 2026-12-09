@@ -409,8 +409,9 @@ static void draw_controller(void)
     static const u16 k3[7] = { S_C3_TITLE, S_C3_JUMP, S_C3_RUN, S_C3_SHOOT, S_C3_ITEM, S_C3_PAUSE, S_C3_CANCEL };
     static const u16 k6[7] = { S_C6_TITLE, S_C6_JUMP, S_C6_RUN, S_C6_SHOOT, S_C6_AIM, S_C6_ITEM, S_C6_PAUSE };
     const u16 *k = JOY_getJoypadType(JOY_1) == JOY_TYPE_PAD6 ? k6 : k3;
-    draw_small(mstr(k[0]), 3, 5);
-    for (u16 i = 1; i < 7; i++) draw_big(mstr(k[i]), 3, 4 + i * 3, FALSE);
+    draw_small(mstr(k[0]), 3, 4);
+    for (u16 i = 1; i < 7; i++) draw_big(mstr(k[i]), 3, 3 + i * 3, FALSE);
+    draw_small(mstr(S_CTL_PAUSE), 3, 24);            /* en la pausa (md_main.c): B mapa, C equipo */
     draw_footer();
 }
 
@@ -427,7 +428,7 @@ static bool run_options(void)
         if (p & BUTTON_UP) { sel = (sel + 4) % 5; snd_request(0x106, 0x37); }
         else if (p & BUTTON_DOWN) { sel = (sel + 1) % 5; snd_request(0x106, 0x37); }
         if (p & BUTTON_B) { save_options(); return FALSE; }
-        if (p & (BUTTON_A | BUTTON_C | BUTTON_START))
+        if (p & (BUTTON_A | BUTTON_START))
         {
             snd_request(0x106, 0x38);
             if (sel == 0) { save_options(); return TRUE; }
@@ -440,7 +441,7 @@ static bool run_options(void)
             {
                 draw_controller();
                 u16 pv = 0xFFFF;
-                for (;;) { cursor(-32, -32); spr_end(); SYS_doVBlankProcess(); if (read_pad(&pv) & (BUTTON_B | BUTTON_A | BUTTON_C | BUTTON_START)) break; }
+                for (;;) { cursor(-32, -32); spr_end(); SYS_doVBlankProcess(); if (read_pad(&pv) & (BUTTON_B | BUTTON_A | BUTTON_START)) break; }
                 draw_opt(g_lang);
             }
             if (sel == 4)
@@ -452,9 +453,9 @@ static bool run_options(void)
                     u16 q = read_pad(&pv);
                     /* GameOptionsMenu_8_SpecialSettings ($82): arriba/abajo 1/$37; cambiar o salir 1/$38 */
                     if (q & (BUTTON_UP | BUTTON_DOWN)) { s2 ^= 1; snd_request(0x106, 0x37); }
-                    if (q & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_A | BUTTON_C | BUTTON_B | BUTTON_START))
+                    if (q & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_A | BUTTON_B | BUTTON_START))
                         snd_request(0x106, 0x38);
-                    if (q & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_A | BUTTON_C))
+                    if (q & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_A))
                     {
                         if (s2 == 0) g_opt_icon_cancel ^= 1; else g_opt_moonwalk ^= 1;
                         draw_special(s2);
@@ -508,7 +509,7 @@ static s16 choose_slot(u16 allowed, u16 *prev)
     {
         u16 p = read_pad(prev);
         if (p & BUTTON_B) { snd_request(0x106, 0x37); return -1; }
-        if (p & (BUTTON_A | BUTTON_C | BUTTON_START)) { snd_request(0x106, 0x38); return s; }
+        if (p & (BUTTON_A | BUTTON_START)) { snd_request(0x106, 0x38); return s; }
         if (p & (BUTTON_UP | BUTTON_DOWN))
         {
             u16 d = (p & BUTTON_UP) ? 2 : 1;
@@ -531,7 +532,7 @@ static u8 confirm(u16 *prev)                   /* YES / NO (fila 25); 1 = YES */
     {
         u16 p = read_pad(prev);
         if (p & BUTTON_B) { snd_request(0x106, 0x37); return 0; }
-        if (p & (BUTTON_A | BUTTON_C | BUTTON_START)) { snd_request(0x106, 0x38); return s == 0; }
+        if (p & (BUTTON_A | BUTTON_START)) { snd_request(0x106, 0x38); return s == 0; }
         if (p & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_UP | BUTTON_DOWN)) { s ^= 1; snd_request(0x106, 0x37); }
         for (u16 i = 0; i < 3; i++) helmet_slot(i);
         cursor(s ? 16 * 8 - 4 : 4 * 8 - 4, 25 * 8 + 4);
@@ -616,13 +617,13 @@ u16 menu_run_at(u16 options)
         u8 used = any_used();
         if (p & BUTTON_UP) { do sel = (sel + 5) % 6; while (!used && (sel == 3 || sel == 4)); snd_request(0x106, 0x37); }
         else if (p & BUTTON_DOWN) { do sel = (sel + 1) % 6; while (!used && (sel == 3 || sel == 4)); snd_request(0x106, 0x37); }
-        else if ((p & BUTTON_B) && !(p & (BUTTON_A | BUTTON_C | BUTTON_START)))
+        else if ((p & BUTTON_B) && !(p & (BUTTON_A | BUTTON_START)))
         {
             snd_request(0x106, 0x37);                   /* B: al título */
             fade_to(15, 0);
             return MENU_EXIT;
         }
-        if (p & (BUTTON_A | BUTTON_C | BUTTON_START))
+        if (p & (BUTTON_A | BUTTON_START))
         {
             if (sel == 5)
             {
@@ -653,7 +654,7 @@ u16 menu_run_at(u16 options)
                 for (u16 i = 0; i < 3; i++) helmet_slot(i);
                 cursor(6, 44 + sel * 40);
                 spr_end();
-                if ((q & (BUTTON_A | BUTTON_C | BUTTON_START)) || (helm_frame[sel] == 7 && !helm_timer[sel])) break;
+                if ((q & (BUTTON_A | BUTTON_START)) || (helm_frame[sel] == 7 && !helm_timer[sel])) break;
             }
             fade_to(15, 0);
             spr_end();                                  /* sin cascos en las opciones */

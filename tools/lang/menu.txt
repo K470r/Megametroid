@@ -34,6 +34,8 @@ c6_shoot     | Y  SHOOT                | Y  DISPARAR
 c6_aim       | C-Z  AIM DOWN-UP        | C-Z  APUNTAR ABAJO-ARRIBA
 c6_item      | MODE  ITEM   X  CANCEL  | MODE  ARMA   X  CANCELAR
 c6_pause     | START  PAUSE            | START  PAUSA
+# en la fuente pequeña, abajo de las dos listas (md_main.c: en la pausa B va al mapa y C al equipo)
+ctl_pause    | PAUSE: B MAP  C SAMUS   | PAUSA: B MAPA  C SAMUS
 sp_title     | SPECIAL SETTING         | AJUSTES ESPECIALES
 sp_icon      | ICON CANCEL             | CANCELAR ÍCONO
 sp_moon      | MOON WALK               | CAMINAR HACIA ATRÁS

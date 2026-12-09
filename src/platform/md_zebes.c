@@ -154,9 +154,11 @@ static uint16 BC_N;                               /* lugares de la sala (177 o 2
 static uint16 bc_rr, bc_npend;
 static uint8 bc_atomic;                           /* se reemplazaron lugares que se ven: tiles y filas en un vblank */
 /* (en bc_atomic: la RAM está justa) bit 0: se reemplazaron lugares que se ven; BC_W1 (bits 2-3): cuadros en que las
-   filas esperaron porque los tiles no entraron en el vblank (con dos, todo de una vez como antes) */
+   filas esperaron porque los tiles no entraron en el vblank (con BC_HOLD, nt_enemy_bg2_transfer no toma mapas nuevos
+   hasta que entren; antes, con dos, se subía todo de una vez y el vblank se iba hasta la mitad de la imagen) */
 #define BC_W1 4
 #define BC_WMASK 12
+#define BC_HOLD 3                                 /* (con 2, la boca esperaba más: docs/59) */
 static uint8 bb_redo;                             /* volver a convertir (la caché se vació) */
 static inline uint16 bc_tile(uint16 s) {
   return s < 123 ? ZEBES_BOSS_HI_TILE + s : s < 177 ? 1802 + (s - 123) : (MD_VRAM_PLANE_A + 36 * 128) / 32 + (s - 177);
@@ -177,7 +179,8 @@ static void bc_reset(void) {
    y la interrupción de la línea 31 sigue a tiempo; antes subía hasta 96 sin mirar: la DMA que cae en la imagen va
    mucho más lenta, el vblank llegaba hasta la mitad de la imagen y la línea 3 se quedaba con los colores del HUD
    (las garras de Crocomire verdes y magenta, docs/59) */
-#define BC_STOP 16
+#define BC_STOP 8                                 /* (con 16 el resto del vblank pasaba la línea 30: sin la lava ese cuadro) */
+#define BC_RUN 4                                  /* tiles por DMA como mucho: la parada mira la línea antes de cada una */
 static void bc_vblank(uint16 max, uint8 stop) {
   uint8 lp = md_cur_page;
   map_page(ZEBES_BOSS_PAGE);
@@ -196,7 +199,7 @@ static void bc_vblank(uint16 max, uint8 stop) {
       if (!k) continue;
       const uint16 *src = tl + (k - 1) * 16;
       uint16 to = bc_tile(s) * 32;
-      if (rn && src == rs + rn * 16 && to == (uint16)(rt + rn * 32)) rn++;
+      if (rn && rn < BC_RUN && src == rs + rn * 16 && to == (uint16)(rt + rn * 32)) rn++;
       else {
         if (rn) vdp_dma_lean(rs, rt, rn * 16);
         rs = src; rt = to; rn = 1;
@@ -1200,6 +1203,9 @@ uint8 nt_enemy_bg2_unchanged(void) {
 
 void nt_enemy_bg2_transfer(void) {
   if (!md_zebes || !zbb || bb_hide) return;
+  /* las filas ya esperaron BC_HOLD cuadros a sus tiles: sin mapas nuevos hasta que entren (si no, la cola no se vaciaba
+     con la boca cambiando en cada cuadro; las sumas de las filas quedan las del último convertido) */
+  if (bc_npend && bb_n && (bc_atomic & BC_WMASK) >= BC_HOLD * BC_W1 && !bb_redo) return;
   uint16 n = enemy_bg2_tilemap_size >> 1;
   if (n > BB_MAX) n = BB_MAX;
   /* suma por fila (32 palabras): solo se convierten y se suben las filas que cambiaron (la boca, los brazos) */
@@ -1337,9 +1343,8 @@ void zebes_vblank(void) {
   if (bc_npend && zbb) {                         /* (las filas esperan a que estén sus tiles) */
     if ((bc_atomic & 1) && bb_n) { bc_atomic &= ~1; bc_vblank(BC_N, 0); }   /* el mapa que se ve ya perdió tiles: todo
                                                                             junto */
-    else if ((bc_atomic & BC_WMASK) >= 2 * BC_W1) bc_vblank(96, 0);   /* (las filas ya esperaron dos cuadros) */
     else bc_vblank(96, BC_STOP);
-    if (bc_npend && bb_n) { if ((bc_atomic & BC_WMASK) < 2 * BC_W1) bc_atomic += BC_W1; }
+    if (bc_npend && bb_n) { if ((bc_atomic & BC_WMASK) < BC_HOLD * BC_W1) bc_atomic += BC_W1; }
     else bc_atomic &= ~BC_WMASK;
   }
   if (bb_n && !bc_npend) bb_vblank();

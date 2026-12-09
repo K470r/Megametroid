@@ -1092,6 +1092,22 @@ lado) para no gastar miles de cuadros. Se ve igual que en el SNES (cuerpo, brazo
   Medido también: en el vblank un tile tarda ~3 líneas y llegar a la DMA de uno solo, ~8, sin sonido igual
   (`MD_SND_MUTE`), aunque GPGX cuenta la DMA bien (166 accesos por línea en H32) y el perfil da a `bc_vblank` 0,08 %:
   sigue sin saberse por qué.
+- **La lentitud de la DMA, explicada (2026-12-09)**. Medido en la pelea (`jefes.sh crocomire`, 4000 cuadros del
+  motor, con contadores temporales en `bc_vblank` y la función sin incrustar para que el perfil la separe): 189 DMA
+  con 450 tiles; 22 de esas DMA (55 tiles) empiezan con la imagen ya activa (líneas 0-7: las deja `BC_STOP`).
+  - En el vblank la DMA rinde lo que debe: la instrucción que la dispara suma ~45 000 ciclos para los 450 tiles,
+    ~100 ciclos (0,2 líneas) por tile. `bc_vblank` entera, ~135 ciclos por cuadro de media (0,09 %).
+  - Con la imagen activa, la DMA desde el bus del 68000 tiene 16 accesos por línea en H32 (8 palabras: ~2 líneas por
+    tile, 10 veces más lento), y GPGX la cobra en el borde de cada línea (`vdp_dma_update` desde `system.c`, fuera de
+    `m68k_run`): el 68000 queda parado, pero el perfil no lo ve. Por eso el perfil daba casi nada y el reloj, líneas:
+    lo lento era la parte de cada DMA que cae en la imagen, no la del vblank. (Las "3 líneas por tile en el vblank"
+    de antes salían de mediciones con el contador vertical, que en el vblank salta de 0xEA a 0xE5, y de DMA que ya
+    se pasaban a la imagen.)
+  - Consecuencia: todo lo que se pasa del vblank cuesta 10 veces más. Una racha de 4 tiles que empieza en la línea 7
+    llega a la 15; si antes de la caché el vblank ya se pasó, cada tile cuenta doble para la línea 30.
+  - Mejora posible (sin probar): no empezar DMA de la caché con la imagen activa (parar al final del vblank, con
+    margen para la racha) y dejar el resto al cuadro siguiente; precio, la boca de Crocomire espera más cuadros
+    (`BC_HOLD`). Hay que medirlo contra los cuadros sin lava y las garras verdes.
 - Regresión (con el límite probado): las mismas diferencias que main desde el cuadro 10083 (Ceres 462, Zebes 908; ver
   docs/44).
 

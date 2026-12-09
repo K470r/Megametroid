@@ -53,6 +53,14 @@ static void save_options(void)
 
 static u16 cram[64];
 
+/* el ícono de disparo de las cajas de mensaje (mkmd.py MSG_SHOOT_PX) con la altura y los colores de la fuente grande:
+   dos tiles, después de los del planeta (load_screen; sin variable: la RAM está justa) */
+static const u32 kShootIcon[16] = {
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x000EEE00, 0xEED0EEED, 0x0000EEEE, 0xEED0EEEE,
+    0x0000EEEE, 0xEED0EEED, 0x000EEE00, 0x0000DDD0, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+};
+#define SHOOT_TILE (IMG_BASE + g_img_planet.num_tiles)
+
 /* ------------------------------------------------------------------ utilidades */
 static const char *mstr(u16 id)
 {
@@ -244,6 +252,7 @@ static void load_screen(void)
     VDP_loadTileData((const u32 *) mnu_obj, OBJ_BASE, 64, CPU);
     const MnuImage *im = &g_img_planet;
     VDP_loadTileData(im->tiles, IMG_BASE, im->num_tiles, CPU);
+    VDP_loadTileData(kShootIcon, SHOOT_TILE, 2, CPU);
     for (u16 y = 0; y < 28; y++)
         for (u16 x = 0; x < 32; x++)
         {
@@ -411,6 +420,13 @@ static void draw_controller(void)
     const u16 *k = JOY_getJoypadType(JOY_1) == JOY_TYPE_PAD6 ? k6 : k3;
     draw_small(mstr(k[0]), 3, 4);
     for (u16 i = 1; i < 7; i++) draw_big(mstr(k[i]), 3, 3 + i * 3, FALSE);
+    {                                               /* disparar: el ícono de las cajas de mensaje, entre paréntesis */
+        u16 x = 3 + strlen(mstr(k[3])) + 1, y = 3 + 3 * 3;
+        draw_big("(", x, y, FALSE);
+        VDP_setTileMapXY(BG_A, ATTR_TEXT + SHOOT_TILE, x + 1, y);
+        VDP_setTileMapXY(BG_A, ATTR_TEXT + SHOOT_TILE + 1, x + 1, y + 1);
+        draw_big(")", x + 2, y, FALSE);
+    }
     draw_small(mstr(S_CTL_PAUSE), 3, 24);            /* en la pausa (md_main.c): B mapa, C equipo */
     draw_footer();
 }

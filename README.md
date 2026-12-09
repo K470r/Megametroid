@@ -224,6 +224,11 @@ Extras futuros:
     MODE con 6 botones y START corto con 3).
 20. Espacio en la ROM: las copias de los bancos del SNES ya van recortadas ([docs/68](docs/68_RECORTE_BANCOS.md)); la
     parte común (los primeros 3 MB) sigue casi llena y lo nuevo va en las páginas del SSF2.
+21. El japonés del original (decidido: después de terminar el español): una sola ROM con tres idiomas, ENGLISH /
+    SPANISH / JAPANESE TEXT. En el SNES el japonés no traduce el juego: agrega subtítulos en japonés a la intro (la
+    primera página y el diario) y a algunos letreros de las cinemáticas (la huida de Ceres, la bomba de Mother Brain),
+    con los caracteres de la fuente de la ROM. Falta portar ese camino (`japanese_text_flag`, intro.c) y convertir sus
+    caracteres ([docs/66](docs/66_TRADUCCION.md)).
 
 ## Las escenas en modo 7
 

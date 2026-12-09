@@ -37,6 +37,13 @@ de arriba, como hace `make_menu_data.py`).
 Orden acordado: intro (hecha), cajas de mensaje, pausa, fin de juego, final (todo menos "GENESIS DOES..."), mapa de la
 partida.
 
+## El japonés (después)
+
+Decidido: una sola ROM con tres idiomas (ENGLISH / SPANISH / JAPANESE TEXT; `g_lang` 0/1/2), cuando el español esté
+completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: la intro (`CinematicFunction_Intro_DrawInitJpn`,
+`CinematicBgInstr_HandleCreateJpnText_Page1-5`: objetos de modo 7 con el texto), letreros de las cinemáticas
+(cinematic.c, ceres_ridley.c, la bomba de Mother Brain en sm_a9.c). Lo demás sigue en inglés.
+
 ## La intro en español (2026-12)
 
 - **Texto**: `tools/lang/intro_es.txt`, una sección por página (`[captivity]`: hasta 3 líneas de 24 letras; `[page1]` a

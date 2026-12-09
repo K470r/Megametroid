@@ -123,6 +123,7 @@ static uint8 room_blob_page(const MdRoom *R, uint8 plane) {   /* (por sala: en p
     case 0xC001: return plane ? CINE_PAGE_kRoomPlaneA_C001 : CINE_PAGE_kRoomTiles_C001;
     case 0xC002: return plane ? CINE_PAGE_kRoomPlaneA_C002 : CINE_PAGE_kRoomTiles_C002;
     case 0xC0FF: return plane ? CINE_PAGE_kRoomPlaneA_C0FF : CINE_PAGE_kRoomTiles_C0FF;
+    case 0xC0FE: return plane ? CINE_PAGE_kRoomPlaneA_C0FE : CINE_PAGE_kRoomTiles_C0FE;
   }
   return 7;
 }
@@ -2688,7 +2689,11 @@ static void cine_start(uint8 stage, uint16 id) {
   m7_lock = 0;
 }
 void CinematicGfx(uint16 which) { cine_start((uint8)which, 0xC000 | which); }
-void MenuGfx(void) { extern uint8 dh_on; dh_on = 0; cine_start(3, 0xC0FF); }
+void MenuGfx(void) {   /* C0FE: el mismo menú con el texto en español (mkgameover_es.py) */
+  extern uint8 dh_on, g_lang;
+  dh_on = 0;
+  cine_start(3, g_lang ? 0xC0FE : 0xC0FF);
+}
 void Mode7Transfers(uint16 list) {
   if (list == addr_kCinematicFunction_Intro_Func76_M7_0) cine_var = 2;
   else if (list == addr_kCinematicFunction_Intro_Func76_M7_2) cine_var = 3;

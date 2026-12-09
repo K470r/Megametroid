@@ -904,11 +904,16 @@ def main():
     # ---------- cinemáticas y menús: "salas" sin nivel (docs/35). Solo sprites (y en el menú, el BG1 fijo).
     # La línea 0 de la CRAM queda para la capa del modo 7 (cada imagen trae sus colores, mkm7.py) y su color 15 para
     # el círculo de la explosión.
-    for pid, cap, title in ((0xC001, "CINE1", "Ceres explota"), (0xC002, "CINE2_M7", "Zebes"), (0xC0FF, "MENU", "fin de juego")):
+    # 0xC0FE: el mismo menú con el texto en español (mkgameover_es.py; MenuGfx la elige con g_lang)
+    for pid, cap, title in ((0xC001, "CINE1", "Ceres explota"), (0xC002, "CINE2_M7", "Zebes"), (0xC0FF, "MENU", "fin de juego"),
+                            (0xC0FE, "MENU", "fin de juego en español")):
         vr = (vram_dir / f"{cap}.bin").read_bytes()
         vram, cg = vr[:0x10000], list(struct.unpack("<256H", vr[0x10000:0x10200]))
-        if pid == 0xC0FF:                      # BG1 del menú (7E:3600 -> VRAM 0x5000): siempre el mismo texto
+        if pid in (0xC0FF, 0xC0FE):            # BG1 del menú (7E:3600 -> VRAM 0x5000): siempre el mismo texto
             words = [vram[0xA000 + 2 * i] | vram[0xA001 + 2 * i] << 8 for i in range(32 * 32)]   # primera pantalla 32x32
+            if pid == 0xC0FE:
+                import mkgameover_es
+                vram, words = mkgameover_es.build(vram, words)
             W, H = 32, 28
             la = [cells_from_words(words[:W * 32], W, 32, lambda t: snes_tile4(vram[t * 32:t * 32 + 32]))[:H]]
             extra = dict(no_hud=True)
@@ -916,7 +921,7 @@ def main():
             W, H = 1, 1
             la = [[[None]]]
             extra = dict(no_hud=True, free_line=0)
-        obj_keys = sorted(k for k in obj_draws.get(pid, ()) if k[0] in ("spr8c", "spr82"))
+        obj_keys = sorted(k for k in obj_draws.get(0xC0FF if pid == 0xC0FE else pid, ()) if k[0] in ("spr8c", "spr82"))
         room_recs.append(dict(id=pid, addr=pid, state=0, W=W, H=H, pw=64, ph=64, la=la, lb=None, lb_lib=False, cg=cg,
                               vram=vram, obj_keys=obj_keys, regs={}, extra=extra, text=[], bg1_base=0))
         print(f"{title}: {len(obj_keys)} claves de sprites")
@@ -1789,9 +1794,9 @@ def write_out(out_dir, C, Hh, bins):
         # las salas de Ceres (tiles y planos) van en la página 7: se leen con la ventana 7 en 7, la página del nivel de
         # Ceres (nt_map_level_page(0)). Así lo común queda debajo de 0x300000 (docs/48, docs/55)
         m = re.match(r"kRoom(?:Tiles|PlaneA|PlaneB)_([0-9A-F]{4})$", sym)
-        # (las de las cinemáticas y el fin de juego, C001/C002/C0FF, las reparte mkzebes.py en las páginas, como los
+        # (las de las cinemáticas y el fin de juego, C001/C002/C0FF/C0FE, las reparte mkzebes.py en las páginas, como los
         # bloques de las cinemáticas: CINE_BLOBS, md_cine.s; md_engine.c pone su página al cargarlas)
-        if m and int(m.group(1), 16) in (0xC001, 0xC002, 0xC0FF):
+        if m and int(m.group(1), 16) in (0xC001, 0xC002, 0xC0FF, 0xC0FE):
             continue
         sec = ".rodata_page7,\"a\"" if m and 0xDF45 <= int(m.group(1), 16) <= 0xE0B5 else ".rodata"
         s += [f"    .section {sec}", "    .align 2", f"    .global {sym}", f"{sym}:", f'    .incbin "bins/{f}"']

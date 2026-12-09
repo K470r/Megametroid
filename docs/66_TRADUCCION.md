@@ -18,7 +18,7 @@ de arriba, como hace `make_menu_data.py`).
 | Intro: "THE LAST METROID IS IN CAPTIVITY..." y las 5 páginas del diario de Samus | el motor dibuja el texto del SNES (objetos de texto $8C, fuente de la ROM: `mkintro.py`) | **sí, ya funciona** (`tools/lang/intro_es.txt`, ver abajo); las voces siguen en inglés |
 | Cajas de mensaje (ítems obtenidos, "¿guardar?", MAP DATA, ENERGY RECHARGED, etc.: 28) | mapas de tiles del banco $85 (`kBank85_MsgBox`, msgbox.c) dibujados con la fuente del BG3 | **hecho**: `tools/lang/msgbox_es.txt` (ver abajo) |
 | Pausa: MAP / SAMUS / EQUIPMENT, los nombres de los ítems y de las áreas, START/L/R | tiles y mapas de la ROM (`mkpause.py`) | **hecho**: `tools/lang/pause_es.txt` (ver abajo) |
-| Fin de juego: GAME OVER, FIND THE METROID LARVA!, TRY AGAIN?, YES (RETURN TO GAME), NO (GO TO TITLE) | mapas de menú de la ROM ($81) | **no todavía**: mismo caso (fuente del menú: la misma de `menu.txt`, con tildes) |
+| Fin de juego: GAME OVER, FIND THE METROID LARVA!, TRY AGAIN?, YES (RETURN TO GAME), NO (GO TO TITLE) | mapas de menú de la ROM ($81) | **hecho**: `tools/lang/gameover_es.txt` (ver abajo) |
 | Créditos y pantalla final (SEE YOU NEXT MISSION, CLEAR TIME) | mapas de la ROM (`mkending.py`) | nombres del equipo: no se traducen; las frases sí, con la fuente del final |
 | "GENESIS DOES..." (debajo del porcentaje) | `mkending.py` (letras grandes) | **no se traduce** (decidido: es el eslogan del comercial) |
 | HUD (energía, misiles: números e íconos) | tiles de la ROM | no tiene palabras |
@@ -34,7 +34,7 @@ de arriba, como hace `make_menu_data.py`).
    (msgbox.c, la pausa, gameover.c, el final, la intro).
 3. Por pantalla, el límite de letras (las cajas de mensaje tienen un ancho fijo; la pausa, recuadros).
 
-Orden acordado: intro (hecha), cajas de mensaje (hechas), pausa (hecha), fin de juego, final (todo menos "GENESIS DOES..."), mapa de la
+Orden acordado: intro (hecha), cajas de mensaje (hechas), pausa (hecha), fin de juego (hecho), final (todo menos "GENESIS DOES..."), mapa de la
 partida.
 
 ## El japonés (después)
@@ -102,3 +102,19 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
 - Probado en el emulador: mapa y equipo con todo, objetos sin equipar (paleta gris), modo AUTO y MANUAL, la nave. En
   inglés no cambia (regresión: intro 0, Ceres 486, Zebes 933).
 
+## El fin de juego en español (2026-12)
+
+- **El texto**: `tools/lang/gameover_es.txt` (clave = texto): FIN DEL JUEGO, ¡ENCUENTRA LA LARVA METROIDE!,
+  ¿INTENTAR DE NUEVO?, SÍ (VOLVER AL JUEGO), NO (IR AL TÍTULO). Es el mismo menú al morir en Zebes, al acabarse el
+  tiempo en Ceres y en la huida de Zebes (gameover.c, docs/64).
+- **Las letras** (`tools/conv/mkgameover_es.py`, desde `mkmd.py`): las grandes (dos tiles de alto) y las chicas son
+  las de la fuente del menú que ya está en la VRAM del SNES (F = arriba de la E con su abajo propio, I y T comparten el
+  abajo, etc.). Se dibujaron 4 tiles en tiles vacíos de esa VRAM (0x28, 0x29, 0x2A, 0x2E): ¡ y ¿ (el ! y el ? girados,
+  con la sombra de la fuente rehecha abajo a la derecha) y la tilde de la Í, chica y grande, en la fila de arriba.
+  Cada texto queda centrado donde estaba el inglés; SÍ / NO y sus paréntesis en las mismas columnas.
+- **El motor**: en la Genesis el BG1 del menú es la "sala" C0FF (el texto ya puesto). Sus tiles ahora incluyen los del
+  español y hay un segundo plano A, `kRoomPlaneA_C0FE`, paginado como los demás bloques de las cinemáticas
+  (mkzebes.py). `load_room_vram` y `room_blob_page` lo eligen con `g_lang`; no hay otra sala, porque lo común de la
+  ROM no tiene lugar para otra (`kMdRooms`, sus claves y su tabla).
+- Probado en el emulador: muerte con la energía a 0 en la sala de guardado, con el cursor en SÍ y en NO; en inglés no
+  cambia (regresión: intro 0, Ceres 487, Zebes 934).

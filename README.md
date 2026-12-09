@@ -209,7 +209,8 @@ Traducción al español ([docs/66](docs/66_TRADUCCION.md); el menú, las opcione
 12. (Hecho) Las cajas de mensaje: `tools/lang/msgbox_es.txt` ([docs/66](docs/66_TRADUCCION.md)).
 13. (Hecho) La pausa: `tools/lang/pause_es.txt` ([docs/66](docs/66_TRADUCCION.md)); los nombres de las áreas, también
     en el mapa de la partida.
-14. El fin de juego (GAME OVER, FIND THE METROID LARVA, TRY AGAIN, YES / NO).
+14. (Hecho) El fin de juego: `tools/lang/gameover_es.txt` ([docs/66](docs/66_TRADUCCION.md)); el mismo menú al morir,
+    al acabarse el tiempo en Ceres y en la huida de Zebes.
 15. El final (SEE YOU NEXT MISSION, CLEAR TIME). "GENESIS DOES..." queda en inglés (el eslogan del comercial).
 16. El mapa de la partida ("PLANET ZEBES", "MAP SCROLL / START / CANCEL").
 

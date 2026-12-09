@@ -1,0 +1,75 @@
+# Cajas de mensaje en español (tools/conv/mkmsges.py; src/core/msgbox.c las usa con g_lang).
+#
+# [n] es el mensaje n del juego ($85:869B). Las líneas van, en orden, a las filas del mensaje inglés que tienen texto:
+#   MAYÚSCULAS  la fila del nombre (letras A-Z . ? ! - ¿ y vocales con tilde: Á É Í Ó Ú Ñ; la tilde va en la fila de
+#               arriba). Centrada; con '<' delante empieza en la misma columna que el inglés.
+#   ~ minúsculas  la fila de las instrucciones (letras: a c d e é g i l m n o p r s t u y . y el espacio). {0}, {1}: los
+#               íconos y el botón del inglés, en su orden (los de dos filas se llevan su parte de arriba).
+# Lo que no está (el 27, que en el juego está roto) se queda en inglés.
+
+[1]
+TANQUE DE ENERGÍA
+[2]
+MISIL
+~ elige {0} y dispara con {1}.
+[3]
+SUPERMISIL
+~ elige {0} y dispara con {1}.
+[4]
+BOMBA DE PODER
+~ elige {0} y ponla con {1}.
+[5]
+RAYO GANCHO
+~ elige {0} y mantén pulsado {1}.
+[6]
+VISOR DE RAYOS X
+~ elige {0} y mantén pulsado {1}.
+[7]
+TRAJE VARIA
+[8]
+BOLA SALTARINA
+[9]
+ESFERA MORFOSIS
+[10]
+ATAQUE TORNILLO
+[11]
+BOTAS DE SALTO
+[12]
+SALTO ESPACIAL
+[13]
+ACELERADOR
+~ mantén pulsado {0} para correr.
+[14]
+RAYO DE CARGA
+[15]
+RAYO DE HIELO
+[16]
+RAYO DE ONDA
+[17]
+SPAZER
+[18]
+RAYO DE PLASMA
+[19]
+BOMBAS
+~ {0} y ponla con {1}.
+[20]
+DATOS DEL MAPA
+DESCARGADOS.
+[21]
+ENERGÍA
+RECARGADA.
+[22]
+MISILES
+RECARGADOS.
+[23]
+<¿QUIERES GUARDAR
+<LA PARTIDA?
+[24]
+PARTIDA GUARDADA.
+[25]
+TANQUE DE RESERVA
+[26]
+TRAJE GRAVEDAD
+[28]
+<¿QUIERES GUARDAR
+<LA PARTIDA?

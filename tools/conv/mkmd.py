@@ -322,7 +322,19 @@ def msgbox_words(rom):
     ws |= {0x28e0, 0x3ce1, 0x2cf7, 0x38f8, 0x38d0, 0x38eb, 0x38f1, 0x284e}   # kTileNumbersForButtonLetters
     ws |= {0x3c4e, 0x38cc, 0x38cd, 0x3cf8, 0x3ce4, 0x3cf2, 0x2ced, 0x2cee, 0x2cf8, 0x2ce4, 0x2cf2, 0x3ced, 0x3cee}  # kSaveConfirmation...
     ws.add(MSG_SHOOT_WORD)
+    ws |= msgbox_es(rom)[1]                                          # las cajas en español (mkmsges.py)
     return ws
+
+
+_MSG_ES = {}
+
+
+def msgbox_es(rom):
+    """(kMsgEs, palabras de sus mapas, {palabra nueva: píxeles}) (mkmsges.py)"""
+    if id(rom) not in _MSG_ES:
+        import mkmsges
+        _MSG_ES[id(rom)] = mkmsges.build(rom, snes_tile2)
+    return _MSG_ES[id(rom)]
 
 
 # Genesis: el botón de disparar es Y (6 botones) o B (3 botones); en las cajas de mensaje, en lugar de la letra, un
@@ -729,6 +741,8 @@ def main():
         t, pal = wv & 0x3FF, (wv >> 10) & 7
         if wv == MSG_SHOOT_WORD:
             msg_px[(t, pal)] = np.array([[int(ch) for ch in r] for r in MSG_SHOOT_PX], np.int32)
+        elif (wv & 0x7FFF) in msgbox_es(rom)[2]:
+            msg_px[(t, pal)] = msgbox_es(rom)[2][wv & 0x7FFF]
         elif t < 0x200:
             msg_px[(t, pal)] = snes_tile2(hud_gfx[t * 16:t * 16 + 16])
     hud_cells["msg"] = msg_px
@@ -1207,7 +1221,12 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
         if k not in msg_tiles:
             msg_tiles.append(k)
         msg_cells += [wv, msg_tiles.index(k)]
+    assert len(msg_tiles) <= 256, ("cajas de mensaje: kMsgTiles pasa de 256 (índices de un byte)", len(msg_tiles))
     binfile("kMsgTiles", b"".join(msg_tiles))
+    es = msgbox_es(rom)[0]                  # cajas en español (mkmsges.py), en la página fría como kIntroEs8C
+    C.append(f"__attribute__((section(\".bank7\"))) const uint8 kMsgEs[{len(es)}] = {{" + ",".join(str(b) for b in es) + "};")
+    Hh.append(f"extern const uint8 kMsgEs[{len(es)}];   /* cajas de mensaje en español (mkmsges.py; msgbox.c), página 7 */")
+    print(f"cajas de mensaje: {len(msg_tiles)} tiles, {len(msg_cells) // 2} celdas; en español {len(es)} bytes")
     carray("uint16", "kMsgCells", msg_cells)
     Hh.append(f"#define MSG_CELL_COUNT {len(msg_cells) // 2}")
     Hh.append(f"#define MSG_TILE_COUNT {len(msg_tiles)}")

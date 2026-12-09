@@ -904,24 +904,24 @@ def main():
     # ---------- cinemáticas y menús: "salas" sin nivel (docs/35). Solo sprites (y en el menú, el BG1 fijo).
     # La línea 0 de la CRAM queda para la capa del modo 7 (cada imagen trae sus colores, mkm7.py) y su color 15 para
     # el círculo de la explosión.
-    # 0xC0FE: el mismo menú con el texto en español (mkgameover_es.py; MenuGfx la elige con g_lang)
-    for pid, cap, title in ((0xC001, "CINE1", "Ceres explota"), (0xC002, "CINE2_M7", "Zebes"), (0xC0FF, "MENU", "fin de juego"),
-                            (0xC0FE, "MENU", "fin de juego en español")):
+    for pid, cap, title in ((0xC001, "CINE1", "Ceres explota"), (0xC002, "CINE2_M7", "Zebes"), (0xC0FF, "MENU", "fin de juego")):
         vr = (vram_dir / f"{cap}.bin").read_bytes()
         vram, cg = vr[:0x10000], list(struct.unpack("<256H", vr[0x10000:0x10200]))
-        if pid in (0xC0FF, 0xC0FE):            # BG1 del menú (7E:3600 -> VRAM 0x5000): siempre el mismo texto
+        if pid == 0xC0FF:                      # BG1 del menú (7E:3600 -> VRAM 0x5000): siempre el mismo texto
             words = [vram[0xA000 + 2 * i] | vram[0xA001 + 2 * i] << 8 for i in range(32 * 32)]   # primera pantalla 32x32
-            if pid == 0xC0FE:
-                import mkgameover_es
-                vram, words = mkgameover_es.build(vram, words)
             W, H = 32, 28
             la = [cells_from_words(words[:W * 32], W, 32, lambda t: snes_tile4(vram[t * 32:t * 32 + 32]))[:H]]
-            extra = dict(no_hud=True)
+            # el texto en español (mkgameover_es.py): sus tiles en la misma sala y otro plano A, kRoomPlaneA_C0FE
+            # (paginado; md_use_room lo elige con g_lang). Así no hay otra sala en lo común de la ROM.
+            import mkgameover_es
+            vram_es, words_es = mkgameover_es.build(vram, words)
+            la.append(cells_from_words(words_es[:W * 32], W, 32, lambda t: snes_tile4(vram_es[t * 32:t * 32 + 32]))[:H])
+            extra = dict(no_hud=True, alt_plane="C0FE")
         else:
             W, H = 1, 1
             la = [[[None]]]
             extra = dict(no_hud=True, free_line=0)
-        obj_keys = sorted(k for k in obj_draws.get(0xC0FF if pid == 0xC0FE else pid, ()) if k[0] in ("spr8c", "spr82"))
+        obj_keys = sorted(k for k in obj_draws.get(pid, ()) if k[0] in ("spr8c", "spr82"))
         room_recs.append(dict(id=pid, addr=pid, state=0, W=W, H=H, pw=64, ph=64, la=la, lb=None, lb_lib=False, cg=cg,
                               vram=vram, obj_keys=obj_keys, regs={}, extra=extra, text=[], bg1_base=0))
         print(f"{title}: {len(obj_keys)} claves de sprites")
@@ -1491,7 +1491,11 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
         patches = []
         if len(la) > 1:
             pa1 = plane_of("A1", la[1], False)
-            patches = [(i, pa[i], pa1[i]) for i in range(len(pa)) if pa[i] != pa1[i]]
+            if X.get("alt_plane"):                 # otro plano entero (el menú en español), no parches
+                binfile(f"kRoomPlaneA_{X['alt_plane']}", struct.pack(f">{len(pa1)}H", *pa1))
+                Hh.append(f"extern const uint16 kRoomPlaneA_{X['alt_plane']}[];")
+            else:
+                patches = [(i, pa[i], pa1[i]) for i in range(len(pa)) if pa[i] != pa1[i]]
         for (cx, cy), cell in sorted(R.get("door_cells", {}).items()):
             i = cy * pw + cx
             patches.append((i, pa[i], cell_word("D", cx, cy, (cell[0], cell[1]))))
@@ -1794,7 +1798,7 @@ def write_out(out_dir, C, Hh, bins):
         # las salas de Ceres (tiles y planos) van en la página 7: se leen con la ventana 7 en 7, la página del nivel de
         # Ceres (nt_map_level_page(0)). Así lo común queda debajo de 0x300000 (docs/48, docs/55)
         m = re.match(r"kRoom(?:Tiles|PlaneA|PlaneB)_([0-9A-F]{4})$", sym)
-        # (las de las cinemáticas y el fin de juego, C001/C002/C0FF/C0FE, las reparte mkzebes.py en las páginas, como los
+        # (las de las cinemáticas y el fin de juego, C001/C002/C0FF y el plano A en español C0FE, las reparte mkzebes.py en las páginas, como los
         # bloques de las cinemáticas: CINE_BLOBS, md_cine.s; md_engine.c pone su página al cargarlas)
         if m and int(m.group(1), 16) in (0xC001, 0xC002, 0xC0FF, 0xC0FE):
             continue

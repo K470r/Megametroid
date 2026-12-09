@@ -103,6 +103,7 @@ static uint16 samus_dma_tiles[2];
 
 static uint16 scroll_ax, scroll_ay, scroll_bx, scroll_by;
 extern uint8 pz_on;                           /* la pausa (md_pause.c) */
+extern uint8 g_lang;                          /* el idioma (src/front/menu.c): el plano A del fin de juego */
 extern uint8 pz_dim;                          /* estados 12-18: md_post de la pausa (md_pause.c) */
 void md_pause_frame(void);
 /* pozo girado en la huida (modo 7 con B != 0): la Genesis no gira; se aproxima con scroll por línea (corrimiento
@@ -122,8 +123,8 @@ static uint8 room_blob_page(const MdRoom *R, uint8 plane) {   /* (por sala: en p
   switch (R->room) {
     case 0xC001: return plane ? CINE_PAGE_kRoomPlaneA_C001 : CINE_PAGE_kRoomTiles_C001;
     case 0xC002: return plane ? CINE_PAGE_kRoomPlaneA_C002 : CINE_PAGE_kRoomTiles_C002;
-    case 0xC0FF: return plane ? CINE_PAGE_kRoomPlaneA_C0FF : CINE_PAGE_kRoomTiles_C0FF;
-    case 0xC0FE: return plane ? CINE_PAGE_kRoomPlaneA_C0FE : CINE_PAGE_kRoomTiles_C0FE;
+    case 0xC0FF: return plane ? (g_lang ? CINE_PAGE_kRoomPlaneA_C0FE : CINE_PAGE_kRoomPlaneA_C0FF)
+                              : CINE_PAGE_kRoomTiles_C0FF;   /* (C0FE: el plano A en español, mkgameover_es.py) */
   }
   return 7;
 }
@@ -2689,11 +2690,7 @@ static void cine_start(uint8 stage, uint16 id) {
   m7_lock = 0;
 }
 void CinematicGfx(uint16 which) { cine_start((uint8)which, 0xC000 | which); }
-void MenuGfx(void) {   /* C0FE: el mismo menú con el texto en español (mkgameover_es.py) */
-  extern uint8 dh_on, g_lang;
-  dh_on = 0;
-  cine_start(3, g_lang ? 0xC0FE : 0xC0FF);
-}
+void MenuGfx(void) { extern uint8 dh_on; dh_on = 0; cine_start(3, 0xC0FF); }
 void Mode7Transfers(uint16 list) {
   if (list == addr_kCinematicFunction_Intro_Func76_M7_0) cine_var = 2;
   else if (list == addr_kCinematicFunction_Intro_Func76_M7_2) cine_var = 3;
@@ -3384,7 +3381,7 @@ static void load_room_vram(void) {
     for (int16 i = 0; i < 64; i++) ring_row_write(ring_top + i);
     ring_n = 0;
   } else
-    vdp_dma_vram(R->planeA, MD_VRAM_PLANE_A, R->plane_w * R->plane_h);
+    vdp_dma_vram(R->room == 0xC0FF && g_lang ? kRoomPlaneA_C0FE : R->planeA, MD_VRAM_PLANE_A, R->plane_w * R->plane_h);
   if (R->planeB) vdp_dma_vram(R->planeB, MD_VRAM_PLANE_B, R->plane_w * R->plane_h);
   else vdp_fill_vram(MD_VRAM_PLANE_B, 0, 0x1000);
   map_page_ext(lp7);

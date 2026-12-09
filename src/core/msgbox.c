@@ -236,7 +236,7 @@ static void ToggleSaveConfirmationSelection(void) {
   } while (--r52);
 #ifdef NT_SSF2
   if (EsMap()) {                                    /* SÍ / NO, con la tilde en la fila 3 */
-    uint16 t = EsW(112) + (v0 << 1);
+    uint16 t = EsW(112) + (save_confirmation_selection == 2 ? 256 : 128);   /* variantes 2 (NO) y 1 (SÍ) */
     for (uint16 j = 0; j < 64; j++)
       PMT[256 + 96 + j] = EsW(t + 2 * j);
   }

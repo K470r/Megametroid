@@ -16,7 +16,7 @@ de arriba, como hace `make_menu_data.py`).
 | Menú de partidas y opciones (SAMUS DATA, NO DATA, TIME, ENERGY, EXIT, OPTION MODE, controles, ajustes especiales, copiar y borrar partidas con sus preguntas) | `tools/lang/menu.txt` (clave \| inglés \| español) | **sí, ya funciona** |
 | Mapa de la partida: "PLANET ZEBES" y los nombres de las áreas (sprites), "MAP SCROLL / START / CANCEL" (pie del marco) | spritemaps del menú ($82) y $81:B14B (docs/67) | **no todavía**: los nombres de las áreas no se traducen; "PLANET ZEBES" y el pie, como las cajas de mensaje |
 | Intro: "THE LAST METROID IS IN CAPTIVITY..." y las 5 páginas del diario de Samus | el motor dibuja el texto del SNES (objetos de texto $8C, fuente de la ROM: `mkintro.py`) | **sí, ya funciona** (`tools/lang/intro_es.txt`, ver abajo); las voces siguen en inglés |
-| Cajas de mensaje (ítems obtenidos, "¿guardar?", MAP DATA, ENERGY RECHARGED, etc.: 28) | mapas de tiles del banco $85 (`kBank85_MsgBox`, msgbox.c) dibujados con la fuente del BG3 | **no todavía**: son mapas de la ROM; hace falta un `msgbox.txt` y armar los mapas en español con la misma fuente |
+| Cajas de mensaje (ítems obtenidos, "¿guardar?", MAP DATA, ENERGY RECHARGED, etc.: 28) | mapas de tiles del banco $85 (`kBank85_MsgBox`, msgbox.c) dibujados con la fuente del BG3 | **hecho**: `tools/lang/msgbox_es.txt` (ver abajo) |
 | Pausa: MAP / SAMUS / EQUIPMENT, los nombres de los ítems y de las áreas, START/L/R | tiles y mapas de la ROM (`mkpause.py`) | **no todavía**: mismo caso; los nombres son letras de la fuente de la pausa, así que se pueden armar |
 | Fin de juego: GAME OVER, FIND THE METROID LARVA!, TRY AGAIN?, YES (RETURN TO GAME), NO (GO TO TITLE) | mapas de menú de la ROM ($81) | **no todavía**: mismo caso (fuente del menú: la misma de `menu.txt`, con tildes) |
 | Créditos y pantalla final (SEE YOU NEXT MISSION, CLEAR TIME) | mapas de la ROM (`mkending.py`) | nombres del equipo: no se traducen; las frases sí, con la fuente del final |
@@ -34,7 +34,7 @@ de arriba, como hace `make_menu_data.py`).
    (msgbox.c, la pausa, gameover.c, el final, la intro).
 3. Por pantalla, el límite de letras (las cajas de mensaje tienen un ancho fijo; la pausa, recuadros).
 
-Orden acordado: intro (hecha), cajas de mensaje, pausa, fin de juego, final (todo menos "GENESIS DOES..."), mapa de la
+Orden acordado: intro (hecha), cajas de mensaje (hechas), pausa, fin de juego, final (todo menos "GENESIS DOES..."), mapa de la
 partida.
 
 ## El japonés (después)
@@ -62,3 +62,24 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
   `kIntroEs8C`; `IntroGfx` (md_intro.c) lo copia en vez del de la ROM. Las letras con tilde tienen su propia mitad de
   arriba con la marca en las 2 líneas vacías.
 - En inglés la intro no cambia (regresión: 0 distintos).
+
+## Las cajas de mensaje en español (2026-12)
+
+- **Texto**: `tools/lang/msgbox_es.txt`, una sección `[n]` por mensaje ($85:869B). Las líneas van en orden a las filas
+  del inglés que tienen texto: en MAYÚSCULAS la del nombre (centrada; con `<` empieza donde el inglés), con `~` la de
+  las instrucciones en minúsculas, donde `{0}`, `{1}` son los íconos y el botón del inglés en su orden. El 27 (roto en
+  el juego) queda en inglés.
+- **Los mapas** (`tools/conv/mkmsges.py`, desde `mkmd.py`): mapas completos de cada caja, con los bordes, para poder
+  poner la tilde de una mayúscula en la fila de arriba (Í de ENERGÍA, SÍ). Las celdas nuevas (minúsculas, tildes, ¿)
+  son palabras del BG3 con tile 0x200 o más (el SNES no tiene esos tiles): `mkmd.py` les da sus píxeles y entran en
+  `kMsgCells`/`kMsgTiles` como las demás (163 tiles de 256). Las minúsculas copian el estilo de las palabras del juego
+  (tiles 0xB0-0xCB: altura de la x en las filas 1-5, un píxel entre letras); los íconos de dos filas se mueven con su
+  parte de arriba y la posición del botón se recalcula.
+- **kMsgEs** (página fría 7, 7,8 KB): desplazamiento del mapa de cada mensaje, la posición del botón y las filas 3-4 de
+  la confirmación de guardar en sus 3 variantes (SÍ con la tilde, que cambia de color con la palabra). `msgbox.c` (solo
+  Genesis, con `g_lang`) copia el mapa español sobre el inglés en `WriteMessageBoxTilemap`, usa su botón
+  (`SpecialButtonOffs`: el ícono de disparo o la A de correr van ahí) y en `ToggleSaveConfirmationSelection` copia
+  las filas 3-4.
+- Probado en el emulador: estación de mapa, guardar (cambio SÍ/NO), la bola, y forzando el número de mensaje: misil,
+  acelerador y bombas. En inglés las cajas no cambian.
+

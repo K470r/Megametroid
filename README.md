@@ -206,7 +206,7 @@ Funcionan, pero no se ven igual que en el SNES:
 
 Traducción al español ([docs/66](docs/66_TRADUCCION.md); el menú, las opciones y copiar/borrar partidas ya están):
 11. (Hecho) La intro: `tools/lang/intro_es.txt` ([docs/66](docs/66_TRADUCCION.md)); las voces siguen en inglés.
-12. Las cajas de mensaje (28: ítems, "¿guardar?", recargas...).
+12. (Hecho) Las cajas de mensaje: `tools/lang/msgbox_es.txt` ([docs/66](docs/66_TRADUCCION.md)).
 13. La pausa (MAP / SAMUS / EQUIPMENT, los nombres de los ítems).
 14. El fin de juego (GAME OVER, FIND THE METROID LARVA, TRY AGAIN, YES / NO).
 15. El final (SEE YOU NEXT MISSION, CLEAR TIME). "GENESIS DOES..." queda en inglés (el eslogan del comercial).

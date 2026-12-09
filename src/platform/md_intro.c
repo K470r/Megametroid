@@ -38,7 +38,10 @@ static uint8 it_upload;                         /* el cuadro anterior el SNES ma
 static uint8 it_eyes_n;                         /* ojos por escribir */
 static uint8 it_bplane_a;                       /* "SPACE COLONY": el plano B muestra el mismo mapa que el A */
 static uint16 it_ah, it_av, it_bh, it_bv;      /* scroll */
-static uint8 it_hide_a;                         /* fundido cruzado hacia/desde un recuerdo: sin el plano A (texto) */
+static uint8 it_hide_a;                         /* bit 0: fundido cruzado hacia/desde un recuerdo: sin el plano A (texto);
+                                                   bit 1: después del fundido hacia un recuerdo, sin las filas del plano A
+                                                   que aún no se han reescrito (si no, 1-3 cuadros con la página anterior
+                                                   en los colores del recuerdo: letras negras sobre la imagen) */
 /* los búferes de la intro van en la RAM compartida con Zebes (md.h: md_ovl, docs/60); se borran en IntroGfx */
 typedef struct { uint16 a, b; uint8 kind, grp; const uint16 *rec; } ItKc;
 typedef struct {
@@ -431,7 +434,8 @@ static void intro_frame(void) {
      La Genesis muestra una sola escena a la vez (una mitad del fundido cada una): en la del diario no van los sprites
      del recuerdo, y en la del recuerdo no va el plano del texto (el juego ya escribe allí la página siguiente). */
   uint8 xfade = reg_TM == 0x06;
-  it_hide_a = xfade && sc != INTRO_SC_TEXT;
+  it_hide_a = sc == INTRO_SC_TEXT ? 0 : (uint8)((it_hide_a & 2) | xfade);   /* (en el diario se ve siempre: las filas
+                                                                            que se escriben son el texto que aparece) */
   if (xfade && sc == INTRO_SC_TEXT) { sp_ptr = spr; nspr = 0; }
   /* todo 2 líneas más arriba que en el juego (medido contra el SNES: en la intro no está la ventana del HUD) */
   for (GenSpr *q = spr; q < sp_ptr; q++) q->y -= INTRO_DY;
@@ -481,6 +485,7 @@ static void intro_vblank(void) {
   if (fly) {
     ship_vblank();
     vdp_reg(0x04, MD_VRAM_PLANE_B >> 13);
+    vdp_reg(0x0B, 0x00);
     vdp_set_vram_write(MD_VRAM_HSCROLL);
     VDP_DATA = ship_front == 0 ? 0 : (uint16)-256;
     VDP_DATA = ship_front == 1 ? 0 : (uint16)-256;
@@ -490,6 +495,7 @@ static void intro_vblank(void) {
   } else {
     /* filas del plano A (convertidas aquí: pocas por cuadro; las demás, en los siguientes) */
     uint32 rows = it_dirty;
+    if (it_hide_a & 1) it_hide_a |= 2;
     for (uint16 r = 0; rows && r < 32; r++) {
       if (!(rows & (1UL << r))) continue;
       if (vb_lines_left() < INTRO_BUDGET_LINES + 4) break;
@@ -499,6 +505,7 @@ static void intro_vblank(void) {
       rows &= ~(1UL << r);
     }
     it_dirty = rows;
+    if (!(it_hide_a & 1) && !rows) it_hide_a = 0;    /* (filas al día: ya se puede ver) */
     if (it_eyes_n) {                            /* ojos: filas 13-14 del mapa de BG2 */
       vdp_set_vram_write(MD_VRAM_PLANE_B + 13 * INTRO_PLANE_W * 2);
       for (uint16 k = 0; k < 32; k++) VDP_DATA = it_eyes[k];
@@ -507,9 +514,24 @@ static void intro_vblank(void) {
       it_eyes_n = 0;
     }
     vdp_reg(0x04, (it_bplane_a ? MD_VRAM_PLANE_A : MD_VRAM_PLANE_B) >> 13);
-    vdp_set_vram_write(MD_VRAM_HSCROLL);
-    VDP_DATA = (uint16)(-it_ah - (it_hide_a ? 256 : 0));   /* (columnas 32-63 del plano A: vacías) */
-    VDP_DATA = (uint16)-(it_bplane_a ? it_ah : it_bh);
+    uint16 ha = (uint16)-it_ah, hb = (uint16)-(it_bplane_a ? it_ah : it_bh);
+    if (it_hide_a == 2) {                       /* esperando filas: solo se esconden las bandas de 8 líneas que las
+                                                   muestran (las demás, p. ej. las franjas negras, se siguen viendo) */
+      vdp_reg(0x0B, 0x02);                      /* scroll por bandas de 8 líneas */
+      uint16 y0 = it_av + INTRO_DY;
+      for (uint16 band = 0; band < 28; band++) {
+        uint16 y = y0 + band * 8;
+        uint32 m = (1UL << ((y >> 3) & 31)) | (1UL << (((y + 7) >> 3) & 31));
+        vdp_set_vram_write(MD_VRAM_HSCROLL + band * 32);
+        VDP_DATA = (uint16)(ha - ((rows & m) ? 256 : 0));   /* (columnas 32-63 del plano A: vacías) */
+        VDP_DATA = hb;
+      }
+    } else {
+      vdp_reg(0x0B, 0x00);                      /* scroll de la pantalla entera */
+      vdp_set_vram_write(MD_VRAM_HSCROLL);
+      VDP_DATA = (uint16)(ha - (it_hide_a ? 256 : 0));
+      VDP_DATA = hb;
+    }
     vdp_set_vsram_write(0);
     VDP_DATA = it_av + INTRO_DY;
     VDP_DATA = (it_bplane_a ? it_av : it_bv) + INTRO_DY;

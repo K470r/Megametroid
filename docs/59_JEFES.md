@@ -1105,9 +1105,13 @@ lado) para no gastar miles de cuadros. Se ve igual que en el SNES (cuerpo, brazo
     se pasaban a la imagen.)
   - Consecuencia: todo lo que se pasa del vblank cuesta 10 veces más. Una racha de 4 tiles que empieza en la línea 7
     llega a la 15; si antes de la caché el vblank ya se pasó, cada tile cuenta doble para la línea 30.
-  - Mejora posible (sin probar): no empezar DMA de la caché con la imagen activa (parar al final del vblank, con
-    margen para la racha) y dejar el resto al cuadro siguiente; precio, la boca de Crocomire espera más cuadros
-    (`BC_HOLD`). Hay que medirlo contra los cuadros sin lava y las garras verdes.
+  - Probado y descartado (2026-12-09): no empezar DMA de la caché con la imagen activa (`bc_vblank` para con la
+    línea fuera del vblank o en sus dos últimas, en lugar de `BC_STOP`). Contadores temporales en 4000 cuadros de la
+    pelea (`jefes.sh crocomire`), actual contra la prueba: tiles subidos con la imagen activa 48 -> 7; vblanks que
+    terminan pasada la línea 30 (sin la franja de lava, garras verdes) 50 -> 48; vblanks que terminan con la imagen
+    activa 107 -> 121; cuadros con las filas del cuerpo esperando sus tiles 5 -> 16; rendimiento igual (778 y 779
+    cuadros perdidos). Casi no cambia lo que se ve y la boca espera más: se queda `BC_STOP` 8. Los vblanks que se pasan
+    de la línea 30 no los causa la caché: es el resto del trabajo del vblank de esos cuadros.
 - Regresión (con el límite probado): las mismas diferencias que main desde el cuadro 10083 (Ceres 462, Zebes 908; ver
   docs/44).
 

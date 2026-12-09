@@ -67,3 +67,20 @@ Pruebas: `TEST=1 TEST_INTRO=1` arranca la intro con la entrada grabada (cuadro a
 
 Con los cuadros en cadena (docs/39) la intro entera pierde 2 cuadros (antes ~37: el fundido cruzado del recuerdo de
 Mother Brain y el comienzo del vuelo). `ComposeFadingPalettes` solo recompone los colores que cambiaron.
+
+## Letras de la página anterior sobre los recuerdos
+
+El SNES manda cada cuadro el mapa entero del texto (`UpdateCinematicBgTilemap`, 1920 bytes) junto con la paleta: mapa
+y colores siempre van juntos. La Genesis traduce cada celda con las tablas del grupo (`it_cell`) y reparte las 30 filas
+entre varios cuadros (no caben en un vblank ni hay RAM para un búfer ya traducido). Al terminar el fundido hacia un
+recuerdo se veían 1-6 cuadros de la página anterior con la paleta nueva: letras negras sobre la imagen (Mother Brain,
+cueva, científicos, laboratorio).
+
+Arreglo actual (`it_hide_a`, bit 1): mientras quedan filas por reescribir se usa el scroll por bandas de 8 líneas y
+solo se esconden las bandas que muestran esas filas. Es una aproximación: en esas bandas el SNES ya mostraría las filas
+nuevas (en los recuerdos, las franjas negras o nada); en las capturas no se nota.
+
+**Posible mejora (de raíz):** doble búfer en las columnas 32-63 del plano A (las que no se ven). Un redibujo entero se
+escribe en la mitad oculta a lo largo de los cuadros que haga falta y, con todas las filas, se cambia el scroll de una
+vez (cambio atómico, como el SNES; sin RAM extra). El tecleo de las páginas seguiría escribiendo directo. Lo que hay que
+resolver: el fundido cruzado usa hoy esa mitad vacía para esconder el texto (`it_hide_a`, bit 0).

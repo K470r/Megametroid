@@ -293,6 +293,12 @@ ya estaban):
     Crateria, con Zebes despierto: morph y misiles). Faltaban 39 claves de dibujo: zcover no entraba a ese estado de
     la sala. Con `ZC_POKE` (zcover.c) se cubrieron y se agregaron a zdraw.log (también las de la huida en Tourian).
 
+31. Piratas de pared (975C): en la Genesis les falta el rosado de las piernas y los brazos (salen verdes).
+
+32. Sala 975C: la tapa de la puerta sale parda en vez de azul.
+
+33. Sala de aterrizaje (91F8): el cielo de la Genesis no tiene las franjas de nubes del SNES (se ve liso).
+
 ## Las escenas en modo 7
 
 El SNES tiene el **modo 7**: el chip de video (la PPU) gira y escala un plano entero en cada cuadro con una matriz

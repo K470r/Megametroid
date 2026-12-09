@@ -249,8 +249,8 @@ ya estaban):
     partida, el fin de juego y las cajas de mensaje se acepta con A o START y se vuelve con B; C no hace nada. En la
     pausa A pone o quita, B va al mapa, C al equipo y START sale; los botones de abajo de la pausa muestran B y C. Las
     cajas de los ítems muestran el ícono de disparo (en vez de X) y A para correr; la pantalla de controles muestra el
-    ícono junto a SHOOT y la línea de la pausa. Queda: las cajas de las armas todavía dicen SELECT (en la Genesis es
-    MODE con 6 botones y START corto con 3).
+    ícono junto a SHOOT y la línea de la pausa. Las cajas de las armas siguen diciendo SELECT: se deja así (se lee
+    como "seleccionar", no como el nombre del botón).
 
 20. (Hecho) Espacio en la ROM: las copias de los bancos del SNES ya van recortadas
     ([docs/68](docs/68_RECORTE_BANCOS.md)); la parte común (los primeros 3 MB) sigue casi llena y lo nuevo va en las
@@ -261,6 +261,35 @@ ya estaban):
     primera página y el diario) y a algunos letreros de las cinemáticas (la huida de Ceres, la bomba de Mother Brain),
     con los caracteres de la fuente de la ROM. Falta portar ese camino (`japanese_text_flag`, intro.c) y convertir sus
     caracteres ([docs/66](docs/66_TRADUCCION.md)).
+
+**Errores encontrados al jugar (2026-12):**
+
+22. (Hecho) Estaciones de guardado: en algunas se perdía la animación sobre la cápsula (y en las de Norfair con
+    calor la cápsula hasta desaparecía al guardar). Faltaban los bloques de la cápsula encendida: el análisis de
+    los PLMs (plmscan.py) se paraba en PlmInstr_Sleep, y lo que sigue al despertar no entraba en los tiles de la
+    sala.
+
+23. (Hecho) Estaciones de mapa: el brazo de la estación no se estiraba hacia Samus. Lo dibujan los PLMs de acceso
+    ($84:B6D7/B6DB), que crea el bloque al tocarlo y no están en la lista de la sala: sus bloques no se convertían.
+
+24. (Hecho) Estaciones de energía: lo mismo (PLMs de acceso $84:B6E3/B6E7).
+
+25. (Hecho) Estaciones de misiles: lo mismo (PLMs de acceso $84:B6EF/B6F3).
+
+26. Guardar en la nave: salen colores raros en partes de la nave, a la izquierda o a la derecha según qué tan centrada
+    esté la nave en la pantalla. Causa: en las líneas de la caja de mensaje la paleta 3 pasa a los colores del HUD
+    (md_hint_msg), y la nave es un sprite con esa paleta: lo que queda a los lados de la caja sale rosado y verde.
+
+27. (En pausa, a la espera de capturas) HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD
+    y la sala. En español no aparece.
+
+28. (En pausa, a la espera de capturas) Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de
+    contorno.
+
+29. La lluvia de Crateria al salir de la nave (guardando o no) se ve como rayas azules.
+
+30. Los piratas espaciales que se pegan a las paredes salen sin el cuerpo completo (en todas las salas donde se
+    pegan).
 
 ## Las escenas en modo 7
 

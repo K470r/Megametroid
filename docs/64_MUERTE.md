@@ -19,7 +19,7 @@ Samus sin energía (`HandleSamusOutOfHealthAndGameTile`, $82:DB69): con tanques 
 | 24 | el traje explota (spritemaps de Samus 2076-2093) y la pantalla se pone blanca | |
 | 25-26 | se apaga y el menú de fin de juego (gameover.c, el mismo del tiempo agotado en Ceres) | |
 
-Con "YES" el SNES carga la partida guardada: eso es el guardado (pendiente).
+Con "YES" el SNES carga la partida guardada (hecho: docs/65 y el mapa de la partida, docs/67).
 
 ## En el motor
 

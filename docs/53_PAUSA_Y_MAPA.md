@@ -132,9 +132,9 @@ El tamaño de la ROM no cambia (11 010 048 bytes); lo común termina en 0x340154
 
 ### Mando
 
-6 botones: como en el SNES (Z = R, C = L, START = START). **3 botones** (no tiene L ni R): en la pausa A = L, B = R,
-C = A (equipar), START = START (en el juego START sigue siendo corto = SELECT, mantenido = pausa). (El emulador de
-prueba conecta un mando de 6 botones: el de 3 botones en la pausa no se probó en retrorun.) En el visor de
+Con los dos mandos (desde 2026-12, botones como en la Genesis): A pone o quita (A del SNES), B al mapa (L), C al
+equipo (R), START sale; los botones de abajo de la pausa muestran B y C (`mkpause.py`). En el juego, con 3 botones,
+START sigue siendo corto = SELECT, mantenido = pausa. En el visor de
 salas (`viewer.c`) START + izquierda/derecha cambia de sala; START solo (al soltarlo) abre la pausa.
 
 ### Cómo se probó en la Genesis
@@ -149,8 +149,8 @@ estación (como el SNES; `UpdateMinimap` ya usaba `has_area_map`).
 
 ## Pendiente
 
-- Los ganchos de pausa de Kraid, Draygon y Mother Brain (cuando se llegue a esas salas) y el hiperrayo.
-- El mapa del menú de partidas (`GameState_5_FileSelectMap`, `DrawRoomSelectMap`): usa las mismas piezas.
-- Sonidos de la pausa (`QueueSfx*`: la cola existe, falta el controlador, docs/46 punto 5).
-- La estación de energía y la de misiles (`PlmInstr_ActivateEnergyStation/MissileStation`) usan
-  `CallSomeSamusCode(1)` y la caja de mensaje (ya están); la de guardado necesita la SRAM.
+- (Hecho, docs/59) Los ganchos de pausa de Kraid y Mother Brain y el hiperrayo. Queda el de Draygon
+  (`RoomCode_SetPauseCodeForDraygon`, door.c: `PauseHook_DraygonRoom` / `UnpauseHook_DraygonRoom` sin portar).
+- (Hecho, docs/67) El mapa del menú de partidas.
+- (Hecho, docs/55) Sonidos de la pausa.
+- (Hecho, docs/65) La estación de guardado, con la SRAM del SNES.

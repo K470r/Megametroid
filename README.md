@@ -216,14 +216,12 @@ Extras futuros:
 17. La música en CD (Mega CD, modo 1): si hay Mega CD y el disco de MegaMetroid, la música sale del CD; si no, la del
     cartucho ([docs/48](docs/48_TAMANO_ROM.md)).
 18. Los instrumentos ajustados a oído (el eco del SNES no existe en la Genesis).
-19. Los botones como en la Genesis (decidido): con el mando de 3 y el de 6 botones, en los menús y pantallas fuera del
-    juego (título, ranuras, opciones, mapa de la partida, fin de juego, mensajes) se confirma con START o A y se cancela
-    con B; C no hace nada. Lo mismo en el juego con las cajas de mensaje: la que sale al agarrar un ítem se cierra con
-    START o A, y en "¿guardar?" (y las demás con SÍ / NO) START o A confirma y B cancela. Hoy el mapa de la partida y las pantallas del SNES usan la disposición del SNES (inicia B
-    —o C con 3 botones— y cancela A) y muestran las letras del SNES ("Ⓐ START", "Ⓑ CANCEL"): hay que pasarlas a esto
-    y dibujar las letras de la Genesis. Además, los botones dibujados como los de la Genesis: en la pausa "L" / "R" (en el mando de 6 botones son C, al mapa, y
-    Z, a SAMUS; con 3 botones, A y B) y los botones que muestran las cajas de mensaje al agarrar un ítem nuevo
-    (SELECT, X, Y, L, R del SNES).
+19. (Hecho) Los botones como en la Genesis, con el mando de 3 y el de 6 botones: en el título, los menús, el mapa de la
+    partida, el fin de juego y las cajas de mensaje se acepta con A o START y se vuelve con B; C no hace nada. En la
+    pausa A pone o quita, B va al mapa, C al equipo y START sale; los botones de abajo de la pausa muestran B y C. Las
+    cajas de los ítems muestran el ícono de disparo (en vez de X) y A para correr; la pantalla de controles muestra el
+    ícono junto a SHOOT y la línea de la pausa. Queda: las cajas de las armas todavía dicen SELECT (en la Genesis es
+    MODE con 6 botones y START corto con 3).
 20. Espacio en la ROM: las copias de los bancos del SNES ya van recortadas ([docs/68](docs/68_RECORTE_BANCOS.md)); la
     parte común (los primeros 3 MB) sigue casi llena y lo nuevo va en las páginas del SSF2.
 

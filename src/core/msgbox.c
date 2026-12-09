@@ -180,8 +180,12 @@ static void InitializeMessageBox(void) {  // 0x858241
   default: nt_unimpl("InitializeMessageBox (dibujo)"); break;
   }
   switch (MSGBOX_W(def)) {                          // CallMsgBoxModify
-  case 0x83C5: DrawSpecialButtonAndSetupPpuForLargeMessageBox(button_config_shoot_x); break;  // DrawShootButton...
-  case 0x83CC: DrawSpecialButtonAndSetupPpuForLargeMessageBox(button_config_run_b); break;    // DrawRunButton...
+  /* Genesis (md_main.c): disparar es Y con 6 botones y B con 3, así que va un ícono de disparo (MSG_SHOOT_WORD,
+     mkmd.py) en lugar de la letra; correr es A con los dos mandos (el B del SNES): la A de las letras */
+  case 0x83C5: DrawSpecialButtonAndSetupPpuForLargeMessageBox(button_config_shoot_x);         // DrawShootButton...
+    PMT[256 + (kMsgBoxSpecialButtonTilemapOffs[message_box_index - 1] >> 1)] = 0x29FF;
+    break;
+  case 0x83CC: DrawSpecialButtonAndSetupPpuForLargeMessageBox(kButton_A); break;              // DrawRunButton...
   case 0x8436: SetupPpuForActiveMessageBox(448); break;                                        // SetupPpuForSmallMessageBox
   case 0x8441: SetupPpuForActiveMessageBox(416); break;                                        // SetupPpuForLargeMessageBox
   default: nt_unimpl("InitializeMessageBox (cambio)"); break;

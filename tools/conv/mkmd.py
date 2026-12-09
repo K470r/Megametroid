@@ -321,7 +321,23 @@ def msgbox_words(rom):
     ws |= {0xe, 0x284e, 0x280f}                                      # bordes (kLarge/kSmallMsgBoxTopBottomBorderTilemap)
     ws |= {0x28e0, 0x3ce1, 0x2cf7, 0x38f8, 0x38d0, 0x38eb, 0x38f1, 0x284e}   # kTileNumbersForButtonLetters
     ws |= {0x3c4e, 0x38cc, 0x38cd, 0x3cf8, 0x3ce4, 0x3cf2, 0x2ced, 0x2cee, 0x2cf8, 0x2ce4, 0x2cf2, 0x3ced, 0x3cee}  # kSaveConfirmation...
+    ws.add(MSG_SHOOT_WORD)
     return ws
+
+
+# Genesis: el botón de disparar es Y (6 botones) o B (3 botones); en las cajas de mensaje, en lugar de la letra, un
+# ícono de disparo (src/core/msgbox.c). Palabra del BG3 que no usa el SNES (tile 0x1FF vacío) en la paleta 2, la de
+# la A (en la 3, la de la X, casi no se ve), con el mismo dibujo de las letras: fondo color 3, figura color 1, dos
+# filas de fondo abajo.
+MSG_SHOOT_WORD = 0x29FF
+MSG_SHOOT_PX = ("11311133",
+                "33311113",
+                "11311111",
+                "33311113",
+                "11311133",
+                "33333333",
+                "33333333",
+                "33333333")
 
 
 BEAM_TILE = 1872                  # VRAM 0xEA00-0xEAFF: los 8 tiles del rayo equipado (entre la tabla de sprites de 64
@@ -711,7 +727,9 @@ def main():
     msg_px = {}
     for wv in msgbox_words(rom):
         t, pal = wv & 0x3FF, (wv >> 10) & 7
-        if t < 0x200:
+        if wv == MSG_SHOOT_WORD:
+            msg_px[(t, pal)] = np.array([[int(ch) for ch in r] for r in MSG_SHOOT_PX], np.int32)
+        elif t < 0x200:
             msg_px[(t, pal)] = snes_tile2(hud_gfx[t * 16:t * 16 + 16])
     hud_cells["msg"] = msg_px
     print(f"hud: {len(words)} palabras, {len(hud_cells)} celdas, índices {sorted(hud_idx)}")

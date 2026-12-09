@@ -134,6 +134,10 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
   $8C:9654 (una letra de 8x8 por pieza; el planeta en modo 1 no tiene texto). `mkmd.py` agrega a la sala C002 la
   clave (9654, chr | 1) con las mismas letras en español (la A que falta es la de PLANET), centrada
   (`mkhuida_es.spr_letters`), y `DrawCinematicSpritemap` la busca primero con `g_lang`, como el final.
+- Probado en el emulador: la huida de Ceres (con la tilde) y PLANETA ZEBES (entrada de la regresión `full.s` con
+  `g_lang`), COLONIA ESPACIAL (intro), el planeta y el mapa del área de la partida (`partida.sh`). NAVE / HUNDIDA,
+  dibujado desde `kFmSprRecs`; la huida de Zebes, simulando `esc_es` con la tabla (llegar a Mother Brain en el
+  emulador no es práctico). En inglés no cambia (regresión: intro 0, Ceres 494, Zebes 938).
 
 ## El fin de juego en español (2026-12)
 

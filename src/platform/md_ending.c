@@ -127,13 +127,18 @@ NT_LATE static void ed_spr(uint16 sm, uint16 x, uint16 y, uint16 chr) {   /* Dra
   uint8 lp = md_cur_page;                      /* las tablas están en la página ED_PAGE_N (ventana 7) */
   pz_map_page(ED_PAGE_N);
   const uint16 *k = ed_g->keys;
-  int lo = 0, hi = ed_g->nkeys - 1, found = 0;
-  while (lo <= hi) {
-    int m = (lo + hi) >> 1;
-    const uint16 *e = k + m * 3;
-    int c = e[0] != sm ? (e[0] < sm ? -1 : 1) : e[1] != chr ? (e[1] < chr ? -1 : 1) : 0;
-    if (!c) { ed_put(ed_g->recs + e[2], (int16)x, (int16)y); found = 1; break; }
-    if (c < 0) lo = m + 1; else hi = m - 1;
+  int found = 0;
+  /* en español, primero la clave (spritemap, chr | 1): las letras en español (mkending_es.py) */
+  for (uint16 ch = chr | g_lang; ; ch = chr) {
+    int lo = 0, hi = ed_g->nkeys - 1;
+    while (lo <= hi) {
+      int m = (lo + hi) >> 1;
+      const uint16 *e = k + m * 3;
+      int c = e[0] != sm ? (e[0] < sm ? -1 : 1) : e[1] != ch ? (e[1] < ch ? -1 : 1) : 0;
+      if (!c) { ed_put(ed_g->recs + e[2], (int16)x, (int16)y); found = 1; break; }
+      if (c < 0) lo = m + 1; else hi = m - 1;
+    }
+    if (found || ch == chr) break;
   }
   pz_map_page(lp);
   if (!found) missing(9, sm, chr, 0xC2FF);
@@ -229,8 +234,45 @@ ED_CODE static void ed_load(const EdGroup *g) {   /* (sin interrupciones) tiles 
   for (uint16 i = 0; i < 8; i++) ed_w->shown[i] = 0xFFFF;
 }
 
+/* el español (mkending_es.py, docs/66): si las letras de la fila son las de un texto inglés de la tabla del grupo (o
+   sus primeras, en los que aparecen letra por letra), la fila española con la misma parte del texto; las letras toman
+   la paleta de la inglesa que les corresponde (el brillo de la letra nueva) */
+ED_CODE static const uint16 *ed_es_row(const uint16 *w, uint16 *out) {
+  const uint16 *e = 0;
+  for (const EdEsRows *q = kEdEsRows; q->g; q++)
+    if (q->g == ed_g) { e = q->rows; break; }
+  if (!e) return w;
+  uint16 s[32], p[32], k = 0;
+  for (uint16 c = 0; c < 32; c++)
+    if ((w[c] & 0x3FF) != 0x7F) { s[k] = w[c] & 0x3FF; p[k] = w[c] & 0x1C00; k++; }
+  if (!k) return w;
+  for (; *e; ) {
+    uint16 n = *e & 0x7FFF, prog = *e & 0x8000;
+    const uint16 *en = e + 1, *es = e + 2 + n;
+    uint16 m = e[1 + n];
+    e = es + 32;
+    if (k > n || (k < n && !prog)) continue;
+    uint16 i = 0;
+    while (i < k && s[i] == en[i]) i++;
+    if (i < k) continue;
+    uint16 shown = (uint16)((uint32)k * m + n - 1) / n;   /* (como mkending_es.py) */
+    for (uint16 c = 0, j = 0; c < 32; c++) {
+      uint16 v = es[c];
+      if ((v & 0x3FF) != 0x7F) {
+        if (j >= shown) v = (v & 0x2000) | 0x7F;
+        else if (prog) { uint16 si = (uint16)((uint32)j * n / m); v = (v & ~0x1C00) | p[si < k ? si : k - 1]; }
+        j++;
+      }
+      out[c] = v;
+    }
+    return out;
+  }
+  return w;
+}
+
 /* filas de 7E:3000 subidas a la pantalla addr del SNES: las que cambiaron pasan a celdas (hasta ED_ROWS) */
 ED_CODE static uint8 ed_rows(uint16 addr, uint16 nrows) {
+  uint16 es[32];
   uint8 top = ed_a_scr[0] == addr, bot = ed_a_scr[1] == addr;
   if (!top && !bot) return 0;
   /* el slogan (docs/63): "GENESIS DOES..." en las filas 16-17 de la pantalla final desde que se ve el porcentaje
@@ -240,6 +282,7 @@ ED_CODE static uint8 ed_rows(uint16 addr, uint16 nrows) {
     const uint16 *w = &cinematic_text_tilemap[r * 32];
     uint16 sum = 0;
     for (uint16 c = 0; c < 32; c++) sum = (uint16)((sum << 1 | sum >> 15) + w[c]);
+    if (g_lang) w = ed_es_row(w, es);
     if (slog && (r == 16 || r == 17)) { w = ed_g->slogan + (r - 16) * 32; sum ^= 0x5A5A; }
     uint16 h = top ? r : r + 32;
     if ((ed_valid[h >> 5] >> (h & 31) & 1) && ed_sum[h] == sum) continue;

@@ -160,9 +160,13 @@ def m7_texture(vram, cg, kind):
 
 
 from convert_rooms import snes_to_genesis  # noqa: E402
+import mkending_es  # noqa: E402  (el español: docs/66)
+ES_CREDITS = mkending_es.credit_rows(ROM)
+ES_SCREEN = mkending_es.screen_rows(rw, rb)
+es_groups = []
 for gname, G in GROUPS.items():
     d = (SNAP / G["snap"]).read_bytes()
-    vram, cg = d[:0x10000], list(struct.unpack("<256H", d[0x10000:0x10200]))
+    vram, cg = bytearray(d[:0x10000]), list(struct.unpack("<256H", d[0x10000:0x10200]))
     L = log.get(gname, dict(w=set(), s=set()))
     def screen(a):
         return [vram[2 * (a + i)] | vram[2 * (a + i) + 1] << 8 for i in range(1024)]
@@ -187,6 +191,10 @@ for gname, G in GROUPS.items():
             top[x0 + i], bot[x0 + i] = 0x2000 | t0, 0x2000 | t1
         slogan = top + bot
         L["w"] |= set(slogan)
+    # el español: filas que cambian (sus palabras, a la tabla) y letras con tilde en tiles vacíos de la VRAM
+    es_rows, es_words = mkending_es.rows_for(gname, vram, G["bg1_chr"], L["w"] | {v for _, ws in scr_a for v in ws},
+                                             ES_CREDITS, ES_SCREEN)
+    L["w"] |= es_words
     wa = sorted(L["w"] | {v for _, ws in scr_a for v in ws})
     wb = sorted({v for _, ws in scr_b for v in ws})
     # sprites: piezas de cada spritemap de $8C (x, y, grande, attr | chr)
@@ -208,6 +216,7 @@ for gname, G in GROUPS.items():
             attr = chr_ | (rw(e + 3) & 0xF1FF)
             lst.append((x, y, G["sizes"][1] if xw & 0x8000 else G["sizes"][0], attr))
         pieces[(sm, chr_)] = lst
+    pieces.update(mkending_es.sprites_for(pieces, vram, G["obj"], 0x100))   # (claves (spritemap, chr | 1))
 
     def obj_tile(t):
         base = G["obj"] + (0x1000 if t & 0x100 else 0)
@@ -465,6 +474,9 @@ for gname, G in GROUPS.items():
         assert len(tiles) <= ED_M7_PAT - ED_TILE_BASE, "mkending %s: %d tiles (con modo 7: %d)" % (gname, len(tiles), ED_M7_PAT - ED_TILE_BASE)
     arr("uint8", "kSrc_%s" % n, src)
     arr("uint16", "kSlogan_%s" % n, slogan or [0])
+    if es_rows:
+        arr("uint16", "kEsRows_%s" % n, mkending_es.rows_blob(es_rows))
+        es_groups.append(n)
     arr("uint16", "kKeys_%s" % n, keys or [0])
     arr("uint16", "kRecs_%s" % n, recs or [0])
     C.append("const EdGroup kEd_%s = { kEdTiles_%s, %d, kLutTa_%s, kLutVa_%s, kLutTb_%s, kLutVb_%s, kLutPa_%s, kLutPb_%s, "
@@ -476,6 +488,34 @@ for gname, G in GROUPS.items():
     print("final %s: %d palabras BG1, %d BG2, %d sprites, %d tiles (%d KB), colores %s, juntados %d%s"
           % (gname, len(wa), len(wb), len(pieces), len(tiles), len(tb) // 1024, [len(x) for x in lines], merged,
              ", modo 7 %d KB" % m7_kb[gname] if gname in m7_kb else ""))
+# el español: las filas de cada grupo (en la página; md_ending.c, ed_es_row)
+H += ["/* el español (mkending_es.py): por grupo, los textos ingleses y sus filas en español; g = NULL al final */",
+      "typedef struct { const EdGroup *g; const uint16 *rows; } EdEsRows;", "extern const EdEsRows kEdEsRows[];"]
+C.append("ED_PAGE_ATTR const EdEsRows kEdEsRows[%d] = {" % (len(es_groups) + 1))
+C += ["  { &kEd_%s, kEsRows_%s }," % (n, n) for n in es_groups] + ["  { 0, 0 },", "};"]
 H.append("#endif")
+
+
+def dedup(lines):
+    """las tablas iguales de grupos distintos (LUT vacías, las variantes de los otros finales, las filas en español de
+    los créditos...) quedan una vez: las demás se borran y su nombre pasa a la primera (la página no da para todo)"""
+    import re
+    text = "\n".join(lines)
+    pat = re.compile(r"^ED_PAGE_ATTR static const (\w+) (\w+)\[(\d+)\]([^{]*)\{\n(.*?)\n\};\n", re.S | re.M)
+    first, alias, saved = {}, {}, 0
+    for m in pat.finditer(text + "\n"):
+        key = (m.group(1), m.group(3), m.group(4), m.group(5))
+        if key in first:
+            alias[m.group(2)] = first[key]
+            saved += int(m.group(3)) * (2 if m.group(1) == "uint16" else 1)
+        else:
+            first[key] = m.group(2)
+    text = pat.sub(lambda m: "" if m.group(2) in alias else m.group(0), text + "\n")
+    if alias:
+        text = re.sub(r"\b(%s)\b" % "|".join(map(re.escape, alias)), lambda m: alias[m.group(1)], text)
+    print("final: %d tablas repetidas, %d KB menos" % (len(alias), saved // 1024))
+    return text
+
+
 (OUT / "md_ending_data.h").write_text("\n".join(H) + "\n")
-(OUT / "md_ending_data.c").write_text("\n".join(C) + "\n")
+(OUT / "md_ending_data.c").write_text(dedup(C))

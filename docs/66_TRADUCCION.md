@@ -19,7 +19,7 @@ de arriba, como hace `make_menu_data.py`).
 | Cajas de mensaje (ítems obtenidos, "¿guardar?", MAP DATA, ENERGY RECHARGED, etc.: 28) | mapas de tiles del banco $85 (`kBank85_MsgBox`, msgbox.c) dibujados con la fuente del BG3 | **hecho**: `tools/lang/msgbox_es.txt` (ver abajo) |
 | Pausa: MAP / SAMUS / EQUIPMENT, los nombres de los ítems y de las áreas, START/L/R | tiles y mapas de la ROM (`mkpause.py`) | **hecho**: `tools/lang/pause_es.txt` (ver abajo) |
 | Fin de juego: GAME OVER, FIND THE METROID LARVA!, TRY AGAIN?, YES (RETURN TO GAME), NO (GO TO TITLE) | mapas de menú de la ROM ($81) | **hecho**: `tools/lang/gameover_es.txt` (ver abajo) |
-| Créditos y pantalla final (SEE YOU NEXT MISSION, CLEAR TIME) | mapas de la ROM (`mkending.py`) | nombres del equipo: no se traducen; las frases sí, con la fuente del final |
+| Final: la nave (THE OPERATION WAS..., CLEAR TIME), los créditos y la pantalla final (SEE YOU NEXT MISSION, YOUR RATE FOR...) | sprites y filas de la ROM (`mkending.py`) | **hecho**: `tools/lang/ending_es.txt` (ver abajo); los nombres del equipo no se traducen |
 | "GENESIS DOES..." (debajo del porcentaje) | `mkending.py` (letras grandes) | **no se traduce** (decidido: es el eslogan del comercial) |
 | HUD (energía, misiles: números e íconos) | tiles de la ROM | no tiene palabras |
 | Título (© 1994 Nintendo) | imagen de la ROM | no se traduce |
@@ -34,7 +34,7 @@ de arriba, como hace `make_menu_data.py`).
    (msgbox.c, la pausa, gameover.c, el final, la intro).
 3. Por pantalla, el límite de letras (las cajas de mensaje tienen un ancho fijo; la pausa, recuadros).
 
-Orden acordado: intro (hecha), cajas de mensaje (hechas), pausa (hecha), fin de juego (hecho), final (todo menos "GENESIS DOES..."), mapa de la
+Orden acordado: intro (hecha), cajas de mensaje (hechas), pausa (hecha), fin de juego (hecho), final (hecho; todo menos "GENESIS DOES..."), mapa de la
 partida.
 
 ## El japonés (después)
@@ -118,3 +118,30 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
   ROM no tiene lugar para otra (`kMdRooms`, sus claves y su tabla).
 - Probado en el emulador: muerte con la energía a 0 en la sala de guardado, con el cursor en SÍ y en NO; en inglés no
   cambia (regresión: intro 0, Ceres 487, Zebes 934).
+
+## El final en español (2026-12)
+
+- **El texto**: `tools/lang/ending_es.txt`, `INGLÉS = ESPAÑOL` en tres secciones: `[nave]` (LA OPERACIÓN FUE /
+  COMPLETADA CON ÉXITO / TIEMPO TOTAL), `[creditos]` (los cargos: PRODUCTOR EJECUTIVO, DISEÑO DE FONDOS,
+  PROGRAMACIÓN DEL SISTEMA, AGRADECIMIENTOS ESPECIALES, Y TODO EL EQUIPO DE R&D1...) y `[pantalla]` (HASTA LA PRÓXIMA
+  MISIÓN, PORCENTAJE DE / OBJETOS RECOGIDOS). Los nombres del equipo y "GENESIS DOES..." quedan como están.
+- **Sin tocar la lógica del juego** (`tools/conv/mkending_es.py`, desde `mkending.py`): el texto del final en la
+  Genesis sale de lo que el juego escribe, así que el cambio va en el dibujo.
+  - Filas (créditos y última pantalla, letra chica y grande): por grupo, una tabla en la página del final con las
+    letras de cada texto inglés y su fila en español. `ed_es_row` (md_ending.c, página 24), al convertir una fila de
+    7E:3000: si sus letras son las de un texto (o sus primeras, en los que aparecen letra por letra) pone la fila
+    española con la misma parte del texto, y cada letra toma la paleta de la inglesa que le toca (el brillo de la
+    letra nueva). Un texto centrado queda centrado; si no ("SOUND PROGRAM / AND SOUND EFFECTS"), en su columna.
+  - Sprites (la nave): por cada spritemap con letras, otro en español con la clave (spritemap, chr | 1); `ed_spr` lo
+    busca primero si el idioma es el español. Cada cadena de spritemaps (uno con una letra más que el anterior) es un
+    texto, y el k-ésimo muestra la misma parte del español. "TIEMPO TOTAL" termina donde terminaba "CLEAR TIME"
+    (los números quedan donde estaban).
+  - Las tildes y la Ñ: tiles nuevos en tiles que el grupo no usa (en una copia de la VRAM del SNES). En la letra
+    grande (dos tiles de alto) la tilde va en las dos filas libres de arriba; en la chica (7 filas) la letra pierde
+    una fila repetida y la marca va en la de arriba.
+- **Lugar**: la página 24 se pasaba de 512 KB; `mkending.py` ahora deja una sola vez las tablas iguales de grupos
+  distintos (las LUT vacías, las de los otros finales...): 106 KB menos. En lo común, `missing` (md_engine.c) va
+  `noinline`: gcc la copiaba dentro de `md_post` (4,6 KB menos).
+- Probado en el emulador (`final.sh` sin el SNES, con `g_lang` puesto): la nave, los créditos enteros y la última
+  pantalla; en inglés no cambia. Regresión: intro 0, Ceres 495, Zebes 939 (unos cuadros más comparados: 1 sin ver en
+  vez de 7-9).

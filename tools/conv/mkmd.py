@@ -1240,6 +1240,12 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
         msg_cells += [wv, msg_tiles.index(k)]
     assert len(msg_tiles) <= 256, ("cajas de mensaje: kMsgTiles pasa de 256 (índices de un byte)", len(msg_tiles))
     binfile("kMsgTiles", b"".join(msg_tiles))
+    # índices (1-15) que usa la caja: md_engine.c (mb_map) les busca lugar en la línea 3 de la sala
+    mb_used = 0
+    for k in msg_tiles:
+        for b in k:
+            mb_used |= 1 << (b >> 4) | 1 << (b & 15)
+    Hh.append(f"#define MB_USED 0x{mb_used & 0xFFFE:04X}   /* índices de la línea 3 que usan los tiles de la caja */")
     es = msgbox_es(rom)[0]                  # cajas en español (mkmsges.py), en la página fría como kIntroEs8C
     C.append(f"__attribute__((section(\".bank7\"))) const uint8 kMsgEs[{len(es)}] = {{" + ",".join(str(b) for b in es) + "};")
     Hh.append(f"extern const uint8 kMsgEs[{len(es)}];   /* cajas de mensaje en español (mkmsges.py; msgbox.c), página 7 */")

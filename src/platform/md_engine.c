@@ -716,16 +716,20 @@ static void mb_layout(void) {
   mb_up_spr = 0;
   mb_up_n = 0;
 }
+static void mb_map(uint8 *lut, uint16 *col) __attribute__((noinline, optimize("Os")));
 /* tiles de un sprite al búfer (columna por columna, como los lee el VDP) */
-static void mb_upload_step(void) {
+static void __attribute__((optimize("Os"))) mb_upload_step(void) {
   if (mb_up_spr >= mb_nspr) return;
   MbSpr *m = &mb_spr[mb_up_spr];
   uint16 n = 0;
+  uint8 lut[16];
+  uint16 col[15];
+  mb_map(lut, col);                             /* (los índices de la caja en la línea 3 de la sala) */
   for (uint16 x = 0; x < m->w; x++)
     for (uint16 y = 0; y < m->h; y++) {
-      const uint16 *src = (const uint16 *)(kMsgTiles + mb_cells[(m->row + y) * 32 + m->col + x] * 32);
-      uint16 *d = (uint16 *)(mb_buf + n * 32);
-      for (uint16 i = 0; i < 16; i++) d[i] = src[i];
+      const uint8 *src = kMsgTiles + mb_cells[(m->row + y) * 32 + m->col + x] * 32;
+      uint8 *d = mb_buf + n * 32;
+      for (uint16 i = 0; i < 32; i++) { uint8 b = src[i]; d[i] = (uint8)(lut[b >> 4] << 4 | lut[b & 15]); }
       n++;
     }
   mb_dma_dst = m->tile * 32;
@@ -736,11 +740,54 @@ uint8 mb_ready(uint16 i) { return i < mb_up_spr && !(i + 1 == mb_up_spr && mb_dm
 /* InitializePpuForMessageBoxes: la CGRAM 25 = 0x0BB1 y 26 = 0x001F mientras está la caja: en las líneas de la caja,
    los colores del HUD con esos dos cambiados (MB_SLOT25/26, mkmd.py) */
 static uint16 mb_col[16];
+/* los índices de la caja en la línea 3 de la sala: en las líneas de la caja la línea 3 era la del HUD, y los enemigos
+   que quedaban a los lados (la nave al guardar) salían con esos colores. Ahora cada color de la caja (MB_USED) toma
+   el mismo color de los enemigos si está, si no un lugar libre de la línea 3 (ningún enemigo lo usa; 9-13 no: el
+   rayo) y si no queda ninguno el más parecido. lut: índice de la caja -> índice de la línea 3; col: los 15 colores
+   de las líneas de la caja (los de los enemigos, más los libres con los de la caja). Con el juego parado (la caja)
+   la paleta no cambia: la subida de los tiles y los colores dan lo mismo. */
+uint8 zebes_line3_free(uint16 c);
+static void mb_map(uint8 *lut, uint16 *col) {
+  uint16 hud[15];
+  for (uint16 i = 0; i < 15; i++) hud[i] = cram[49 + i];
+  hud[MB_SLOT25 - 1] = kCram555[0x0BB1];
+  hud[MB_SLOT26 - 1] = kCram555[0x001F];
+  lut[0] = 0;
+  if (!md_zebes || zebes_line3_free(0)) {        /* sin enemigos: en las líneas de la caja, la del HUD (como antes) */
+    for (uint16 i = 0; i < 15; i++) { col[i] = hud[i]; lut[i + 1] = (uint8)(i + 1); }
+    return;
+  }
+  uint16 freem = 0;
+  for (uint16 i = 0; i < 15; i++) {
+    col[i] = zobj_col[i];
+    lut[i + 1] = (uint8)(i + 1);
+    if ((i + 1 < 9 || i + 1 > 13) && zebes_line3_free(i + 1)) freem |= (uint16)(1 << (i + 1));
+  }
+  for (uint16 k = 1; k < 16; k++) {
+    if (!(MB_USED & (1 << k))) continue;
+    uint16 want = hud[k - 1], best = 0xFFFF, bj = 1;
+    for (uint16 j = 1; j < 16; j++) {
+      if (freem & (1 << j)) continue;             /* (libre: todavía sin color) */
+      uint16 v = col[j - 1];
+      int16 dr = (int16)(v & 0xE) - (int16)(want & 0xE), dg = (int16)((v >> 4) & 0xE) - (int16)((want >> 4) & 0xE);
+      int16 db = (int16)((v >> 8) & 0xE) - (int16)((want >> 8) & 0xE);
+      uint16 d = (uint16)(dr * dr + dg * dg + db * db);
+      if (d < best) { best = d; bj = j; }
+    }
+    if (best && freem) {                          /* un lugar libre con el color de la caja */
+      uint16 j = 1;
+      while (!(freem & (1 << j))) j++;
+      freem &= (uint16)~(1 << j);
+      col[j - 1] = want;
+      bj = j;
+    }
+    lut[k] = (uint8)bj;
+  }
+}
 static void mb_cram_override(void) {
   if (!nt_msgbox_active) return;
-  for (uint16 i = 0; i < 15; i++) mb_col[i] = cram[49 + i];
-  mb_col[MB_SLOT25 - 1] = kCram555[0x0BB1];
-  mb_col[MB_SLOT26 - 1] = kCram555[0x001F];
+  uint8 lut[16];
+  mb_map(lut, mb_col);
 }
 /* md_post: los sprites de la caja delante de los de la lista */
 static void md_msgbox_post(void) {

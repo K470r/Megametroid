@@ -1452,6 +1452,10 @@ void zebes_obj_colors_tab(const uint8 *t, uint16 *out) {   /* t: 3 tablas de 32 
 uint8 zebes_cone_slot(uint16 c) {             /* md_cone.c: el color c (1-15) de la línea 3 no es de ningún enemigo */
   return zo && zobj_srcp_of == zo && zobj_srcp[c - 1] == &kZero;
 }
+uint8 zebes_line3_free(uint16 c) {            /* la caja de mensaje (md_engine.c, mb_map): como zebes_cone_slot; con
+                                                c = 0, si la sala no tiene enemigos */
+  return c ? zebes_cone_slot(c) : !zo;
+}
 uint16 md_tint_cram(uint16 c);   /* md_engine.c: con el tinte de la matemática de color */
 void zebes_obj_colors(void) {
   if (!zo) {                                 /* sala sin enemigos: solo el rayo */

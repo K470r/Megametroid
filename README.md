@@ -276,9 +276,12 @@ ya estaban):
 
 25. (Hecho) Estaciones de misiles: lo mismo (PLMs de acceso $84:B6EF/B6F3).
 
-26. Guardar en la nave: salen colores raros en partes de la nave, a la izquierda o a la derecha según qué tan centrada
-    esté la nave en la pantalla. Causa: en las líneas de la caja de mensaje la paleta 3 pasa a los colores del HUD
-    (md_hint_msg), y la nave es un sprite con esa paleta: lo que queda a los lados de la caja sale rosado y verde.
+26. (Hecho) Guardar en la nave: salían colores raros en partes de la nave, a la izquierda o a la derecha según qué
+    tan centrada estuviera. En las líneas de la caja de mensaje la paleta 3 pasaba a los colores del HUD (md_hint_msg),
+    y la nave es un sprite con esa paleta. Ahora la caja usa la paleta 3 de la sala (mb_map): cada color suyo toma el
+    mismo color de los enemigos, o un lugar que ningún enemigo usa, o (si no queda ninguno) el más parecido. En la
+    sala de aterrizaje la nave usa los 15 colores: la flecha y el NO de la caja salen con colores parecidos (el NO
+    verde azulado en vez de azul).
 
 27. (En pausa, a la espera de capturas) HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD
     y la sala. En español no aparece.

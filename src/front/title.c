@@ -490,7 +490,7 @@ void title_run(void)
         if (cur >= g_title_music_frame) music_play(5);      /* (la misma pista no vuelve a empezar) */
         title_cries(cur);                                   /* (una vez por cuadro de la línea de tiempo) */
 
-        if (pressed & (BUTTON_START | BUTTON_A | BUTTON_B | BUTTON_C))
+        if (pressed & (BUTTON_START | BUTTON_A))
         {
             if (cur >= g_title_skip_frame && mode == 0) mode = 3;          /* START en el título */
             else if (mode == 0) mode = 1;                                   /* saltar la intro */

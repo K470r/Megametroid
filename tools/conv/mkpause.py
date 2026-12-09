@@ -51,6 +51,25 @@ VRAM[0:0x4000] = ROM[off(0xB68000):off(0xB68000) + 0x4000]
 VRAM[0x4000:0x6000] = ROM[off(0xB6C000):off(0xB6C000) + 0x2000]
 
 
+def set_px(t, x, y, c):
+    """pinta el píxel (x, y) del tile t de BG (4bpp del SNES) con el color c"""
+    o, m = t * 32, 0x80 >> x
+    for k, at in enumerate((2 * y, 2 * y + 1, 16 + 2 * y, 17 + 2 * y)):
+        VRAM[o + at] = (VRAM[o + at] & ~m) | (m if (c >> k) & 1 else 0)
+
+
+# Botones de abajo de la pausa: en la Genesis el mapa es B y Samus es C (md_main.c), no L y R. Cada letra cruza 4
+# tiles (16x16, solo se usan en esta fila: $B6:E000+0x640); se borra la del SNES y se pinta una de 3x5 en el color 0xC.
+for (tl, tr, bl, br), x0, glyph in (((0x57, 0x58, 0x67, 0x68), 7, ("CC.", "C.C", "CC.", "C.C", "CC.")),
+                                    ((0x5C, 0x5D, 0x6C, 0x87), 6, (".CC", "C..", "C..", "C..", ".CC"))):
+    for y in range(6, 11):
+        for x in range(5, 11):
+            t = (tl if y < 8 else bl) if x < 8 else (tr if y < 8 else br)
+            set_px(t, x & 7, y & 7, 0xE)
+            if x0 <= x < x0 + 3 and glyph[y - 6][x - x0] == "C":
+                set_px(t, x & 7, y & 7, 0xC)
+
+
 def tile_px(t):
     """tile t de BG (0-0x2FF) del SNES (4bpp) -> 8 filas de 8 índices"""
     d = VRAM[t * 32:t * 32 + 32]

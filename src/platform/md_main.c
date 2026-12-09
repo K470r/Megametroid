@@ -153,6 +153,29 @@ static u16 read_joy(void) {
   if (pad & BUTTON_DOWN) s |= SNES_DOWN;
   if (pad & BUTTON_LEFT) s |= SNES_LEFT;
   if (pad & BUTTON_RIGHT) s |= SNES_RIGHT;
+  { extern uint8_t nt_msgbox_active;
+    /* pantallas de menú del juego (el mapa de la partida, el fin de juego y las cajas de mensaje): con los dos mandos,
+       A o START aceptan (A y START del SNES), B vuelve o cancela (B del SNES) y C no hace nada */
+    if (game_state == 5 || game_state == 26 || nt_msgbox_active) {
+      if (pad & BUTTON_A) s |= SNES_A;
+      if (pad & BUTTON_B) s |= SNES_B;
+      if (pad & BUTTON_START) s |= SNES_START;
+      if (six && (pad & BUTTON_MODE)) s |= SNES_SELECT;
+      start_frames = (pad & BUTTON_START) ? START_HOLD : 0;   /* (al volver al juego, START todavía apretado: nada) */
+      start_used = 0;
+      return s;
+    }
+    /* pausa: A pone o quita (A del SNES), B al mapa y C al equipo (L y R del SNES), START sale */
+    if (game_state >= 12 && game_state <= 16) {
+      if (pad & BUTTON_A) s |= SNES_A;
+      if (pad & BUTTON_B) s |= SNES_L;
+      if (pad & BUTTON_C) s |= SNES_R;
+      if (pad & BUTTON_START) s |= SNES_START;
+      start_frames = (pad & BUTTON_START) ? START_HOLD : 0;
+      start_used = 0;
+      return s;
+    }
+  }
   if (six) {
     if (pad & BUTTON_B) s |= SNES_A;
     if (pad & BUTTON_A) s |= SNES_B;
@@ -163,13 +186,6 @@ static u16 read_joy(void) {
     if (pad & BUTTON_MODE) s |= SNES_SELECT;
     if (pad & BUTTON_START) s |= SNES_START;
     start_frames = 0;
-    start_used = 0;
-  } else if (game_state >= 12 && game_state <= 16) {   /* pausa: L y R para pasar del mapa al equipo */
-    if (pad & BUTTON_A) s |= SNES_L;
-    if (pad & BUTTON_B) s |= SNES_R;
-    if (pad & BUTTON_C) s |= SNES_A;
-    if (pad & BUTTON_START) s |= SNES_START;
-    start_frames = (pad & BUTTON_START) ? START_HOLD : 0;   /* (al volver al juego, START todavía apretado: nada) */
     start_used = 0;
   } else {
     if (pad & BUTTON_C) s |= SNES_A;

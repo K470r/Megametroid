@@ -249,8 +249,8 @@ ya estaban):
     partida, el fin de juego y las cajas de mensaje se acepta con A o START y se vuelve con B; C no hace nada. En la
     pausa A pone o quita, B va al mapa, C al equipo y START sale; los botones de abajo de la pausa muestran B y C. Las
     cajas de los ítems muestran el ícono de disparo (en vez de X) y A para correr; la pantalla de controles muestra el
-    ícono junto a SHOOT y la línea de la pausa. Queda: las cajas de las armas todavía dicen SELECT (en la Genesis es
-    MODE con 6 botones y START corto con 3).
+    ícono junto a SHOOT y la línea de la pausa. Las cajas de las armas siguen diciendo SELECT: se deja así (se lee
+    como "seleccionar", no como el nombre del botón).
 
 20. (Hecho) Espacio en la ROM: las copias de los bancos del SNES ya van recortadas
     ([docs/68](docs/68_RECORTE_BANCOS.md)); la parte común (los primeros 3 MB) sigue casi llena y lo nuevo va en las
@@ -261,6 +261,24 @@ ya estaban):
     primera página y el diario) y a algunos letreros de las cinemáticas (la huida de Ceres, la bomba de Mother Brain),
     con los caracteres de la fuente de la ROM. Falta portar ese camino (`japanese_text_flag`, intro.c) y convertir sus
     caracteres ([docs/66](docs/66_TRADUCCION.md)).
+
+**Errores encontrados al jugar (2026-12, por validar):**
+
+22. Estaciones de guardado: en algunas se pierde la animación dentro de la cápsula (por ejemplo en las de Norfair
+    con calor). Revisar todas.
+
+23. Estaciones de mapa: el brazo de Samus no conecta con la estación.
+
+24. Estaciones de energía: el brazo de Samus no conecta con la estación.
+
+25. Estaciones de misiles: el brazo de Samus no conecta con la estación.
+
+26. Guardar en la nave: salen colores raros en partes de la nave, a la izquierda o a la derecha según qué tan centrada
+    esté la nave en la pantalla.
+
+27. HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD y la sala (mejor que no esté).
+
+28. Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de contorno (mejor que no estén).
 
 ## Las escenas en modo 7
 

@@ -292,8 +292,10 @@ ES_GLYPHS = {   # relleno (color 1) de cada marca; el borde (color 3) se agrega 
 ES_ACC = {"Á": ("A", ES_ACUTE), "É": ("E", ES_ACUTE), "Í": ("I", ES_ACUTE), "Ó": ("O", ES_ACUTE),
           "Ú": ("U", ES_ACUTE), "Ñ": ("N", ES_TILDE), "Ü": ("U", ES_DIAER)}
 ES_CHARS8 = [chr(65 + k) for k in range(26)] + [str(d) for d in range(10)] + list(".,.':!")   # objetos $8C:D685 + 6k
-ES_PAGES = ["page1", "page2", "page3", "page4", "page5"]
-ES_PAGE_LISTS = [0xC383, 0xC797, 0xCB45, 0xCE33, 0xD15D]   # (CinematicBgObjectDef $8B:CF3F...: su lista en $8C)
+ES_PAGES = ["page1", "page2", "page3", "page4", "page5", "ceres"]
+ES_PAGE_LISTS = [0xC383, 0xC797, 0xCB45, 0xCE33, 0xD15D,   # (CinematicBgObjectDef $8B:CF3F...: su lista en $8C)
+                 0xD511]                                     # "CERES STATION WAS UNDER ATTACK!!" ($8B:CF5D)
+ES_PAGE_SLOT = [1, 2, 3, 4, 5, 7]                            # palabra de kIntroEs8C con su lista (la 6: el mapa)
 COLD_PAGE = 7                                     # página fría del SSF2 (mkdata.py: COLD_PAGE; intro.c la lee así)
 
 
@@ -344,7 +346,8 @@ def parse_intro_es(path):
 
 def intro_es(rom, vr_capt, usage):
     """kIntroEs8C (bytes en el orden del SNES, direcciones 'virtuales' de $8C por debajo de $8000; intro.c): palabra 1-5
-    la lista de cada página del diario (0: en inglés), 6 el mapa de BG3 de la primera página (0: en inglés); después
+    la lista de cada página del diario (0: en inglés), 6 el mapa de BG3 de la primera página (0: en inglés), 7 la
+    lista de "CERES STATION WAS UNDER ATTACK!!"; después
     los objetos de las letras nuevas, las listas y el mapa. Agrega a usage las palabras de los tiles nuevos."""
     pages = parse_intro_es(Path(__file__).resolve().parents[1] / "lang" / "intro_es.txt")
     w = rom.w
@@ -367,6 +370,10 @@ def intro_es(rom, vr_capt, usage):
     a_attrs = {e & ~0x3FF for e in usage["TEXT"]["bgA"] if (e & 0x3FF) == (word_of["A"] & 0x3FF)}
     for t in ES_GLYPHS:
         usage["TEXT"]["bgA"] += [a | t for a in a_attrs]
+    # y las letras que usa el español (alguna puede no estar en el inglés: la J de "DEJÉ" no se veía)
+    used = {ch for name in ES_PAGES for ln in pages.get(name) or () for ch in ln if ch in word_of}
+    for ch in sorted(used):
+        usage["TEXT"]["bgA"] += [a | (word_of[ch] & 0x3FF) for a in a_attrs]
     # páginas del diario
     for pi, name in enumerate(ES_PAGES):
         lines = pages.get(name)
@@ -379,12 +386,16 @@ def intro_es(rom, vr_capt, usage):
         head += [1, w(p + 2), 0xD683]; p += 6
         while not (w(p) & 0x8000):
             p += 6
-        while True:                                                  # instrucciones del final (sin argumentos)
-            v = w(p); tail.append(v); p += 2
-            if v == 0x9698:
-                break
-            assert len(tail) < 4, f"{name}: fin de lista inesperado"
-        data[1 + pi] = here()
+        while True:          # el final, tal cual: instrucciones (sin argumentos) y entradas (borrar el texto) hasta 9698
+            v = w(p)
+            if v & 0x8000:
+                tail.append(v); p += 2
+                if v == 0x9698:
+                    break
+            else:
+                tail += [v, w(p + 2), w(p + 4)]; p += 6
+            assert len(tail) < 16, f"{name}: fin de lista inesperado"
+        data[ES_PAGE_SLOT[pi]] = here()
         data += head
         for li, ln in enumerate(lines):
             row = 4 + 2 * li

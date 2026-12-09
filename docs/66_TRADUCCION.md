@@ -61,6 +61,11 @@ completo. El japonés del SNES (`japanese_text_flag`) solo agrega subtítulos: l
 - **La primera página** ("EL ÚLTIMO METROID..."): el mapa de BG3 inicial en español (fuente de 8x16), en
   `kIntroEs8C`; `IntroGfx` (md_intro.c) lo copia en vez del de la ROM. Las letras con tilde tienen su propia mitad de
   arriba con la marca en las 2 líneas vacías.
+- **"CERES STATION WAS UNDER ATTACK!!"** (después del diario, `[ceres]`): su lista ($8C:D511) tiene el formato de
+  las páginas; va en la palabra 7 de `kIntroEs8C` (la 6 es el mapa) y `IntroLangList` la cambia igual. El final de
+  la lista (borrar el texto, más instrucciones) se copia tal cual. (2026-12)
+- Las letras que el español usa y el inglés del diario no (la J de "DEJÉ" no se veía) se agregan a las tablas del
+  grupo TEXT (solo las que se usan: la página 19 está justa).
 - En inglés la intro no cambia (regresión: 0 distintos).
 
 ## Las cajas de mensaje en español (2026-12)

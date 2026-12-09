@@ -146,7 +146,8 @@ normal (`out/rom.bin`) en un emulador.
 
 ## Estado del port
 
-**Anda:**
+### Anda
+
 - Encendido (logo), título con su música y los chillidos del bebé metroide.
 - Menú de partidas con las tres ranuras (energía, tanques y tiempo), copiar y borrar partidas, opciones, y el idioma
   (inglés o español) guardado en la SRAM ([docs/65](docs/65_PARTIDAS.md)).
@@ -171,30 +172,42 @@ normal (`out/rom.bin`) en un emulador.
 - Tamaño de la ROM ([docs/48](docs/48_TAMANO_ROM.md)): los tiles de las salas van comprimidos y se descomprimen en
   la transición de puerta.
 
-**Falta.** Para poder terminarlo (bloqueos):
+### Falta
+
+**Para poder terminarlo (bloqueos):**
+
 1. (Hecho) El visor de pruebas ya no está en la ROM normal (solo en las de prueba y en el PC); con él Samus no perdía
    energía. Y al cargar una partida Samus ya recibe el control después de la fanfarria (`Samus_Func16`).
+
 2. Jugar el juego entero de principio a fin, con las salidas secretas y los atajos: hasta ahora se probó por partes
    (sala por sala contra el SNES, cada jefe, la huida con saltos de sala).
+
 3. (Hecho) El destello de cristal (crystal flash, [docs/69](docs/69_DESTELLO_CRISTAL.md)): igual al SNES en la lógica;
    Samus dentro de la burbuja sale con otros colores (el SNES la mezcla). Con 6 botones: abajo + C + Z + Y; con 3
    botones: abajo + A + B + C (solo con una bomba de poder puesta; cómo se hace, en docs/69).
 
-Funcionan, pero no se ven igual que en el SNES:
+**Funcionan, pero no se ven igual que en el SNES:**
+
 4. (Hecho) Mother Brain: el tanque de vidrio, el cerebro magenta, los colores del hiperrayo en la huida y la bebé
    (ya no desaparece ni sale con tiles a medio subir: docs/59).
+
 5. (Hecho) Los cadáveres que se pudren (docs/59): el Torizo muerto, los de la sala de la bebé y el cerebro de Mother
    Brain se deshacen como en el SNES. Queda: el sidehopper que la bebé chupa sale verdoso (el SNES: gris).
-6. (Hecho) La huida: el cielo del aterrizaje de un solo color (el SNES: nubes moradas); los colores de la alarma de Tourian.
-   Probado en el MiSTer (2026-11-25): el cielo de la llegada mucho mejor. Queda para más adelante: las montañas del fondo
-   del aterrizaje, que todavía no se parecen tanto a las del SNES.
-7. (Hecho) El mapa de la partida: adentro del cuadrado la cuadrícula del mapa (el SNES también muestra el marco); la cuadrícula con el color del SNES; el cuadrado se abre a la velocidad del SNES (docs/67).
+
+6. (Hecho) La huida: el cielo del aterrizaje de un solo color (el SNES: nubes moradas); los colores de la alarma de
+   Tourian. Probado en el MiSTer (2026-11-25): el cielo de la llegada mucho mejor. Queda para más adelante: las
+   montañas del fondo del aterrizaje, que todavía no se parecen tanto a las del SNES.
+
+7. (Hecho) El mapa de la partida: adentro del cuadrado la cuadrícula del mapa (el SNES también muestra el marco); la
+   cuadrícula con el color del SNES; el cuadrado se abre a la velocidad del SNES (docs/67).
+
 8. (Hecho) Kraid: las uñas ya coinciden con el SNES también con Kraid grande (fuera de la sala el nivel tiene lo que el
     SNES deja en su búfer; en la Genesis, además, faltaban prototipos y un `uint8` devuelto se leía con basura arriba);
     los misiles, el polvo, las explosiones y las rocas con sus colores (la paleta de inicio de Kraid pisaba las de los
     sprites); sus piezas con la línea de su cuerpo; la plataforma de la panza, verde como en el SNES. Draygon: el cuerpo
     ya no se ve donde el SNES lo esconde (el HDMA del agua, por línea) y la puerta tiene su color. Queda un detalle de
     color (docs/59): en la sala de Kraid los grises de los objetos en un solo gris (el cuerpo del misil, más claro).
+
 9. Rendimiento ([docs/44](docs/44_OPTIMIZACION.md)): medido en las 255 salas (`tools/perf/salas/todas.sh`): 8256 ->
    8029 cuadros perdidos de 153 000 (el Torizo que se pudre 393 -> 246, Crocomire 293 -> 214). La sobrecarga es pareja y
    repartida en muchas funciones: va por tandas. La bajada de la nave en la llegada, ~16 cuadros más con el cielo nuevo
@@ -202,34 +215,48 @@ Funcionan, pero no se ven igual que en el SNES:
    cuadro anterior mientras se sube el nuevo: faltan la mitad o menos (docs/59). Espacio ([docs/48](docs/48_TAMANO_ROM.md)):
    fondos del BG2 comprimidos, BTS, capa 2 y registros de sprites sin repetir, y el sonido en las páginas que quedan
    libres: **la ROM pasa de 16 MB a 14,4 MB**.
+
 10. La niebla sin la forma de las nubes y la neblina con un color medio en vez del degradado.
 
-Traducción al español ([docs/66](docs/66_TRADUCCION.md); el menú, las opciones y copiar/borrar partidas ya están):
+**Traducción al español** (completa; [docs/66](docs/66_TRADUCCION.md); el menú, las opciones y copiar/borrar partidas
+ya estaban):
+
 11. (Hecho) La intro: `tools/lang/intro_es.txt` ([docs/66](docs/66_TRADUCCION.md)); las voces siguen en inglés.
+
 12. (Hecho) Las cajas de mensaje: `tools/lang/msgbox_es.txt` ([docs/66](docs/66_TRADUCCION.md)).
+
 13. (Hecho) La pausa: `tools/lang/pause_es.txt` ([docs/66](docs/66_TRADUCCION.md)); los nombres de las áreas, también
     en el mapa de la partida.
+
 14. (Hecho) El fin de juego: `tools/lang/gameover_es.txt` ([docs/66](docs/66_TRADUCCION.md)); el mismo menú al morir,
     al acabarse el tiempo en Ceres y en la huida de Zebes.
+
 15. (Hecho) El final: `tools/lang/ending_es.txt` ([docs/66](docs/66_TRADUCCION.md)): la nave, los cargos de los créditos
     y la última pantalla. "GENESIS DOES..." queda en inglés (el eslogan del comercial).
+
 16. (Hecho) El mapa de la partida (PLANETA ZEBES, NAVE HUNDIDA, MOVER / MAPA, JUGAR, VOLVER), "SPACE COLONY" al
     llegar a Ceres (COLONIA ESPACIAL), "PLANET ZEBES" en el viaje a Zebes (PLANETA ZEBES) y los textos de las
     huidas de Ceres y de Zebes (`tools/lang/huida_es.txt`) ([docs/66](docs/66_TRADUCCION.md)).
 
-Extras futuros:
+**Extras futuros:**
+
 17. La música en CD (Mega CD, modo 1): si hay Mega CD y el disco de MegaMetroid, la música sale del CD; si no, la del
     cartucho ([docs/48](docs/48_TAMANO_ROM.md)).
+
 18. Los instrumentos ajustados a oído (el eco del SNES no existe en la Genesis).
+
 19. (Hecho) Los botones como en la Genesis, con el mando de 3 y el de 6 botones: en el título, los menús, el mapa de la
     partida, el fin de juego y las cajas de mensaje se acepta con A o START y se vuelve con B; C no hace nada. En la
     pausa A pone o quita, B va al mapa, C al equipo y START sale; los botones de abajo de la pausa muestran B y C. Las
     cajas de los ítems muestran el ícono de disparo (en vez de X) y A para correr; la pantalla de controles muestra el
     ícono junto a SHOOT y la línea de la pausa. Queda: las cajas de las armas todavía dicen SELECT (en la Genesis es
     MODE con 6 botones y START corto con 3).
-20. Espacio en la ROM: las copias de los bancos del SNES ya van recortadas ([docs/68](docs/68_RECORTE_BANCOS.md)); la
-    parte común (los primeros 3 MB) sigue casi llena y lo nuevo va en las páginas del SSF2.
-21. El japonés del original (decidido: después de terminar el español): una sola ROM con tres idiomas, ENGLISH /
+
+20. (Hecho) Espacio en la ROM: las copias de los bancos del SNES ya van recortadas
+    ([docs/68](docs/68_RECORTE_BANCOS.md)); la parte común (los primeros 3 MB) sigue casi llena y lo nuevo va en las
+    páginas del SSF2.
+
+21. El japonés del original (lo siguiente: el español ya está terminado): una sola ROM con tres idiomas, ENGLISH /
     SPANISH / JAPANESE TEXT. En el SNES el japonés no traduce el juego: agrega subtítulos en japonés a la intro (la
     primera página y el diario) y a algunos letreros de las cinemáticas (la huida de Ceres, la bomba de Mother Brain),
     con los caracteres de la fuente de la ROM. Falta portar ese camino (`japanese_text_flag`, intro.c) y convertir sus

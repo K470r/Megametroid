@@ -62,7 +62,7 @@ class IdxCol(tuple):
 
 
 FINE_WPAR, FINE_WPERP = 0.3, 1.0
-FINE_NEUTRAL, FINE_WC, FINE_KEEP = 0.04, 0.3, 0.5
+FINE_NEUTRAL, FINE_WC, FINE_KEEP, FINE_NCMAX = 0.03, 0.05, 0.5, 0.055
 
 
 def cram_fine_table():
@@ -95,10 +95,12 @@ def cram_fine_table():
     ok = ca > 0.004
     ua = np.where(ok, oa / np.where(ok, ca, 1), 0)
     ub = np.where(ok, ob / np.where(ok, ca, 1), 0)
-    # (casi neutros, croma < FINE_NEUTRAL: solo grises y sus vecinos de un nivel: azulado (b+1) y marrón/oliva (r+1 g+1),
-    # por brillo y croma (peso FINE_WC); con la regla del matiz, en un gris la dirección del croma es casi ruido y salían
-    # verdes azulados donde el SNES es gris. Probados: los verdes ponían verdes las montañas del fondo y el lila,
-    # rosada la franja de arriba)
+    # (casi neutros, croma < FINE_NEUTRAL: los colores de la Genesis a un nivel del gris (sin canales a más de un
+    # nivel entre sí) con poco croma (FINE_NCMAX) y del matiz del SNES -o grises-, sobre todo por el brillo (FINE_WC
+    # chico). Las franjas de nubes y las montañas van de a 8 en el SNES, menos de un nivel del DAC: así cada una toma
+    # el vecino de brillo más parecido y no todas el mismo gris -azuladas y grises con lluvia, pardas y grises después
+    # de las bombas de poder-. Antes: solo grises, azulados y olivas, y croma 0.04: las rocas verde azuladas oscuras,
+    # (8, 41, 41), salían oliva. Probados: croma 0.09 en los oscuros ponía rojas las montañas; 0.08, lilas las franjas)
     neutral = ca < FINE_NEUTRAL
     best, bcost = np.zeros(32768, np.uint8), np.full(32768, np.inf)
     for dr in (-1, 0, 1):
@@ -110,11 +112,14 @@ def cram_fine_table():
                 da, db_ = e[:, 1] - oa, e[:, 2] - ob
                 par = da * ua + db_ * ub
                 cost = (e[:, 0] - oL) ** 2 + FINE_WPAR * par ** 2 + FINE_WPERP * (da ** 2 + db_ ** 2 - par ** 2)
-                fam = (tr == tb) & (tg == tb) | (tr == tg) & (tb == tr + 1) | (tr == tg) & (tb == tr - 1)
+                ec = np.hypot(e[:, 1], e[:, 2])
+                spread = np.maximum(np.maximum(tr, tg), tb) - np.minimum(np.minimum(tr, tg), tb)
+                fam = (spread <= 1) & (ec <= FINE_NCMAX) & \
+                    ((ec <= 0.01) | (ca > 0.004) & (e[:, 1] * oa + e[:, 2] * ob >= 0.5 * ec * ca))
                 cost_n = (e[:, 0] - oL) ** 2 + FINE_WC * (da ** 2 + db_ ** 2)
-                cost = np.where(neutral, np.where(fam, cost_n, np.inf), cost)
                 if (dr, dg, db) == (0, 0, 0):         # (el más cercano gana si la mejora no es clara)
                     cost = cost * FINE_KEEP
+                cost = np.where(neutral, np.where(fam, cost_n, np.inf), cost)
                 cost = np.where(valid, cost, np.inf)
                 better = cost < bcost - 1e-12
                 bcost = np.where(better, cost, bcost)
@@ -125,10 +130,33 @@ def cram_fine_table():
     return bytes(best)
 
 
+_FINE = None
+
+
+def fine_table():
+    global _FINE
+    if _FINE is None:
+        _FINE = cram_fine_table()
+    return _FINE
+
+
 def tdist(a, b):
     """distancia entre dos colores de la Genesis: con efectos de paleta (IdxCol de palfx_traj), el promedio en los
     PALFX_FRAMES cuadros (un índice negro al cargar que el cielo de la lluvia pone gris casi siempre no se junta con
     el negro fijo; un destello corto pesa poco)"""
+    if isinstance(a, SkyCol) and isinstance(b, SkyCol):   # (x SKY_AMP: en la consola cada franja sale un nivel
+        # del DAC aparte, kCramFine; no se juntan antes que el resto. Con el efecto de paleta -los relámpagos de la
+        # lluvia-, el promedio en los cuadros, como abajo)
+        ev = sorted([(f, 0, x) for f, x in a.tr] + [(f, 1, x) for f, x in b.tr]) + [(PALFX_FRAMES, 2, None)]
+        ca, cb, tot, f0 = a.s, b.s, 0.0, 0
+        for f, w, x in ev:
+            tot += (f - f0) * snes_dist(ca, cb)
+            f0 = f
+            if w == 0:
+                ca = x
+            elif w == 1:
+                cb = x
+        return SKY_AMP * tot / PALFX_FRAMES
     ta, tb = getattr(a, "k", None), getattr(b, "k", None)
     ta = ta if isinstance(ta, tuple) else ()
     tb = tb if isinstance(tb, tuple) else ()
@@ -145,6 +173,39 @@ def tdist(a, b):
         elif w == 1:
             cb = g
     return tot / PALFX_FRAMES
+
+
+class SkyCol(tuple):
+    """color de la Genesis de un índice del cielo de la superficie (kCramFine): en la consola sale de su color del SNES
+    (con la bruma de la lluvia o el tinte), no del de la carga; dos índices del cielo comparten lugar solo si son del
+    mismo color del SNES (s), y su distancia es la del SNES (tdist): las franjas de nubes, a ~8 de distancia, se juntan
+    solo si no hay lugar"""
+    def __new__(cls, g, s, tr=()):
+        o = tuple.__new__(cls, g)
+        o.s, o.tr = s, tr                         # (tr: la trayectoria del efecto de paleta, en colores del SNES)
+        return o
+
+    def __eq__(self, o):
+        return type(o) is SkyCol and o.s == self.s and o.tr == self.tr
+
+    def __ne__(self, o):
+        return not self.__eq__(o)
+
+    def __hash__(self):
+        return hash(('cielo', self.s, self.tr))
+
+
+SKY_AMP = 8
+
+
+def snes_dist(a, b):
+    """color_dist con los colores del SNES (BGR555) sin redondear al DAC"""
+    to8 = lambda v: (v << 3) | (v >> 2)
+    ra = [to8((a >> (5 * i)) & 31) for i in range(3)]
+    rb = [to8((b >> (5 * i)) & 31) for i in range(3)]
+    rm = (ra[0] + rb[0]) / 2
+    dr, dg, db = ra[0] - rb[0], ra[1] - rb[1], ra[2] - rb[2]
+    return ((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db) ** 0.5
 
 
 class LiveCol(tuple):
@@ -694,16 +755,30 @@ def convert(gs, blocks, bg2=None, vram=None, anim=None, items=None, max_pals=Non
                 q_.append((f_, g_))
         fxk[i_] = tuple(q_)
 
+    # el cielo de la superficie: sus índices van con kCramFine (fine_fix, md_engine.c), así que su color es el de la
+    # tabla y no el más cercano. Si no, los grises de las franjas, que redondean al mismo nivel del DAC, se juntaban en
+    # un lugar y fine_fix ya no los podía separar (el cielo liso, sin las franjas que se mueven)
+    sky_idx = set()
+    if bg2 and sky:
+        for e in bg2:
+            t, p = e & 0x3FF, (e >> 10) & 7
+            sky_idx |= {p * 16 + int(c) for c in np.unique(px(t)) if c}
+
     def gc(p, c):
         k = (p, c)
         if k not in gcol:
             g = snes_to_genesis(pal[p * 16 + c], COLOR_MODE)
+            if p * 16 + c in sky_idx:
+                d = fine_table()[pal[p * 16 + c] & 0x7FFF]
+                g = (g[0] + (d & 3) - 1, g[1] + ((d >> 2) & 3) - 1, g[2] + ((d >> 4) & 3) - 1)
             i_ = p * 16 + c
             # (fx_traj, palfx_traj: los índices que cambian los efectos de paleta del estado van con su trayectoria:
             # comparten lugar solo con otro de igual color que cambie igual; en la huida de Tourian la alarma pone
             # rojos los de la paleta 3 y no los azules de la 0 que al cargar eran del mismo color)
             # (solo si en la Genesis cambia: un efecto que no sale del nivel del DAC del color de la carga no separa)
-            gcol[k] = IdxCol(g, fxk[i_]) if i_ in fxk and any(g_ != g for _, g_ in fxk[i_]) \
+            gcol[k] = SkyCol(g, pal[i_] & 0x7FFF, tuple((f_, x_ & 0x7FFF) for f_, x_ in (fx_traj or {}).get(i_, ()))) \
+                if i_ in sky_idx and p not in live else \
+                IdxCol(g, fxk[i_]) if i_ in fxk and any(g_ != g for _, g_ in fxk[i_]) \
                 else LiveCol(g) if p in live else g
         return gcol[k]
     combos = {}
@@ -746,13 +821,16 @@ def convert(gs, blocks, bg2=None, vram=None, anim=None, items=None, max_pals=Non
                         g = gc(p, int(c))
                         cw[g] = cw.get(g, 0) + u * int((a == c).sum())
         if bg2 and sky:                                   # el cielo de la superficie (se ve siempre: cada celda una vez;
-            for e in bg2:                                 # sus franjas no se juntan antes que lo que casi no se ve)
+            # sus franjas no se juntan antes que lo que casi no se ve). Con el peso de lo que se ve: detrás de cada
+            # pantalla de la sala, ~la mitad de la imagen (los bloques cuentan por sus usos; el cielo se repite)
+            sk_f = max(1.0, 2.0 * sum(usage.get(mt, 0) for mt in blocks) / max(1, len(bg2)))
+            for e in bg2:
                 t, p = e & 0x3FF, (e >> 10) & 7
                 a = px(t)
                 for c in np.unique(a):
                     if c:
                         g = gc(p, int(c))
-                        cw[g] = cw.get(g, 0) + int((a == c).sum())
+                        cw[g] = cw.get(g, 0) + sk_f * int((a == c).sum())
         if bg2 and nbg2 is not None:                      # y los del cuerpo del jefe (cada tile, como un bloque visto)
             for e in bg2[nbg2:]:
                 t, p = e & 0x3FF, (e >> 10) & 7
@@ -771,7 +849,7 @@ def convert(gs, blocks, bg2=None, vram=None, anim=None, items=None, max_pals=Non
     if not side and fxk:                          # (los que cambian con los efectos de paleta, IdxCol, se juntan
         # primero entre ellos: juntado con uno fijo, el lugar sigue al que cambia; en la huida del aterrizaje el negro
         # de las rocas de la cueva salía morado, con el cielo)
-        side = {c: 1 if isinstance(c, IdxCol) else 2 for cs in combos.values() for c in cs}
+        side = {c: 1 if isinstance(c, IdxCol) or getattr(c, "tr", ()) else 2 for cs in combos.values() for c in cs}
     keep_set = {c for c in set().union(*combos.values()) if gen_to_rgb(c) in keep_cols} if keep_cols else set()
     if vis is not None:                           # (VIS_ROOMS: las estatuas, líneas 6-7, no se juntan con la sala)
         st_ = set().union(*[cs for (t, p), cs in combos.items() if p >= 6] or [set()])
@@ -2350,7 +2428,7 @@ def main():
                 f'{{ {", ".join(map(str, cnt))} }}, kZW{i}_mcells }}')
     C.append(f'const ZebesWall kZebesWall[{max(1, len(walls))}] = {{' +
              (', '.join(wall_c(i, ow) for i, ow in walls) or '{ 0xFFFF, 0, 0, 0 }') + '};')
-    fine = cram_fine_table()
+    fine = fine_table()
     C.append('NT_BANK(7) const uint8 kCramFine[32768] = {' + ','.join(str(x) for x in fine) + '};')
     H.append(f'extern const ZebesGfx kZebesGfx[{len(entries)}];')
     C.append(f'const ZebesGfx kZebesGfx[{len(entries)}] = {{')

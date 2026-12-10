@@ -300,7 +300,20 @@ ya estaban):
 
 32. Sala 975C: la tapa de la puerta sale parda en vez de azul.
 
-33. Sala de aterrizaje (91F8): el cielo de la Genesis no tiene las franjas de nubes del SNES (se ve liso).
+33. (Hecho) Sala de aterrizaje (91F8): el cielo de la Genesis no tenía las franjas de nubes del SNES (se veía liso) y
+    las rocas verde azuladas salían oliva. Dos causas: al convertir, los grises de las franjas (a 8 de distancia en el
+    SNES, menos de un nivel del DAC) se juntaban en un lugar de la paleta, y la tabla del cielo (`kCramFine`) los
+    llevaba todos al mismo gris. Ahora cada índice del cielo tiene su lugar (mkzebes, `SkyCol`) y la tabla elige, por
+    brillo, vecinos del matiz del SNES: franjas azuladas y grises con lluvia, pardas y grises después de las bombas de
+    poder; las montañas del fondo tienen más tonos. Las franjas ya se movían por separado (scroll por línea: el
+    paralaje del SNES); con colores distintos se ve. Los estados de la sala (el decomp, $8F:E5D2): huida (evento 0x0E),
+    con bombas de poder (sin lluvia, cielo despejado), Zebes despierto (evento 0) y el de la llegada; los tres primeros
+    de la superficie usan la misma tabla.
+
+34. (Hecho) Lluvia: como en el decomp (HdmaobjPreInstr_RainBg3Scroll), las motas bajan 6 píxeles por cuadro y van de
+    lado con el viento que se elige al entrar (bg3_xpos y bg3_ypos); 32 grupos de motas en vez de 16, del color de la
+    mota más el cielo (en el SNES el BG3 se suma a la sala; antes casi no se veían). El SNES tiene ~1600 motas; con
+    sprites, cada una más cuesta cuadros en esa sala (medido en docs/59 y md_engine.c).
 
 ## Las escenas en modo 7
 

@@ -427,14 +427,8 @@ static void lq_tables(int16 ar, int16 ag, int16 ab, uint8 *t) {   /* (kLqExt: ca
   const uint8 *r = kLqExt + 128 + lq_clip(ar), *g = kLqExt + 384 + lq_clip(ag), *b = kLqExt + 640 + lq_clip(ab);
   for (uint16 v = 0; v < 32; v++) { t[v] = r[v]; t[32 + v] = g[v]; t[64 + v] = b[v]; }
 }
-static int8 lq_last[3] = { 127, 0, 0 };
 uint16 md_fine_col(uint16 c);
-static __attribute__((noinline, optimize("Os"))) uint16 lq_fine(uint16 c) {               /* el cielo (md_fine_mask) con la bruma de la lluvia: kCramFine sobre el
-                                                   color sumado (con la tabla del líquido, el gris más cercano: liso) */
-  int16 r = (int16)(c & 31) + lq_last[0], g = (int16)((c >> 5) & 31) + lq_last[1], b = (int16)((c >> 10) & 31) + lq_last[2];
-  r = r < 0 ? 0 : r > 31 ? 31 : r; g = g < 0 ? 0 : g > 31 ? 31 : g; b = b < 0 ? 0 : b > 31 ? 31 : b;
-  return md_fine_col((uint16)(r | g << 5 | b << 10));
-}
+static uint16 lq_fine(uint16 c);
 static __attribute__((noinline, optimize("Os"))) void lq_palette(const uint8 *t, uint16 *out) {   /* las 64: con el color sumado (tabla t) */
   const uint8 *pbb = (const uint8 *)palette_buffer;
   for (uint16 i = 0; i < 48; i++) {
@@ -489,6 +483,13 @@ static void lq_partial(const uint8 *t, const uint8 *u, uint16 *col, uint16 *cols
     zebes_obj_colors_tab(t, col + 49);
     zebes_obj_colors_tab(u, cols + 49);
   }
+}
+static int8 lq_last[3] = { 127, 0, 0 };
+static __attribute__((noinline, optimize("Os"))) uint16 lq_fine(uint16 c) {               /* el cielo (md_fine_mask) con la bruma de la lluvia: kCramFine sobre el
+                                                   color sumado (con la tabla del líquido, el gris más cercano: liso) */
+  int16 r = (int16)(c & 31) + lq_last[0], g = (int16)((c >> 5) & 31) + lq_last[1], b = (int16)((c >> 10) & 31) + lq_last[2];
+  r = r < 0 ? 0 : r > 31 ? 31 : r; g = g < 0 ? 0 : g > 31 ? 31 : g; b = b < 0 ? 0 : b > 31 ? 31 : b;
+  return md_fine_col((uint16)(r | g << 5 | b << 10));
 }
 static void lq_prepare(void) {
   lq_on = 0;

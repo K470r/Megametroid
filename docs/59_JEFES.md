@@ -158,6 +158,12 @@ Ojo: el patrón de prueba no llega a cada fase de cada pelea (Mother Brain, sobr
    no hay (la nave los usa todos), el más parecido de la CRAM (como el gancho), buscado como mucho cada 16 cuadros.
    Sin la bruma (suma G+1 B+2: casi nada en la Genesis, y en esa sala la paleta cambia casi cada cuadro: atrasaba).
    La regresión de Ceres y Zebes se aprobó de nuevo (la llegada a Zebes ahora tiene lluvia: comparada imagen a imagen).
+   2026-12-10: como el decomp, el dibujo se mueve con `bg3_xpos`/`bg3_ypos` (la pre-instrucción los calcula: 6 abajo
+   por cuadro y el viento de $88:D981, 6 o 4 a un lado); 32 sprites (32x8, 16x16 y 8x32 con los mismos 4 tiles, con
+   giros: de una sola forma eran columnas de motas); color: el de la mota más el gris del medio del cielo (índice 85),
+   porque en el SNES el BG3 se suma a la sala (con su color solo, del brillo del cielo, no se veían). Costo medido
+   en 3400 cuadros con lluvia (cuadros perdidos): sin lluvia 170, la de antes 226, 24: 236, 32: 259, 48: 329 (cada
+   sprite ~200 ciclos del 68000 en md_post; la sala ya va justa).
    Esporas (4) y las nubes de la niebla (3) quedan así por ahora (acordado); luciérnagas (3) ya se ven casi igual.
 3. **La muerte** (en curso, 2026-11-06): prueba con `HL_POKE_AT=800:F7A:640` (nuevo en hlref.c y check.c: una
    palabra de la RAM antes del cuadro grabado n; Crocomire al puente, x = 0x640, `Crocomire_Func_37`) y lote.sh: la

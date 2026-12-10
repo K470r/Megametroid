@@ -521,6 +521,32 @@ def sat(g):
     return max(c) - min(c)
 
 
+def opponent(g):
+    """un color de la Genesis (niveles 0-7) en el plano de tono (niveles del DAC): (R - G, (R + G) / 2 - B)"""
+    c = [mkmd.DAC_LEVELS[v] if hasattr(mkmd, 'DAC_LEVELS') else v * 36 for v in g]
+    return c[0] - c[1], (c[0] + c[1]) / 2 - c[2]
+
+
+# tono distinto al juntar colores de objetos (merge_colors): dos colores con croma (al menos HUE_MIN) suman HUE_W x el
+# croma menor x (1 - coseno del ángulo entre sus tonos). Con los niveles del DAC un rosado claro queda cerca en RGB de
+# un verde claro o de un blanco azulado y se juntaban: los piratas de pared de 975C (paleta 9 de sprites, rosados
+# 153-155) salían verdes
+HUE_W = float(os.environ.get("MM_HUE_W", "2"))
+HUE_MIN = 16
+HUE_SAT = 64
+HUE_C = float(os.environ.get("MM_HUE_C", "1"))
+
+
+def hue_cost(a, b):
+    (xa, ya), (xb, yb) = opponent(a), opponent(b)
+    ca, cb = (xa * xa + ya * ya) ** 0.5, (xb * xb + yb * yb) ** 0.5
+    lost = HUE_C * max(0.0, max(ca, cb) - HUE_SAT) if min(ca, cb) < HUE_MIN else 0.0   # (un color muy saturado a un
+    if min(ca, cb) < HUE_MIN:                                                          # gris: el magenta de las recargas)
+        return lost
+    cos = (xa * xb + ya * yb) / (ca * cb)
+    return min(ca, cb) * -cos if cos < 0 else 0.0   # (solo tonos opuestos: rosado y verde)
+
+
 def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozenset(), chroma=False):
     """agrupa los índices de counts (índice -> píxeles) en a lo sumo cap colores: los de igual color (en todos los
     momentos, vec) se comparten; si sobran, se juntan los dos más parecidos (pesando por píxeles). Al juntar, queda
@@ -549,6 +575,7 @@ def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozense
                 if chroma:                                # (la saturación: un gris no va con un verde si hay otro gris;
                     # el polvo de la sala de Kraid salía verde oscuro)
                     d += 2 * sum(abs(sat(x) - sat(y)) for x, y in zip(va, vec(al[b_])))
+                d += HUE_W * sum(hue_cost(x, y) for x, y in zip(va, vec(al[b_])))
                 w = d * (min(alive[al[a_]], alive[al[b_]]) ** 0.5 if sqrt_w else min(alive[al[a_]], alive[al[b_]]))
                 if al[a_] in solo or al[b_] in solo:     # (BOSS_SOLO: al final)
                     w = w * 1e6 + 1e6

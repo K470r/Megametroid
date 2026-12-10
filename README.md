@@ -298,7 +298,12 @@ ya estaban):
 
 31. Piratas de pared (975C): en la Genesis les falta el rosado de las piernas y los brazos (salen verdes).
 
-32. Sala 975C: la tapa de la puerta sale parda en vez de azul.
+32. (Hecho: no era un error) Sala 975C: la tapa de la puerta salía parda en vez de azul. Es la puerta gris
+    (PLM C848, `PlmSetup_C794_GreyDoor`) que con Zebes despierto se cierra hasta matar a los piratas (argumento
+    0x0C1A: `GotoLinkIfEnemyDeathQuotaOk`); su color es el de la paleta 1 del SNES (rosado grisáceo), igual en las dos.
+    El azul de las capturas del SNES era del salto de prueba de hlref: la cámara de la sala de aterrizaje deja
+    `bg1_x_offset` corrido y los dibujos de los PLMs caen en columnas que no se ven (con `HL_WARP_ALIGN=1` el SNES
+    también la muestra gris). La lógica (el nivel, los PLMs) es la misma en las dos.
 
 33. (Hecho) Sala de aterrizaje (91F8): el cielo de la Genesis no tenía las franjas de nubes del SNES (se veía liso) y
     las rocas verde azuladas salían oliva. Dos causas: al convertir, los grises de las franjas (a 8 de distancia en el

@@ -350,6 +350,15 @@ static void fine_fix(void) {
   }
   if (mapped) map_page_ext(lp);
 }
+__attribute__((noinline, optimize("Os"))) uint16 md_fine_col(uint16 c) {   /* (lq_fine) un color BGR555 con kCramFine, ya en la CRAM */
+  extern uint8 md_cur_page;
+  uint8 lp = md_cur_page;
+  map_page_ext(7);
+  uint8 d = kCramFine[c & 0x7FFF];
+  map_page_ext(lp);
+  uint16 v = kCram555[c & 0x7FFF];
+  return (uint16)(v + (((int16)(d & 3) - 1) << 1) + (((int16)((d >> 2) & 3) - 1) << 5) + (((int16)((d >> 4) & 3) - 1) << 9));
+}
 uint16 md_tint_cram(uint16 c) { return tint_on ? tint_cram(c) : kCram555[c & 0x7FFF]; }   /* md_zebes.c */
 
 /* líquido de la capa 3 (lava, ácido: docs/59). En el SNES el BG3 va solo en la pantalla principal y la sala en la
@@ -418,12 +427,21 @@ static void lq_tables(int16 ar, int16 ag, int16 ab, uint8 *t) {   /* (kLqExt: ca
   const uint8 *r = kLqExt + 128 + lq_clip(ar), *g = kLqExt + 384 + lq_clip(ag), *b = kLqExt + 640 + lq_clip(ab);
   for (uint16 v = 0; v < 32; v++) { t[v] = r[v]; t[32 + v] = g[v]; t[64 + v] = b[v]; }
 }
-static void lq_palette(const uint8 *t, uint16 *out) {   /* las 64: con el color sumado (tabla t) */
+static int8 lq_last[3] = { 127, 0, 0 };
+uint16 md_fine_col(uint16 c);
+static __attribute__((noinline, optimize("Os"))) uint16 lq_fine(uint16 c) {               /* el cielo (md_fine_mask) con la bruma de la lluvia: kCramFine sobre el
+                                                   color sumado (con la tabla del líquido, el gris más cercano: liso) */
+  int16 r = (int16)(c & 31) + lq_last[0], g = (int16)((c >> 5) & 31) + lq_last[1], b = (int16)((c >> 10) & 31) + lq_last[2];
+  r = r < 0 ? 0 : r > 31 ? 31 : r; g = g < 0 ? 0 : g > 31 ? 31 : g; b = b < 0 ? 0 : b > 31 ? 31 : b;
+  return md_fine_col((uint16)(r | g << 5 | b << 10));
+}
+static __attribute__((noinline, optimize("Os"))) void lq_palette(const uint8 *t, uint16 *out) {   /* las 64: con el color sumado (tabla t) */
   const uint8 *pbb = (const uint8 *)palette_buffer;
   for (uint16 i = 0; i < 48; i++) {
     uint16 o = cram_off[i];
     if (o == 0xFFFE) { out[i] = cram[i]; continue; }
     uint16 c = o == 0xFFFF ? 0 : *(const uint16 *)(pbb + o);
+    if (i < 32 && t == lq_tab && fx_type == 0xA && (md_fine_mask >> i & 1)) { out[i] = lq_fine(c); continue; }
     out[i] = t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 4 | (uint16)t[64 + ((c >> 10) & 31)] << 8;
   }
   out[48] = cram[48];
@@ -460,7 +478,8 @@ static void lq_partial(const uint8 *t, const uint8 *u, uint16 *col, uint16 *cols
         for (uint8 sl = cram_rev[i]; sl != 0xFF; sl = cram_next[sl]) {
           if (sl >= 48) continue;
           uint16 c = *(const uint16 *)(pbb + cram_off[sl]);
-          col[sl] = t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 4 | (uint16)t[64 + ((c >> 10) & 31)] << 8;
+          col[sl] = sl < 32 && fx_type == 0xA && (md_fine_mask >> sl & 1) ? lq_fine(c)
+                  : t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 4 | (uint16)t[64 + ((c >> 10) & 31)] << 8;
           cols[sl] = u[c & 31] | (uint16)u[32 + ((c >> 5) & 31)] << 4 | (uint16)u[64 + ((c >> 10) & 31)] << 8;
         }
       }
@@ -471,7 +490,6 @@ static void lq_partial(const uint8 *t, const uint8 *u, uint16 *col, uint16 *cols
     zebes_obj_colors_tab(u, cols + 49);
   }
 }
-static int8 lq_last[3] = { 127, 0, 0 };
 static void lq_prepare(void) {
   lq_on = 0;
 #ifdef MD_NO_LQ
@@ -3032,15 +3050,23 @@ const void *md_cone_sat(uint8 bank);
 void md_cone_color(void);
 void md_cone_vblank(void);
 void md_cone_room(void);
-/* lluvia (FX 0x0A, la sala de aterrizaje: docs/59). En el SNES el BG3 lleva una bruma (el tinte, lq_prepare) y motas
-   sueltas (colores 1-2 de los tiles 0x50-0x53 del BG3) que caen ~6 píxeles por cuadro y se mueven con la cámara
-   (HdmaobjPreInstr_RainBg3Scroll $88:D9A1). Aquí: 16 sprites de 8x32 con esos 4 tiles apilados (las motas en un
-   color libre de la línea 3: zebes_cone_slot), en lugares fijos de un dibujo de 256x256 que cae y deriva. */
+/* lluvia (FX 0x0A, la sala de aterrizaje: docs/59). En el SNES (FxTypeFunc_A_Rain $88:D950) el BG3 lleva una bruma (el
+   tinte, lq_prepare) y motas sueltas: su tilemap ($8A:A100, 32x32) tiene ~300 tiles con motas (0x50-0x54, colores 1-2:
+   ~5 por tile, ~1600 en 256x256) que se mueven juntas (HdmaobjPreInstr_RainBg3Scroll $88:D9A1): 6 píxeles hacia abajo
+   por cuadro y de lado lo que eligió $88:D981 al entrar (g_word_88D992: 6 o 4 a la izquierda o a la derecha), además
+   de la cámara; queda en bg3_xpos y bg3_ypos. Aquí: 48 sprites de 8x32 con esos 4 tiles apilados (las motas en un color
+   libre de la línea 3: zebes_cone_slot; ~1000 motas, dos tercios del SNES, girados de 4 maneras para que no se vea el
+   mismo dibujo), en lugares fijos de un dibujo de 256x256 que se mueve con bg3_xpos y bg3_ypos, como el BG3. Van al
+   final de la lista: en una línea con muchos sprites se pierden motas, no a Samus (H32: 16 por línea; aquí 4-8) */
 #define RAIN_TILE 2039                          /* 4 tiles en 0xF000 (sin el ojo; el gancho desde el 2043) */
-static const uint8 kRainPos[16][2] = {
-  { 12, 20 }, { 71, 140 }, { 133, 60 }, { 197, 200 }, { 40, 95 }, { 101, 230 }, { 166, 10 }, { 228, 120 },
-  { 25, 175 }, { 88, 45 }, { 150, 150 }, { 212, 75 }, { 55, 250 }, { 118, 110 }, { 182, 35 }, { 244, 185 } };
-static uint8 rain_ox, rain_oy;
+#define RAIN_N 48
+static const uint8 kRainPos[RAIN_N][2] = {
+  { 85, 128 }, { 170, 68 }, { 28, 200 }, { 113, 33 }, { 199, 165 }, { 56, 105 }, { 142, 226 }, { 227, 22 },
+  { 9, 154 }, { 94, 83 }, { 180, 215 }, { 37, 48 }, { 123, 180 }, { 208, 120 }, { 66, 241 }, { 151, 13 },
+  { 237, 145 }, { 18, 74 }, { 104, 206 }, { 189, 50 }, { 47, 171 }, { 132, 111 }, { 218, 232 }, { 75, 28 },
+  { 161, 160 }, { 246, 89 }, { 3, 221 }, { 88, 65 }, { 173, 186 }, { 31, 126 }, { 116, 2 }, { 202, 7 },
+  { 60, 139 }, { 145, 68 }, { 230, 200 }, { 12, 44 }, { 97, 165 }, { 183, 105 }, { 41, 237 }, { 126, 22 },
+  { 211, 154 }, { 69, 94 }, { 154, 215 }, { 240, 59 }, { 22, 180 }, { 107, 120 }, { 192, 252 }, { 50, 13 } };
 static uint8 rain_slot, rain_up, rain_line, rain_fixed, rain_slot_k = 0xFF, rain_pal_dirty = 1;   /* color de las motas (línea, índice) */
 /* los 4 tiles ya convertidos (128 bytes), entre lq_tab (3648-3839) y lq_steps (3968): antes en 3776, encima de
    lq_tab, que la bruma de la lluvia (lq_prepare) reescribe; al volver a subirlos cada 64 cuadros la lluvia salía como
@@ -3088,15 +3114,14 @@ static void rain_post(void) {
   }
   rain_slot = rain_slot_k == 0xFF ? 0 : rain_slot_k;
   if (!rain_slot) return;
-  rain_oy += 6; rain_ox -= 1;
-  for (uint16 i = 0; i < 16 && sp_ptr < spr + MAX_SPR; i++) {
-    int16 x = (int16)((kRainPos[i][0] + rain_ox - layer1_x_pos) & 255);
-    int16 y = (int16)((kRainPos[i][1] + rain_oy - layer1_y_pos) & 255);
+  for (uint16 i = 0; i < RAIN_N && sp_ptr < spr + MAX_SPR; i++) {
+    int16 x = (int16)((kRainPos[i][0] - bg3_xpos) & 255);
+    int16 y = (int16)((kRainPos[i][1] - bg3_ypos) & 255);
     if (y >= 224 || y < 32 || x >= 256) continue;   /* (no sobre el HUD: líneas 0-31) */
     GenSpr *s = sp_ptr++;
     s->y = y + 129;
     s->size_link = 0x0300 | (uint16)(s - spr + 1);   /* 8x32 */
-    s->attr = 0x8000 | ((uint16)rain_line << 13) | RAIN_TILE;
+    s->attr = 0x8000 | ((uint16)rain_line << 13) | (uint16)(i & 3) << 11 | RAIN_TILE;   /* (giros: i & 3) */
     s->x = x + 128;
   }
   if (!(md_frame_count & 63)) rain_up = 1;      /* (la bomba de poder o la caja de mensaje pueden pisar 0xF000) */

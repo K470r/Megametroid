@@ -390,6 +390,13 @@ extern uint16 cinematic_text_tilemap[];
    md_zebes.c, y crocomire_bg2_scroll_hdma_data; la pausa y la caja de mensaje lo pisan: se rearma cada cuadro) */
 #define lq_col ((uint16 *)((uint8 *)cinematic_text_tilemap + 3200))
 #define lq_cols ((uint16 *)((uint8 *)cinematic_text_tilemap + 3328))    /* la franja de la superficie */
+/* la interrupción horizontal que cambia la línea 3 de los colores del HUD a los de los objetos (registro 10). En la
+   consola (el MiSTer, núcleo Nuked-MD: la VDP transistor por transistor) el cambio ya se ve en la parte derecha de la
+   línea del registro: con 31, la última línea del HUD salía con los colores de los objetos (su negro es un color de
+   la línea 3): una raya de color debajo del HUD en casi todas las salas de Zebes, no en Genesis Plus GX. Con 32, en
+   la primera línea del juego (solo los sprites de esa línea). La siguiente, ZH_L0 + 1 líneas después (recarga) */
+#define ZH_L0 32
+#define ZH_L1 (ZH_L0 + ZH_L0 + 1)
 #define LQ_SURF 8                                 /* líneas de la superficie (escribir 64 colores toma ~3) */
 #define lq_next ((LqStep *)((uint8 *)cinematic_text_tilemap + 3520))   /* los que arma md_post (LQ_MAXSTEP) */
 /* onda de Crocomire (HDMA $A4:943C: el BG2VOFS de cada línea desde crocomire_bg2_scroll_hdma_data): los valores de
@@ -521,7 +528,7 @@ static void lq_prepare(void) {
     static const LqStep kEndH = { 0, 0xFFFF, 0, 0x8A1F };
     /* líneas: 31 (los colores de los objetos), 63, y cada franja una línea antes de la suya en la Genesis (la imagen
        va 2 líneas más abajo que en el SNES; los colores tardan unas líneas en escribirse) */
-    static const int16 kHzLn[4] = { 31, 63, MD_TORIZO_HAZE_L1 + 2 - 1, MD_TORIZO_HAZE_L2 + 2 - 1 };
+    static const int16 kHzLn[4] = { ZH_L0, ZH_L1, MD_TORIZO_HAZE_L1 + 2 - 1, MD_TORIZO_HAZE_L2 + 2 - 1 };
     LqStep st[4] = { { zobj_col, 15, 0xC0620000u, 0 }, { 0, 0, 0, 0 }, { lq_cols, 64, 0xC0000000u, 0 },
                      { lq_col, 64, 0xC0000000u, 0 } };
     for (uint16 k = 0; k < 4; k++) {
@@ -540,7 +547,7 @@ static void lq_prepare(void) {
   if (ly & 0x8000) return;
   int16 S = (int16)(ly - layer1_y_pos) - 2;     /* línea de la Genesis (medido contra el SNES: la interrupción y la escritura de colores llegan unas líneas tarde) */
   if (S >= 224) return;
-  if (S < 66) S = 32;                           /* (con una interrupción menos: desde la primera línea del juego; 64-65: el intervalo daría 0 o menos) */
+  if (S < ZH_L1 + 3) S = ZH_L0 + 1;             /* (con una interrupción menos: desde la primera línea del juego; más cerca, el intervalo daría 0 o menos) */
   int16 ar, ag, ab;
   if (water) {                                  /* agua: 74 % el color 26, 26 % el 25 (su tilemap del FX) */
     const uint16 *pb = palette_buffer;
@@ -603,14 +610,14 @@ static void lq_prepare(void) {
   LqStep st[LQ_MAXSTEP];
   int16 ln[LQ_MAXSTEP];
   uint16 n = 0;
-  if (S == 32) {                                /* línea 31: todo de una vez (sin franja) */
-    st[n] = (LqStep){ lq_col, 64, 0xC0000000u, 0 }; ln[n++] = 31;
-    st[n] = (LqStep){ 0, 0, 0, 0 }; ln[n++] = 63;
+  if (S == ZH_L0 + 1) {                         /* la primera interrupción: todo de una vez (sin franja) */
+    st[n] = (LqStep){ lq_col, 64, 0xC0000000u, 0 }; ln[n++] = ZH_L0;
+    st[n] = (LqStep){ 0, 0, 0, 0 }; ln[n++] = ZH_L1;
   } else {
     /* (escribir colores durante la imagen frena al 68000: lo justo. La línea 31 solo los objetos: las líneas 0-2 las
        repone md_vint_top; la franja, solo las líneas 0-2) */
-    st[n] = (LqStep){ zobj_col, 15, 0xC0620000u, 0 }; ln[n++] = 31;
-    st[n] = (LqStep){ 0, 0, 0, 0 }; ln[n++] = 63;
+    st[n] = (LqStep){ zobj_col, 15, 0xC0620000u, 0 }; ln[n++] = ZH_L0;
+    st[n] = (LqStep){ 0, 0, 0, 0 }; ln[n++] = ZH_L1;
     st[n] = (LqStep){ lq_cols, 48, 0xC0000000u, 0 }; ln[n++] = S - 1;
     st[n] = (LqStep){ lq_col, 64, 0xC0000000u, 0 }; ln[n++] = S - 1 + LQ_SURF;
   }
@@ -896,7 +903,7 @@ static void md_vint_top(void) {
     }
     VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
     for (uint16 i = 0; i < 15; i++) VDP_DATA = cram[49 + i];
-    vdp_reg(0x0A, 31);   /* cambio de colores en la línea 32 (la primera del juego): no en el HUD */
+    vdp_reg(0x0A, ZH_L0);   /* cambio de colores: no en el HUD (ZH_L0) */
     vdp_reg(0x00, 0x14);
 #ifdef MD_HUDLOG
     md_hud_tl = VDP_VCOUNT >> 8;
@@ -3693,9 +3700,9 @@ void md_vblank(uint16_t late) {
   } else if (md_zebes && !cine_stage && zebes_obj_on()) {
     /* enemigos de Zebes: la línea 3 con los colores del HUD hasta la línea 31 */
     if (cv_active) cv_active = 0;
-    uint8 want = mb_bot > mb_top && mb_top >= 66 ? 2 : 1;   /* caja de mensaje: más interrupciones */
+    uint8 want = mb_bot > mb_top && mb_top >= ZH_L1 + 3 ? 2 : 1;   /* caja de mensaje: más interrupciones */
     if (want == 2) {
-      mb_steps[0].col = zobj_col; mb_steps[0].reg = 0x8A00 | (uint16)(mb_top - 1 - 64);
+      mb_steps[0].col = zobj_col; mb_steps[0].reg = 0x8A00 | (uint16)(mb_top - 1 - ZH_L1 - 1);
       mb_steps[1].col = 0;        mb_steps[1].reg = 0x8A00 | (uint16)(mb_bot - mb_top - 1);
       mb_steps[2].col = mb_col;    mb_steps[2].reg = 0x8AFF;
       mb_steps[3].col = zobj_col; mb_steps[3].reg = 0x8004;
@@ -3708,14 +3715,14 @@ void md_vblank(uint16_t late) {
     if (zobj_hint != want) { SYS_setHIntCallback(want == 2 ? md_hint_msg : want == 3 ? md_hint_lq : md_hint_obj); zobj_hint = want; }
     VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
     for (uint16 i = 0; i < 15; i++) VDP_DATA = cram[49 + i];
-    vdp_reg(0x0A, 31);   /* cambio de colores en la línea 32 (la primera del juego): no en el HUD */
+    vdp_reg(0x0A, ZH_L0);   /* cambio de colores: no en el HUD (ZH_L0) */
     vdp_reg(0x00, 0x14);
     /* el vblank se pasó de la línea 30 (la DMA de un cuadro pesado, como el cuerpo de Crocomire al abrir la boca): la
        interrupción de la línea 31 ya no salta en este cuadro y la línea 3 se quedaba con los colores del HUD hasta el
        vblank siguiente (las garras verdes y magenta, docs/59). Sus colores ya, y sin las interrupciones de línea hasta
        el vblank (el resto de la cadena del líquido: la franja de la superficie, en este cuadro no) */
     uint8 vc = VDP_VCOUNT >> 8;
-    if (vc >= 30 && vc < 0xE0 && want != 2) {
+    if (vc >= ZH_L0 - 1 && vc < 0xE0 && want != 2) {
       vdp_reg(0x00, 0x04);
       if (want == 3) {
         const LqStep *p = lq_steps;

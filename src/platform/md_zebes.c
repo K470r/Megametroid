@@ -330,7 +330,7 @@ static inline uint16 tile_fix_b(uint16 c) { return ((c & 0x7FF) ? c + ZT_BASE : 
    los tiles del cuerpo, que sin Draygon no se suben: el plano B tapaba la sala y a Samus. En el SNES no se ve nada:
    el plano B vacío */
 uint8 CheckBossBitForCurArea(uint16 a);
-static uint8 zb_hide(void) { return room_ptr == 0xDA60 && CheckBossBitForCurArea(1); }
+static uint8 zb_hide(void) { return (room_ptr == 0xDA60 || room_ptr == 0xCD13) && CheckBossBitForCurArea(1); }
 static __attribute__((noinline)) uint16 rain_cell(int16 cx, int16 cy) {
   uint16 h = (uint16)((cx >> 2) * 0x2F + (cy >> 2) * 0x65);
   h ^= h >> 5; h ^= h >> 3;

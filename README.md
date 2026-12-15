@@ -367,6 +367,14 @@ ya estaban):
     - Piratas ninja (96BA, B62B) invisibles al saltar y patear: NinjaSpacePirates_Init solo nombra sus dos primeras
       listas; el salto y la patada los ponen SpacePirates_Func_* (código común). mkzkeys.py recorre también ese código
       (`SHARED_CODE`).
+40. (Hecho) Sala de Phantoon (CD13) al volver después de matarlo: el estado de la nave con energía (CD3F, fondo
+    $8F:E113) borra el BG2, pero el motor seguía tratando la sala como la del cuerpo en el BG2 y el plano B tapaba
+    todo con basura. Como la de Draygon: con el jefe muerto el plano B va vacío.
+41. (Hecho) Línea de color bajo el HUD en el hardware real (MiSTer): la línea 3 de la CRAM cambia de los colores del
+    HUD a los de los objetos en la interrupción de línea; en el VDP real (Nuked-MD) el cambio ya se ve en la misma
+    línea de la interrupción, así que con reg 10 = 31 la última línea del HUD salía con colores de los objetos (GPGX
+    lo aplica desde la siguiente, por eso no se veía en emulador). La primera interrupción pasa a la línea 32
+    (`ZH_L0`, md_engine.c).
 
 ## Las escenas en modo 7
 

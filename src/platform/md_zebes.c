@@ -29,6 +29,7 @@ uint8 md_cur_page = 7;                    /* página del SSF2 en la ventana 0x38
 volatile uint8 md_hw_page = 7;            /* lo que tiene el registro (también con las páginas de la intro) */
 uint8 md_level_page = 7;                  /* la del nivel de la sala (nt_map_level_page) */
 static const ZebesGfx *zg;
+uint32 zebes_darkm(void) { return zg ? zg->darkm : 0; }   /* luciérnagas: los lugares solo del BG2 (md_engine.c, ff_dark) */
 static const ZebesObj *zo;                /* enemigos de la sala (mkzobj.py) o NULL */
 /* juego de objetos por fase (mkzobj.PHASE_SETS): el estado tiene un segundo juego que empieza cuando la cola de VRAM
    copia desde zph->bank:src (el SNES pisa ahí los tiles de los objetos: el esqueleto de Crocomire, Crocomire_Func_71

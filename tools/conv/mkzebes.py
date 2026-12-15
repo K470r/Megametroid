@@ -254,6 +254,20 @@ def w16(addr):
 PALFX_FRAMES = 1200
 
 
+def fx_types(fx_ptr):
+    """los tipos de FX de las entradas de FX de un estado ($83, FxDef: byte 9)"""
+    ts = set()
+    if fx_ptr and fx_ptr != 0xFFFF:
+        q = 0x830000 | fx_ptr
+        for _ in range(8):
+            door = w16(q)
+            ts.add(r(q + 9, 1)[0])
+            if door in (0, 0xFFFF):
+                break
+            q += 16
+    return ts
+
+
 def palfx_traj(area, fx_ptr):
     """los índices del SNES que cambian los objetos de efectos de paleta de un estado (la alarma de Tourian en la
     huida, el cielo del aterrizaje, el calor...): {índice: ((cuadro, color), ...)}. Como en el SNES: los bits
@@ -713,8 +727,9 @@ def put_items(table, vram, items):
 
 def convert(gs, blocks, bg2=None, vram=None, anim=None, items=None, max_pals=None, usage=None, pal_over=None, nbg2=None, vis=None,
             pref_lines=None, keep_cols=None, pref_idx=None, boss_pals=frozenset(),
-            own=frozenset(), fx_traj=None, sky=False):
-    """bg2: las 64x32 palabras del tilemap del BG2 del SNES (fondo de biblioteca) o None; vram: la VRAM con los
+            own=frozenset(), fx_traj=None, sky=False, l2only=frozenset()):
+    """l2only: bloques que solo usa la capa 2 propia (no el nivel): sus lugares cuentan como del BG2 (bg2m, darkm).
+    bg2: las 64x32 palabras del tilemap del BG2 del SNES (fondo de biblioteca) o None; vram: la VRAM con los
     tiles que haya cargado ese fondo; items: los objetos de la sala (room_items); max_pals: líneas de la Genesis
     para la sala (sin dar: MAX_PALS; 1 en las salas de jefes que usan la línea 1, mkzobj.BOSS_LINE); usage: veces que
     aparece cada bloque en el nivel (con max_pals 1: al juntar colores pesan los píxeles que se ven, así los colores
@@ -1114,6 +1129,17 @@ def convert(gs, blocks, bg2=None, vram=None, anim=None, items=None, max_pals=Non
             for c in np.unique(px(e & 0x3FF)):
                 if c and g_[2][int(c)]:
                     bg2m |= 1 << (g_[1] * 16 + int(g_[2][int(c)]))
+    bg1m = 0                                      # (lugares que usan los bloques del nivel: darkm, luciérnagas)
+    for mt in blocks:
+        for e in ent[mt]:
+            g_ = gtile.get((e & 0x3FF, (e >> 10) & 7))
+            if g_ and g_[2] is not None:
+                for c in np.unique(px(e & 0x3FF)):
+                    if c and g_[2][int(c)]:
+                        if mt in l2only:
+                            bg2m |= 1 << (g_[1] * 16 + int(g_[2][int(c)]))
+                        else:
+                            bg1m |= 1 << (g_[1] * 16 + int(g_[2][int(c)]))
     n_before_extra = len(tile_list)               # (nbg2: lo que sigue son los tiles que solo usa el cuerpo del jefe)
     if bg2 and nbg2 is not None:
         bg2c += [cell(e) for e in bg2[nbg2:]]
@@ -1133,7 +1159,7 @@ def convert(gs, blocks, bg2=None, vram=None, anim=None, items=None, max_pals=Non
     # tiles propios (own: la pared de Kraid, que su código sube y borra): (tile de la Genesis, sus bytes)
     owns = sorted({gtile[k][0][0] for k in gtile if k[0] in own})
     return {"own": [(gi, tile_list[gi]) for gi in owns], "n_before_extra": n_before_extra, "anims": anims, "bg2": bg2c, "tiles": b"".join(tile_list), "ntiles": len(tile_list), "src": src, "npal": len(palettes),
-            "ids": blocks, "cells": cells, "bg2m": bg2m, "level": level, "merges": len(merges), "boss_raw": braw, "boss_count": bcount}
+            "ids": blocks, "cells": cells, "bg2m": bg2m, "bg1m": bg1m, "level": level, "merges": len(merges), "boss_raw": braw, "boss_count": bcount}
 
 
 def kraid_mouth_split(res, cells_b, words, mouth_f):
@@ -1604,7 +1630,8 @@ def main():
                     bb = (bb[0], {**bb[1], **wall_pal}) if bb else None
                     if not bb:
                         wall_over = wall_pal
-                res = convert(gs, blocks, (list(bg2 or []) + bb[0]) if bb else bg2, vram, anim, items, own=own,
+                l2only = frozenset({w & 0x3FF for w in l2} - {w & 0x3FF for w in l1}) if l2 else frozenset()
+                res = convert(gs, blocks, (list(bg2 or []) + bb[0]) if bb else bg2, vram, anim, items, own=own, l2only=l2only,
                               max_pals=1 if boss else None, usage=usage if (boss or bb or sky_tab) else None, sky=bool(sky_tab),
                               pal_over=bb[1] if bb else (wall_over if ra in KRAID_WALL_ROOMS else None),
                               nbg2=nbg2 if bb else None, vis=usage if ra in VIS_ROOMS else None,
@@ -1683,6 +1710,13 @@ def main():
                 res["l2"] = list(l2) if l2 else None
                 res["sky"] = 1 if sky_tab else 0
                 res["skym"] = res["bg2m"] if sky_tab else 0
+                # salas de luciérnagas (FX 0x24, FxTypeFunc_24 $88:B07C): el SNES resta COLDATA (oscuridad por cada
+                # luciérnaga muerta y el parpadeo) solo al BG2 y al fondo (LayerBlendFunc_C: CGADSUB 0xA2); en la
+                # Genesis, a los lugares de la CRAM que usa el BG2 y no el nivel (md_engine.c, ff_dark)
+                res["darkm"] = (res["bg2m"] & ~res["bg1m"] & 0xFFFFFFFF) if 0x24 in fx_types(struct.unpack_from('<H', b, 6)[0]) else 0
+                if 0x24 in fx_types(struct.unpack_from('<H', b, 6)[0]):
+                    print(f"  luciérnagas: BG2 0x{res['bg2m']:08X} nivel 0x{res['bg1m']:08X} -> 0x{res['darkm']:08X}"
+                          f" (capa 2 propia: {bool(l2)})", file=sys.stderr)
                 gfx_keys[key] = len(entries)
                 res["key"] = key
                 entries.append(res)
@@ -1777,10 +1811,11 @@ def main():
          '   trozo 0x8000, tiles sin comprimir: (0x8000, n) y n veces (tile desde la base, cuántos, índice en kZebesPool) */',
          'typedef struct { uint8 page, npal; uint16 ntiles, nmeta, nops; const uint16 *ops; const uint16 *src;',
          '                 const uint16 *ids; const uint16 *cells; const uint16 *l2; const uint16 *bg2; uint8 sky, eye, bg2h;',
-         '                 uint16 nanim; const uint16 *anim; const uint16 *anim_data; uint32 skym; const uint8 *bg2z; uint8 bg2p; const uint8 *l2i; } ZebesGfx;',
+         '                 uint16 nanim; const uint16 *anim; const uint16 *anim_data; uint32 skym; const uint8 *bg2z; uint8 bg2p; const uint8 *l2i; uint32 darkm; } ZebesGfx;',
          '/* l2i: con la capa 2 propia, un byte por fila de 16 bloques de la sala: su fila en l2 (filas sin repetir); 0: l2 entera */',
          '/* bg2z: el fondo de biblioteca comprimido (en vez de bg2, salvo los cielos): trozos MZ de 16 filas de 64 celdas, cada',
          '   uno con su largo antes (2 bytes); bg2p: la prioridad de sus celdas (0 o 1: todas iguales; 2: mezcla, Kraid) */',
+         '/* darkm: lugares de la CRAM que usa solo el BG2 en las salas de luciérnagas (FX 0x24): se les resta COLDATA (md_engine.c) */',
          '/* skym: lugares de la CRAM (bit = línea * 16 + color) del cielo de la superficie: van con kCramFine (md_engine.c) */',
          'extern const uint8 kCramFine[32768];   /* por color BGR555: ajuste de cada canal (cram_fine_table, mkzebes.py) */',
          '/* anim: tiles animados, nanim x (origen en $87, VRAM del SNES, desplazamiento en anim_data, cantidad) ordenados;',
@@ -2437,7 +2472,7 @@ def main():
                  f'kZG{i}_ids, kZG{i}_cells, {"kZG%d_l2" % i if e["l2"] else "0"}, '
                  f'{"kZG%d_bg2" % i if e["bg2"] else "0"}, {e["sky"]}, {e["eye"]}, {e.get("bg2h", 1 if e["bg2"] and len(e["bg2"]) == 4096 else 0)}, {len(e["anims"])}, '
                  f'{"kZG%d_anim" % i if e["anims"] else "0"}, {"kZG%d_animd" % i if e["anims"] else "0"}, 0x{e.get("skym", 0):X}u, '
-                 f'{"kZG%d_bg2z" % i if e.get("bg2z") else "0"}, {e.get("bg2p", 0)}, {"kZG%d_l2i" % i if e.get("l2i") else "0"} }},  /* sala {e["key"][3]:04X} */')
+                 f'{"kZG%d_bg2z" % i if e.get("bg2z") else "0"}, {e.get("bg2p", 0)}, {"kZG%d_l2i" % i if e.get("l2i") else "0"}, 0x{e.get("darkm", 0):X}u }},  /* sala {e["key"][3]:04X} */')
     C.append('};')
     sts = sorted((k[1], v, obj_of[id(objs[k[1]])] if k[1] in objs else 0xFFFF) for k, v in gfx_keys.items() if k[0] == "st")
     H.append(f'extern const ZebesState kZebesStates[{len(sts)}];  /* ordenados por estado (búsqueda binaria) */')

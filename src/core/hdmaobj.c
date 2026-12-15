@@ -979,7 +979,10 @@ static void HdmaobjPreInstr_SkyLandBG2XscrollInner(void) {  // 0x88ADC2
 
 /* ------------------------------------------------------------------ luciérnagas ($88:B0BC) */
 static const uint16 kFirefleaFlashingShades[12] = { 0, 0x100, 0x200, 0x300, 0x400, 0x500, 0x600, 0x500, 0x400, 0x300, 0x200, 0x100 };
-static const uint16 kFirefleaDarknessShades[6] = { 0, 0x600, 0xC00, 0x1200, 0x1800, 0x1900 };
+/* el nivel 12 (6 luciérnagas muertas) lee [6], fuera de la tabla: en el cartucho son los primeros bytes de
+   FxTypeFunc_24 (08 C2 = PHP, REP), 0xC208: con el destello fijo da 8, la sala vuelve a aclararse (el nivel 10
+   da 31, negro); se copia el valor para que la Genesis haga lo mismo que la consola */
+static const uint16 kFirefleaDarknessShades[7] = { 0, 0x600, 0xC00, 0x1200, 0x1800, 0x1900, 0xC208 };
 
 static void HdmaobjPreInstr_FirefleaBG3XScroll(uint16 k) {  // 0x88B0BC: la sala se oscurece (COLDATA)
   (void)k;

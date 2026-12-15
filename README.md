@@ -296,9 +296,18 @@ ya estaban):
     Crateria, con Zebes despierto: morph y misiles). Faltaban 39 claves de dibujo: zcover no entraba a ese estado de
     la sala. Con `ZC_POKE` (zcover.c) se cubrieron y se agregaron a zdraw.log (también las de la huida en Tourian).
 
-31. Piratas de pared (975C): en la Genesis les falta el rosado de las piernas y los brazos (salen verdes).
+31. (Hecho) Piratas de pared (975C): en la Genesis les faltaba el rosado de las piernas y los brazos (salían verdes).
+    Usan la paleta 9 del SNES (verdes, rosados, amarillos) y en la línea de la Genesis quedan 10 lugares libres; al
+    juntar colores (mkzobj, `merge_colors`) los rosados iban a los verdes porque, en distancia RGB con los niveles del
+    DAC, quedan cerca. Ahora juntar matices opuestos (y perder saturación) cuesta más (`hue_cost`): el rosado oscuro
+    queda rosado y los verdes se juntan entre ellos; el rosado claro va a un blanco azulado (no hay más lugares).
 
-32. Sala 975C: la tapa de la puerta sale parda en vez de azul.
+32. (Hecho: no era un error) Sala 975C: la tapa de la puerta salía parda en vez de azul. Es la puerta gris
+    (PLM C848, `PlmSetup_C794_GreyDoor`) que con Zebes despierto se cierra hasta matar a los piratas (argumento
+    0x0C1A: `GotoLinkIfEnemyDeathQuotaOk`); su color es el de la paleta 1 del SNES (rosado grisáceo), igual en las dos.
+    El azul de las capturas del SNES era del salto de prueba de hlref: la cámara de la sala de aterrizaje deja
+    `bg1_x_offset` corrido y los dibujos de los PLMs caen en columnas que no se ven (con `HL_WARP_ALIGN=1` el SNES
+    también la muestra gris). La lógica (el nivel, los PLMs) es la misma en las dos.
 
 33. (Hecho) Sala de aterrizaje (91F8): el cielo de la Genesis no tenía las franjas de nubes del SNES (se veía liso) y
     las rocas verde azuladas salían oliva. Dos causas: al convertir, los grises de las franjas (a 8 de distancia en el
@@ -310,10 +319,31 @@ ya estaban):
     con bombas de poder (sin lluvia, cielo despejado), Zebes despierto (evento 0) y el de la llegada; los tres primeros
     de la superficie usan la misma tabla.
 
-34. (Hecho) Lluvia: como en el decomp (HdmaobjPreInstr_RainBg3Scroll), las motas bajan 6 píxeles por cuadro y van de
-    lado con el viento que se elige al entrar (bg3_xpos y bg3_ypos); 32 grupos de motas en vez de 16, del color de la
-    mota más el cielo (en el SNES el BG3 se suma a la sala; antes casi no se veían). El SNES tiene ~1600 motas; con
-    sprites, cada una más cuesta cuadros en esa sala (medido en docs/59 y md_engine.c).
+34. (Hecho) Lluvia: como en el decomp (HdmaobjPreInstr_RainBg3Scroll), la capa de motas baja 6 píxeles por cuadro y
+    va de lado con el viento que se elige al entrar (4 o 6 píxeles, a un lado o al otro), fija a la pantalla. Antes
+    eran 32 sprites de 4 tiles en fila o en columna: se veían bloques y rayas y ~40 % de las motas. Ahora va en el
+    plano A, como una capa: las celdas vacías llevan 16 tiles que juntos son un trozo de 32x32 de la imagen del BG3
+    del SNES, rehechos cada cuadro con el corrimiento (cada bloque de 4x4 celdas empieza en otro lugar del trozo, sin
+    cuadrícula). Las mismas motas que el SNES por superficie y de su color (la mota más el cielo oscuro), y menos
+    cuadros perdidos que con los sprites (22 contra 35 en la prueba de Ceres). Los tiles van por columnas (dos copias
+    por columna; con el color 15, sin máscara) y por DMA desde la RAM: desde la ROM, en 8 tramos, la DMA tardaba
+    cuatro veces más en el vblank y se perdían 77. Diferencia que queda: en el SNES
+    el BG3 va encima de todo y las motas también caen delante de las rocas; aquí solo en el cielo (las celdas
+    vacías del plano A).
+
+35. (Hecho) Salas de luciérnagas (9C5E, A293, B6EE; FX 0x24): las luciérnagas iluminan la sala; con cada una que
+    muere se oscurece más. En el decomp HdmaobjPreInstr_FirefleaBG3XScroll pone la oscuridad (sube 2 por luciérnaga,
+    hasta 12) más el parpadeo en COLDATA, y la resta solo al BG2 y al fondo (CGADSUB 0xA2): el nivel, Samus y los
+    enemigos quedan igual. En la Genesis se oscurecen los lugares de la CRAM que usa solo el BG2 (`kZebesDark`, de
+    mkzebes; `ff_dark` en md_engine.c), escalados (los azules del fondo van en lugares más oscuros que en el SNES).
+    Como en el cartucho, con la sexta luciérnaga (nivel 12) la tabla se lee fuera (`kFirefleaDarknessShades[6]`, los
+    bytes del código que sigue) y la sala vuelve a aclararse un poco; con la quinta queda negra.
+
+36. (Hecho) Cielo con lluvia: el scroll de las nubes no se veía. Se movía (las franjas, como en el SNES), pero en
+    este estado las franjas son casi lisas y lo que se ve moverse son sus bordes, que en el SNES mezclan tres grises
+    a un nivel de 5 bits entre sí; en la Genesis dos caían en el mismo color y el borde salía liso. La tabla del
+    cielo (kCramFine, mkzebes) estira el contraste de los grises azulados (la bruma de la lluvia): ahora son tres
+    colores y el borde se ve correr. Los pardos y grises de los otros estados quedan como estaban.
 
 ## Las escenas en modo 7
 

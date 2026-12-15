@@ -350,6 +350,28 @@ static void fine_fix(void) {
   }
   if (mapped) map_page_ext(lp);
 }
+/* salas de luciérnagas (FX 0x24): HdmaobjPreInstr_FirefleaBG3XScroll ($88:B0BC, hdmaobj.c) pone en COLDATA la
+   oscuridad (sube con cada luciérnaga muerta, Fireflea_Common $A3:8E8D) más el parpadeo, y LayerBlendFunc_C (CGADSUB
+   0xA2) la resta solo al BG2 y al fondo: el nivel y los sprites quedan igual. En la Genesis se resta a los lugares de
+   la CRAM que usa el BG2 y no el nivel (kZebesDark, mkzebes.py; md_zebes.c los deja en md_fine_mask, que en estas
+   salas no tiene cielo): cada cuadro, después de la paleta (que no los escribe: fine_on). No se resta tal cual: el
+   fondo azul del SNES (paleta 7, hasta 2.9.23) aquí va en lugares de colores más oscuros (0.1.6, 0.7.8: faltan
+   lugares) y con la resta se apagaría antes; se escala, (23 - d) / 23, que deja la misma proporción (con 8, el nivel
+   12, se ve; desde 23, los niveles 8 y 10, negro, como allá) */
+uint16 md_tint_cram(uint16 c);
+static __attribute__((noinline, optimize("Os"))) void ff_dark(void) {
+  uint32 m = md_fine_mask;
+  if (fx_type != 0x24 || !m) return;
+  uint16 d = (uint8)fx_layer_blending_config_c == 0x0C ? reg_COLDATA[0] & 31 : 0;
+  uint16 f = d < 23 ? (uint16)((23 - d) << 8) / 23 : 0;
+  for (uint16 *cp = cram, *op = cram_off; m; cp++, op++, m >>= 1) {
+    if (!(m & 1) || *op >= 0xFFFE) continue;
+    uint16 c = *(const uint16 *)((const uint8 *)palette_buffer + *op), x = 0;
+    for (uint16 sh = 0; sh < 15; sh += 5) x |= (((c >> sh) & 31) * f >> 8) << sh;
+    x = md_tint_cram(x);
+    if (*cp != x) { *cp = x; cram_dirty = 1; }
+  }
+}
 uint16 md_tint_cram(uint16 c) { return tint_on ? tint_cram(c) : kCram555[c & 0x7FFF]; }   /* md_zebes.c */
 
 /* líquido de la capa 3 (lava, ácido: docs/59). En el SNES el BG3 va solo en la pantalla principal y la sala en la
@@ -3033,111 +3055,87 @@ void md_cone_color(void);
 void md_cone_vblank(void);
 void md_cone_room(void);
 /* lluvia (FX 0x0A, la sala de aterrizaje: docs/59). En el SNES (FxTypeFunc_A_Rain $88:D950) el BG3 lleva una bruma (el
-   tinte) y motas sueltas: su tilemap ($8A:A100, 32x32) tiene ~300 tiles con motas (0x50-0x54, colores 1-2: ~5 por
-   tile, ~1600 en 256x256) que se mueven juntas (HdmaobjPreInstr_RainBg3Scroll $88:D9A1): 6 píxeles hacia abajo por
-   cuadro y de lado lo que eligió $88:D981 al entrar (g_word_88D992: 6 o 4 a la izquierda o a la derecha), además de
-   la cámara; queda en bg3_xpos y bg3_ypos. Aquí: RAIN_N sprites con esos 4 tiles en fila, en cuadro o apilados (32x8,
-   16x16, 8x32: de una sola forma se veían columnas o filas de motas) y girados de 4 maneras, en lugares fijos de un
-   dibujo de 256x256 que se mueve con bg3_xpos y bg3_ypos, como el BG3 (con 32, ~650 motas: el 40 % del SNES). Las
-   motas van en un color libre de la línea 3 (zebes_cone_slot) o el más parecido de la CRAM. Al final de la lista: en
-   una línea con muchos sprites se pierden motas, no a Samus (H32: 16 por línea; aquí 1-3) */
-#define RAIN_TILE 2039                          /* 4 tiles en 0xF000 (sin el ojo; el gancho desde el 2043) */
-#ifndef RAIN_N
-#define RAIN_N 32                               /* (hasta 48, los de kRainPos; ver arriba) */
-#endif
-/* x, y del dibujo de 256x256; tamaño (bits 8-11: 32x8, 16x16, 8x32, los mismos 4 tiles) y giros (bits 4-5: i & 3).
-   El bucle solo suma: con índices, i % 3 y sp_ptr en la RAM cada mota costaba ~150 ciclos más. Medido en la sala de
-   aterrizaje (3400 cuadros con lluvia, cuadros perdidos): sin lluvia 170; la de antes (16) 226; 24: 236; 32: 259;
-   48: 329. Van 32, el doble que antes (~200 ciclos cada uno; la sala ya va justa) */
-typedef struct { uint8 x, y; uint16 szfl; } RainDot;
-static const RainDot kRainPos[] = {
-  { 85, 128, 0x0C00 }, { 170, 68, 0x0510 }, { 28, 200, 0x0320 }, { 113, 33, 0x0C30 },
-  { 199, 165, 0x0500 }, { 56, 105, 0x0310 }, { 142, 226, 0x0C20 }, { 227, 22, 0x0530 },
-  { 9, 154, 0x0300 }, { 94, 83, 0x0C10 }, { 180, 215, 0x0520 }, { 37, 48, 0x0330 },
-  { 123, 180, 0x0C00 }, { 208, 120, 0x0510 }, { 66, 241, 0x0320 }, { 151, 13, 0x0C30 },
-  { 237, 145, 0x0500 }, { 18, 74, 0x0310 }, { 104, 206, 0x0C20 }, { 189, 50, 0x0530 },
-  { 47, 171, 0x0300 }, { 132, 111, 0x0C10 }, { 218, 232, 0x0520 }, { 75, 28, 0x0330 },
-  { 161, 160, 0x0C00 }, { 246, 89, 0x0510 }, { 3, 221, 0x0320 }, { 88, 65, 0x0C30 },
-  { 173, 186, 0x0500 }, { 31, 126, 0x0310 }, { 116, 2, 0x0C20 }, { 202, 7, 0x0530 },
-  { 60, 139, 0x0300 }, { 145, 68, 0x0C10 }, { 230, 200, 0x0520 }, { 12, 44, 0x0330 },
-  { 97, 165, 0x0C00 }, { 183, 105, 0x0510 }, { 41, 237, 0x0320 }, { 126, 22, 0x0C30 },
-  { 211, 154, 0x0500 }, { 69, 94, 0x0310 }, { 154, 215, 0x0C20 }, { 240, 59, 0x0530 },
-  { 22, 180, 0x0300 }, { 107, 120, 0x0C10 }, { 192, 252, 0x0520 }, { 50, 13, 0x0330 } };
-static uint8 rain_slot, rain_up, rain_line, rain_fixed, rain_slot_k = 0xFF, rain_pal_dirty = 1;   /* color de las motas (línea, índice) */
-/* los 4 tiles ya convertidos (128 bytes), entre lq_tab (3648-3839) y lq_steps (3968): antes en 3776, encima de
-   lq_tab, que la bruma de la lluvia (lq_prepare) reescribe; al volver a subirlos cada 64 cuadros la lluvia salía como
-   rayas (azules dobles al salir de la nave) */
-#define rain_tiles ((uint16 *)((uint8 *)cinematic_text_tilemap + 3840))
+   tinte) y motas: su tilemap ($8A:A100, 32x32) tiene ~70 % de celdas sin motas y el resto con uno de 5 tiles de
+   motas (0x50-0x54, colores 1-2), y la capa entera se mueve (HdmaobjPreInstr_RainBg3Scroll $88:D9A1): 6 píxeles
+   hacia abajo por cuadro y de lado lo que eligió $88:D981 al entrar (g_word_88D992: 6 o 4 a la izquierda o a la
+   derecha), fija a la pantalla; queda en bg3_xpos y bg3_ypos. Aquí, en el plano A: las celdas vacías de la sala
+   llevan uno de 16 tiles que juntos son un trozo de 32x32 de esa imagen (rain_cell, md_zebes.c), y cada cuadro esos
+   tiles se rehacen corridos (bg3 menos la cámara, mod 32) y se suben en el vblank (512 bytes). El trozo tiene que ser
+   de más del doble de lo que se mueve en un cuadro: con tiles de 8 que se repetían cada uno, 6 hacia abajo se veía
+   como 2 hacia arriba. Para que no se vea la cuadrícula, cada bloque de 4x4 celdas lo muestra empezando en otro lugar
+   (en los bordes de los bloques las motas se cortan). Antes eran 32 sprites de 4 tiles en fila o en columna: se
+   veían bloques y rayas, ~40 % de las motas, y en la prueba de regresión se perdían 35 cuadros en el aterrizaje. Los
+   tiles van al final de 0xF000, antes del gancho (la luz de la bomba de poder llega hasta el 2004; mientras dura no se
+   rehacen: su RAM es la misma) */
+#define RAIN_T0 2027                            /* RAIN_NT tiles (md_zebes.c: rain_cell) */
+#define RAIN_NT 16                              /* 4x4: un trozo de 32x32 de la imagen del BG3 */
+static uint8 rain_slot, rain_up, rain_slot_k = 0xFF, rain_pal_dirty = 1, rain_fixed;   /* color de las motas (línea 3) */
+/* 512 bytes en la RAM de la sala del rayo arco iris (md_rbeam.c, cinematic_text_tilemap 2528-3199), que aquí no se usa */
+#define rain_tiles ((uint32 *)((uint8 *)cinematic_text_tilemap + 2528))
 extern volatile uint16 md_frame_count;
 uint8 zebes_cone_slot(uint16 c);
 /* el color de las motas: en el SNES el BG3 se suma a la sala (LayerBlendFunc): cada mota es su color (palette_buffer
-   25) más el cielo de atrás; con su color solo, del brillo del cielo, no se veían. Aquí más el gris del medio del
-   cielo (el índice 85) */
+   25 o 26) más el cielo de atrás, casi siempre el oscuro (5.5.6: las motas se ven 15.14.16 y 11.10.12). Aquí uno
+   solo: el medio de los dos más la mitad del gris del medio del cielo (el índice 85); con el gris entero (antes)
+   salían casi blancas */
 static __attribute__((noinline, optimize("Os"))) uint16 rain_col(void) {
-  uint16 a = palette_buffer[25], b = md_fine_mask ? palette_buffer[85] : 0;
-  uint16 r = (a & 31) + (b & 31), g = ((a >> 5) & 31) + ((b >> 5) & 31), bl = ((a >> 10) & 31) + ((b >> 10) & 31);
-  return (r > 31 ? 31 : r) | (g > 31 ? 31 : g) << 5 | (bl > 31 ? 31 : bl) << 10;
+  uint16 a = palette_buffer[25], c = palette_buffer[26], b = md_fine_mask ? palette_buffer[85] : 0, o = 0;
+  for (uint16 sh = 0; sh < 15; sh += 5) {
+    uint16 k = (((a >> sh) & 31) + ((c >> sh) & 31) + ((b >> sh) & 31)) >> 1;
+    o |= (k > 31 ? 31 : k) << sh;
+  }
+  return o;
 }
-static void rain_post(void) {
+static __attribute__((noinline, optimize("Os"))) void rain_post(void) {
   rain_slot = 0;
   if (!md_zebes || cine_stage || fx_type != 0xA || nt_msgbox_active) return;
   if (rain_pal_dirty && (rain_slot_k == 0xFF || !(md_frame_count & 15))) {   /* el color de las motas: si cambió la
                                                    paleta, como mucho cada 16 cuadros (en la sala de aterrizaje cambia casi siempre) */
     rain_pal_dirty = 0;
     static const uint8 kTry[5] = { 15, 14, 8, 7, 6 };
-    uint8 sl = 0, ln = 3, fx = 0;
+    uint8 sl = 0, fx = 0;
     for (uint16 i = 0; i < 5 && !sl; i++) if (zebes_cone_slot(kTry[i])) sl = kTry[i];
-    if (!sl) {                                  /* sin lugar libre: el color más parecido de la CRAM (como el gancho) */
+    if (!sl) {                                  /* sin lugar libre: el color más parecido de la línea 3 (las celdas
+                                                   la tienen fija) */
       uint16 want = kCram555[rain_col()], best = 0xFFFF;
-      for (uint16 i = 1; i < 64; i++) {
-        if (!(i & 15)) continue;
-        uint16 v = i >= 48 ? zobj_col[i - 49] : cram[i];
+      for (uint16 i = 1; i < 16; i++) {
+        uint16 v = zobj_col[i - 1];
         int16 dr = (int16)(v & 0xE) - (int16)(want & 0xE), dg = (int16)((v >> 4) & 0xE) - (int16)((want >> 4) & 0xE);
         int16 db = (int16)((v >> 8) & 0xE) - (int16)((want >> 8) & 0xE);
         uint16 d = (uint16)(dr * dr + dg * dg + db * db);
-        if (d < best) { best = d; sl = i & 15; ln = (uint8)(i >> 4); }
+        if (d < best) { best = d; sl = (uint8)i; }
       }
       fx = 1;                                   /* (no se pinta: se usa como está) */
     }
-    rain_line = ln; rain_fixed = fx;
-    if (sl != rain_slot_k) {                    /* los 4 tiles (2 bpp del SNES -> el índice sl), para el vblank */
-      rain_slot_k = sl;
-      uint16 *o = rain_tiles;
-      for (uint16 t = 0; t < 4; t++)
-        for (uint16 y = 0; y < 8; y++) {
-          uint8 a = kRainSnesTiles[t * 16 + 2 * y], b = kRainSnesTiles[t * 16 + 2 * y + 1];
-          uint32 row = 0;
-          for (uint16 x = 0; x < 8; x++) {
-            uint8 v = ((a >> (7 - x)) & 1) | (((b >> (7 - x)) & 1) << 1);
-            row = row << 4 | ((v == 1 || v == 2) ? sl : 0);
-          }
-          *o++ = (uint16)(row >> 16); *o++ = (uint16)row;
-        }
-      rain_up = 1;
-    }
+    rain_slot_k = sl; rain_fixed = fx;
   }
   rain_slot = rain_slot_k == 0xFF ? 0 : rain_slot_k;
-  if (!rain_slot) return;
-  uint8 ox = (uint8)-bg3_xpos, oy = (uint8)-bg3_ypos;
-  uint16 attr = 0x8000 | ((uint16)rain_line << 13) | RAIN_TILE;
-  GenSpr *s = sp_ptr, *end = spr + MAX_SPR;
-  uint16 link = (uint16)(s - spr) + 1;
-  for (const RainDot *d = kRainPos; d < kRainPos + RAIN_N && s < end; d++) {
-    uint8 y = (uint8)(d->y + oy);
-    if (y >= 224 || y < 32) continue;            /* (no sobre el HUD: líneas 0-31) */
-    uint8 x = (uint8)(d->x + ox);
-    s->y = y + 129;
-    s->size_link = (d->szfl & 0x0F00) | link++;
-    s->attr = attr | (d->szfl & 0x30) << 7;    /* (giros: bits 4-5 -> 11-12) */
-    s->x = x >= 232 ? x - 128 : x + 128;         /* (el borde izquierdo también: si no, ahí no caían) */
-    s++;
+  if (!rain_slot || ncone || (power_bomb_explosion_status & 0x8000)) return;   /* (la luz de la bomba y el cono de los
+                                                   rayos X usan la misma RAM: se quedan los tiles de antes) */
+  /* los 16 tiles (4x4: el trozo de 32x32, kRainPat de mkdata.py) corridos: el píxel px, fila py del tile (i, j) es el
+     (8 i + px + ox, 8 j + py + oy) del trozo, mod 32; corrido de a tiles enteros (q) y dentro del tile (rr, ya hecho
+     en la tabla). Los tiles van por columnas (el de la columna i, fila j es el 4 i + j: md_zebes.c, rain_cell), así
+     cada columna son 32 filas seguidas: dos tramos de copia con un AND (con índices por fila se perdían 62 cuadros
+     en la prueba del aterrizaje) */
+  uint16 ox = (uint16)(bg3_xpos - layer1_x_pos) & 31, oy = (uint16)(bg3_ypos - layer1_y_pos) & 31;
+  uint16 q = ox >> 3, rr = ox & 7;
+  uint32 col = rain_slot * 0x11111111u;
+  uint32 *o = rain_tiles;
+  for (uint16 i = 0; i < 4; i++) {
+    const uint32 *src = kRainPat + ((((i + q) & 3) << 3) + rr) * 32, *sp = src + oy;
+    if (rain_slot == 15) {                      /* color 15: la tabla ya tiene el valor final (0xF por mota) */
+      memcpy(o, sp, (32 - oy) * 4); o += 32 - oy;
+      memcpy(o, src, oy * 4); o += oy;
+      continue;
+    }
+    for (int16 n = 31 - oy; n >= 0; n--) *o++ = *sp++ & col;
+    for (int16 n = (int16)oy - 1; n >= 0; n--) *o++ = *src++ & col;
   }
-  sp_ptr = s;
-  if (!(md_frame_count & 63)) rain_up = 1;      /* (la bomba de poder o la caja de mensaje pueden pisar 0xF000) */
+  rain_up = 1;
 }
-static void rain_vblank(void) {                 /* los 4 tiles (rain_post los convirtió) */
+static void rain_vblank(void) {                 /* los tiles (rain_post los armó) */
   rain_up = 0;
-  vdp_dma_vram(rain_tiles, RAIN_TILE * 32, 64);
+  vdp_dma_vram(rain_tiles, RAIN_T0 * 32, RAIN_NT * 16);
 }
 
 void md_ending_frame(void);
@@ -3291,7 +3289,7 @@ void md_post(void) {
     if (palette_buffer[0] != hz_last_c) hz_bd_dirty = 1;   /* el degradado sale solo del color de fondo */
     rl_pal_dirty = 1;
   }
-  if (md_zebes) { zebes_obj_colors(); boss_flash_post(); md_cone_color(); }
+  if (md_zebes) { zebes_obj_colors(); boss_flash_post(); md_cone_color(); ff_dark(); }
   if (md_zebes && (fx_type == 2 || fx_type == 4 || fx_type == 6 || fx_type == 0x26 || (uint8)fx_layer_blending_config_c == 0x2C))
     lq_prepare();
   else lq_on = 0;

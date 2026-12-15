@@ -179,7 +179,32 @@ arr('uint16', 'kXrayBlockDrawingInstrs', words(0x84839D, 8), fmt='0x{:X}')
 blob('kBank84_XrayItems', 0x84, 0xA2DF, 0xA337)
 blob('kBank9B_Grapple', 0x9B, 0xC0DB, 0xC9CE)   # tablas del gancho (grapple.c)
 blob('kGrappleSnesTiles', 0x9A, 0x8200, 0x92A0)  # tiles del gancho (el punto y los segmentos: md_engine.c)
-blob('kRainSnesTiles', 0x9A, 0xB700, 0xB740)     # tiles 0x50-0x53 del BG3 (las motas de la lluvia, 2 bpp: md_engine.c)
+# las motas de la lluvia (md_engine.c, rain_post): un trozo de 32x32 de la imagen del BG3 del SNES (tilemap $8A:A100,
+# tiles desde $9A:B200, 2 bpp; las motas son los colores 1 y 2, el 3 es la bruma), el de 162, 84, que tiene las motas
+# de un trozo medio (39) y repartidas parejo en las filas y columnas de 8 (de 9 a 10). Por columna de tiles (4),
+# corrimiento dentro del tile (8) y fila (32): 0xF en
+# cada mota (4 bpp; el motor le pone el índice del color con un AND). El píxel px de la columna c con corrimiento r
+# es el 8 c + px + r del trozo (mod 32)
+def rain_pat():
+    tm = words(0x8AA100, 1024)
+    img = [[0] * 256 for _ in range(256)]
+    for i, w in enumerate(tm):
+        b = r(0x9AB200 + (w & 0x3FF) * 16, 16)
+        for y in range(8):
+            for x in range(8):
+                v = ((b[2 * y] >> (7 - x)) & 1) | (((b[2 * y + 1] >> (7 - x)) & 1) << 1)
+                X = 7 - x if w & 0x4000 else x
+                Y = 7 - y if w & 0x8000 else y
+                img[(i // 32) * 8 + Y][(i % 32) * 8 + X] = v
+    x0, y0 = 162, 84
+    pat = [[img[y0 + y][x0 + x] in (1, 2) for x in range(32)] for y in range(32)]
+    out = []
+    for c in range(4):
+        for rr in range(8):
+            for y in range(32):
+                out.append(sum(0xF << (4 * (7 - px)) for px in range(8) if pat[y][(8 * c + px + rr) & 31]))
+    return out
+arr('uint32', 'kRainPat', rain_pat(), per=8, fmt='0x{:X}')   # [columna][corrimiento][fila]
 H.append('static inline uint16 bank91_word(uint16 a) { const uint8 *p = kBank91_Pals + (uint16)(a - 0xD727); '
          'uint16 lo = p[0]; __asm__("" : "+d"(lo)); return lo | p[1] << 8; }')
 

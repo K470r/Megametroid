@@ -329,7 +329,7 @@ static inline uint16 tile_fix_b(uint16 c) { return ((c & 0x7FF) ? c + ZT_BASE : 
 static __attribute__((noinline)) uint16 rain_cell(int16 cx, int16 cy) {
   uint16 h = (uint16)((cx >> 2) * 0x2F + (cy >> 2) * 0x65);
   h ^= h >> 5; h ^= h >> 3;
-  return (0x6000 | (RAIN_T0 + (((cy + (h >> 2)) & 3) << 2) + ((cx + h) & 3))) | zprio;
+  return (0x6000 | (RAIN_T0 + (((cx + h) & 3) << 2) + ((cy + (h >> 2)) & 3))) | zprio;   /* (por columnas) */
 }
 static inline uint16 cell_a(uint16 c, int16 cx, int16 cy) {
   return (c & 0x7FF) || fx_type != 0xA ? tile_fix(c) : rain_cell(cx, cy) & zpmask;

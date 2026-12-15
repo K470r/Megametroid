@@ -325,7 +325,9 @@ ya estaban):
     plano A, como una capa: las celdas vacías llevan 16 tiles que juntos son un trozo de 32x32 de la imagen del BG3
     del SNES, rehechos cada cuadro con el corrimiento (cada bloque de 4x4 celdas empieza en otro lugar del trozo, sin
     cuadrícula). Las mismas motas que el SNES por superficie y de su color (la mota más el cielo oscuro), y menos
-    cuadros perdidos que con los sprites (14 contra 35 en la prueba del aterrizaje). Diferencia que queda: en el SNES
+    cuadros perdidos que con los sprites (22 contra 35 en la prueba de Ceres). Los tiles van por columnas (dos copias
+    por columna; con el color 15, sin máscara) y por DMA desde la RAM: desde la ROM, en 8 tramos, la DMA tardaba
+    cuatro veces más en el vblank y se perdían 77. Diferencia que queda: en el SNES
     el BG3 va encima de todo y las motas también caen delante de las rocas; aquí solo en el cielo (las celdas
     vacías del plano A).
 

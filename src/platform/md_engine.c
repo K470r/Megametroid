@@ -3114,16 +3114,23 @@ static __attribute__((noinline, optimize("Os"))) void rain_post(void) {
                                                    rayos X usan la misma RAM: se quedan los tiles de antes) */
   /* los 16 tiles (4x4: el trozo de 32x32, kRainPat de mkdata.py) corridos: el píxel px, fila py del tile (i, j) es el
      (8 i + px + ox, 8 j + py + oy) del trozo, mod 32; corrido de a tiles enteros (q) y dentro del tile (rr, ya hecho
-     en la tabla): una lectura y un AND por fila */
+     en la tabla). Los tiles van por columnas (el de la columna i, fila j es el 4 i + j: md_zebes.c, rain_cell), así
+     cada columna son 32 filas seguidas: dos tramos de copia con un AND (con índices por fila se perdían 62 cuadros
+     en la prueba del aterrizaje) */
   uint16 ox = (uint16)(bg3_xpos - layer1_x_pos) & 31, oy = (uint16)(bg3_ypos - layer1_y_pos) & 31;
   uint16 q = ox >> 3, rr = ox & 7;
   uint32 col = rain_slot * 0x11111111u;
   uint32 *o = rain_tiles;
-  for (uint16 j = 0; j < 32; j += 8)
-    for (uint16 i = 0; i < 4; i++) {
-      const uint32 *src = kRainPat + ((((i + q) & 3) << 3) + rr) * 32;
-      for (uint16 y = 0; y < 8; y++) *o++ = src[(j + y + oy) & 31] & col;
+  for (uint16 i = 0; i < 4; i++) {
+    const uint32 *src = kRainPat + ((((i + q) & 3) << 3) + rr) * 32, *sp = src + oy;
+    if (rain_slot == 15) {                      /* color 15: la tabla ya tiene el valor final (0xF por mota) */
+      memcpy(o, sp, (32 - oy) * 4); o += 32 - oy;
+      memcpy(o, src, oy * 4); o += oy;
+      continue;
     }
+    for (int16 n = 31 - oy; n >= 0; n--) *o++ = *sp++ & col;
+    for (int16 n = (int16)oy - 1; n >= 0; n--) *o++ = *src++ & col;
+  }
   rain_up = 1;
 }
 static void rain_vblank(void) {                 /* los tiles (rain_post los armó) */

@@ -1936,7 +1936,9 @@ def main():
     if tdat.exists():
         fs_ = re.findall(r'incbin "([^"]+)"', tdat.read_text())
         if fs_ and all((tdat.parent.parent / f_).exists() for f_ in fs_):
-            title_sz = sum((tdat.parent.parent / f_).stat().st_size for f_ in fs_) + 4096
+            # (+ 16 KB: make_data.sh rehace el título después; si sus colores cambian, crece: con 4 KB la página
+            # 22 se pasó por 8 KB al cambiar los oscuros, DARK_MIN de convert_rooms.py)
+            title_sz = sum((tdat.parent.parent / f_).stat().st_size for f_ in fs_) + 16384
     fill[22] = fill.get(22, 0) + title_sz
     # la página de los jefes (port.py, BOSS_PAGE: su código, los niveles de sus salas y sus bancos, ~240 KB) también
     # sirve para Zebes en lo que sobra: se le reservan BOSS_RESERVE bytes (el enlazador avisa si la página se pasa)

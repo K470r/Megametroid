@@ -322,8 +322,20 @@ static uint16 zpmask_b = 0xFFFF;                /* rayos X: el plano B también 
 static int8 bgr_row = -1;                        /* fondo de biblioteca: la fila del plano B que sigue al cambiarla */
 static inline uint16 tile_fix_b(uint16 c) { return ((c & 0x7FF) ? c + ZT_BASE : c) & zpmask_b; }
 
+/* lluvia (FX 0x0A: md_engine.c, rain_post): las celdas vacías del plano A llevan uno de los 16 tiles de las motas
+   (RAIN_T0, línea 3: un trozo de 32x32 en 4x4 celdas); cada bloque de 4x4 celdas empieza en otro lugar del trozo
+   (s, t, según el bloque) para que no se vea una cuadrícula */
+#define RAIN_T0 2027
+static __attribute__((noinline)) uint16 rain_cell(int16 cx, int16 cy) {
+  uint16 h = (uint16)((cx >> 2) * 0x2F + (cy >> 2) * 0x65);
+  h ^= h >> 5; h ^= h >> 3;
+  return (0x6000 | (RAIN_T0 + (((cy + (h >> 2)) & 3) << 2) + ((cx + h) & 3))) | zprio;
+}
+static inline uint16 cell_a(uint16 c, int16 cx, int16 cy) {
+  return (c & 0x7FF) || fx_type != 0xA ? tile_fix(c) : rain_cell(cx, cy) & zpmask;
+}
 /* una columna de celdas (cx) desde la fila cy0, ZH celdas, en buf */
-static void build_column(uint8 L, int16 cx, int16 cy0, uint16 *buf) {
+static __attribute__((noinline)) void build_column(uint8 L, int16 cx, int16 cy0, uint16 *buf) {
   uint16 blk[ZH / 2 + 1];
   int16 by0 = cy0 >> 1, bx = cx >> 1;
   uint16 nb = ((cy0 + ZH - 1) >> 1) - by0 + 1;
@@ -334,11 +346,11 @@ static void build_column(uint8 L, int16 cx, int16 cy0, uint16 *buf) {
   uint16 q = (cx & 1) << 1;
   for (int16 cy = cy0; cy < cy0 + ZH; cy++) {
     uint16 c = cell_of(blk[(cy >> 1) - by0], q + (cy & 1));
-    buf[cy - cy0] = L ? tile_fix_b(c) : tile_fix(c);
+    buf[cy - cy0] = L ? tile_fix_b(c) : cell_a(c, cx, cy);
   }
   map_page(lp);
 }
-static void build_row(uint8 L, int16 cy, int16 cx0, uint16 *buf) {
+static __attribute__((noinline)) void build_row(uint8 L, int16 cy, int16 cx0, uint16 *buf) {
   uint16 blk[ZW / 2 + 1];
   int16 bx0 = cx0 >> 1, by = cy >> 1;
   uint16 nb = ((cx0 + ZW - 1) >> 1) - bx0 + 1;
@@ -349,7 +361,7 @@ static void build_row(uint8 L, int16 cy, int16 cx0, uint16 *buf) {
   uint16 q = cy & 1;
   for (int16 cx = cx0; cx < cx0 + ZW; cx++) {
     uint16 c = cell_of(blk[(cx >> 1) - bx0], ((cx & 1) << 1) + q);
-    buf[cx - cx0] = L ? tile_fix_b(c) : tile_fix(c);
+    buf[cx - cx0] = L ? tile_fix_b(c) : cell_a(c, cx, cy);
   }
   map_page(lp);
 }

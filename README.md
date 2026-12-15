@@ -319,10 +319,15 @@ ya estaban):
     con bombas de poder (sin lluvia, cielo despejado), Zebes despierto (evento 0) y el de la llegada; los tres primeros
     de la superficie usan la misma tabla.
 
-34. (Hecho) Lluvia: como en el decomp (HdmaobjPreInstr_RainBg3Scroll), las motas bajan 6 píxeles por cuadro y van de
-    lado con el viento que se elige al entrar (bg3_xpos y bg3_ypos); 32 grupos de motas en vez de 16, del color de la
-    mota más el cielo (en el SNES el BG3 se suma a la sala; antes casi no se veían). El SNES tiene ~1600 motas; con
-    sprites, cada una más cuesta cuadros en esa sala (medido en docs/59 y md_engine.c).
+34. (Hecho) Lluvia: como en el decomp (HdmaobjPreInstr_RainBg3Scroll), la capa de motas baja 6 píxeles por cuadro y
+    va de lado con el viento que se elige al entrar (4 o 6 píxeles, a un lado o al otro), fija a la pantalla. Antes
+    eran 32 sprites de 4 tiles en fila o en columna: se veían bloques y rayas y ~40 % de las motas. Ahora va en el
+    plano A, como una capa: las celdas vacías llevan 16 tiles que juntos son un trozo de 32x32 de la imagen del BG3
+    del SNES, rehechos cada cuadro con el corrimiento (cada bloque de 4x4 celdas empieza en otro lugar del trozo, sin
+    cuadrícula). Las mismas motas que el SNES por superficie y de su color (la mota más el cielo oscuro), y menos
+    cuadros perdidos que con los sprites (14 contra 35 en la prueba del aterrizaje). Diferencia que queda: en el SNES
+    el BG3 va encima de todo y las motas también caen delante de las rocas; aquí solo en el cielo (las celdas
+    vacías del plano A).
 
 35. (Hecho) Salas de luciérnagas (9C5E, A293, B6EE; FX 0x24): las luciérnagas iluminan la sala; con cada una que
     muere se oscurece más. En el decomp HdmaobjPreInstr_FirefleaBG3XScroll pone la oscuridad (sube 2 por luciérnaga,
@@ -331,6 +336,12 @@ ya estaban):
     mkzebes; `ff_dark` en md_engine.c), escalados (los azules del fondo van en lugares más oscuros que en el SNES).
     Como en el cartucho, con la sexta luciérnaga (nivel 12) la tabla se lee fuera (`kFirefleaDarknessShades[6]`, los
     bytes del código que sigue) y la sala vuelve a aclararse un poco; con la quinta queda negra.
+
+36. (Hecho) Cielo con lluvia: el scroll de las nubes no se veía. Se movía (las franjas, como en el SNES), pero en
+    este estado las franjas son casi lisas y lo que se ve moverse son sus bordes, que en el SNES mezclan tres grises
+    a un nivel de 5 bits entre sí; en la Genesis dos caían en el mismo color y el borde salía liso. La tabla del
+    cielo (kCramFine, mkzebes) estira el contraste de los grises azulados (la bruma de la lluvia): ahora son tres
+    colores y el borde se ve correr. Los pardos y grises de los otros estados quedan como estaban.
 
 ## Las escenas en modo 7
 

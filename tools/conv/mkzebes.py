@@ -63,6 +63,7 @@ class IdxCol(tuple):
 
 FINE_WPAR, FINE_WPERP = 0.3, 1.0
 FINE_NEUTRAL, FINE_WC, FINE_KEEP, FINE_NCMAX = 0.03, 0.05, 0.5, 0.055
+FINE_STRETCH, FINE_L0 = 1.6, 0.42
 
 
 def cram_fine_table():
@@ -102,6 +103,11 @@ def cram_fine_table():
     # de las bombas de poder-. Antes: solo grises, azulados y olivas, y croma 0.04: las rocas verde azuladas oscuras,
     # (8, 41, 41), salían oliva. Probados: croma 0.09 en los oscuros ponía rojas las montañas; 0.08, lilas las franjas)
     neutral = ca < FINE_NEUTRAL
+    # (los grises azulados -la bruma de la lluvia, G+1 B+2, md_engine.c- con más contraste: en el SNES los bordes
+    # de las franjas de nubes mezclan 12, 11 y 10 de 5 bits; en la Genesis el 12 y el 11 caían en el mismo color, el
+    # borde salía liso y no se veía moverse. Estirados FINE_STRETCH veces desde FINE_L0: 10, 11 y 12 dan tres colores)
+    blu = neutral & (ob < -0.004)
+    oLn = np.where(blu, FINE_L0 + FINE_STRETCH * (oL - FINE_L0), oL)
     best, bcost = np.zeros(32768, np.uint8), np.full(32768, np.inf)
     for dr in (-1, 0, 1):
         for dg in (-1, 0, 1):
@@ -116,7 +122,7 @@ def cram_fine_table():
                 spread = np.maximum(np.maximum(tr, tg), tb) - np.minimum(np.minimum(tr, tg), tb)
                 fam = (spread <= 1) & (ec <= FINE_NCMAX) & \
                     ((ec <= 0.01) | (ca > 0.004) & (e[:, 1] * oa + e[:, 2] * ob >= 0.5 * ec * ca))
-                cost_n = (e[:, 0] - oL) ** 2 + FINE_WC * (da ** 2 + db_ ** 2)
+                cost_n = (e[:, 0] - oLn) ** 2 + FINE_WC * (da ** 2 + db_ ** 2)
                 if (dr, dg, db) == (0, 0, 0):         # (el más cercano gana si la mejora no es clara)
                     cost = cost * FINE_KEEP
                 cost = np.where(neutral, np.where(fam, cost_n, np.inf), cost)

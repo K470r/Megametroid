@@ -353,23 +353,23 @@ static void fine_fix(void) {
 /* salas de luciérnagas (FX 0x24): HdmaobjPreInstr_FirefleaBG3XScroll ($88:B0BC, hdmaobj.c) pone en COLDATA la
    oscuridad (sube con cada luciérnaga muerta, Fireflea_Common $A3:8E8D) más el parpadeo, y LayerBlendFunc_C (CGADSUB
    0xA2) la resta solo al BG2 y al fondo: el nivel y los sprites quedan igual. En la Genesis se resta a los lugares de
-   la CRAM que usa el BG2 y no el nivel (zg->darkm, mkzebes.py); cada cuadro, después de la paleta */
-uint32 zebes_darkm(void);
+   la CRAM que usa el BG2 y no el nivel (kZebesDark, mkzebes.py; md_zebes.c los deja en md_fine_mask, que en estas
+   salas no tiene cielo): cada cuadro, después de la paleta (que no los escribe: fine_on). No se resta tal cual: el
+   fondo azul del SNES (paleta 7, hasta 2.9.23) aquí va en lugares de colores más oscuros (0.1.6, 0.7.8: faltan
+   lugares) y con la resta se apagaría antes; se escala, (23 - d) / 23, que deja la misma proporción (con 8, el nivel
+   12, se ve; desde 23, los niveles 8 y 10, negro, como allá) */
+uint16 md_tint_cram(uint16 c);
 static __attribute__((noinline, optimize("Os"))) void ff_dark(void) {
-  if (fx_type != 0x24 || (uint8)fx_layer_blending_config_c != 0x0C) return;
-  uint32 m = zebes_darkm();
-  if (!m) return;
-  int16 d = reg_COLDATA[0] & 31;
-  for (uint16 s = 0; m; s++, m >>= 1) {
-    if (!(m & 1)) continue;
-    uint16 o = cram_off[s];
-    if (o >= 0xFFFE) continue;
-    uint16 c = *(const uint16 *)((const uint8 *)palette_buffer + o) & 0x7FFF;
-    int16 r = (int16)(c & 31) - d, g = (int16)((c >> 5) & 31) - d, b = (int16)((c >> 10) & 31) - d;
-    if (tint_on) { r += tint_r; g += tint_g; b += tint_b; }
-    r = r < 0 ? 0 : r > 31 ? 31 : r; g = g < 0 ? 0 : g > 31 ? 31 : g; b = b < 0 ? 0 : b > 31 ? 31 : b;
-    uint16 v = kCram555[r | g << 5 | b << 10];
-    if (cram[s] != v) { cram[s] = v; cram_dirty = 1; }
+  uint32 m = md_fine_mask;
+  if (fx_type != 0x24 || !m) return;
+  uint16 d = (uint8)fx_layer_blending_config_c == 0x0C ? reg_COLDATA[0] & 31 : 0;
+  uint16 f = d < 23 ? (uint16)((23 - d) << 8) / 23 : 0;
+  for (uint16 *cp = cram, *op = cram_off; m; cp++, op++, m >>= 1) {
+    if (!(m & 1) || *op >= 0xFFFE) continue;
+    uint16 c = *(const uint16 *)((const uint8 *)palette_buffer + *op), x = 0;
+    for (uint16 sh = 0; sh < 15; sh += 5) x |= (((c >> sh) & 31) * f >> 8) << sh;
+    x = md_tint_cram(x);
+    if (*cp != x) { *cp = x; cram_dirty = 1; }
   }
 }
 uint16 md_tint_cram(uint16 c) { return tint_on ? tint_cram(c) : kCram555[c & 0x7FFF]; }   /* md_zebes.c */

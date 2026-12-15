@@ -296,7 +296,11 @@ ya estaban):
     Crateria, con Zebes despierto: morph y misiles). Faltaban 39 claves de dibujo: zcover no entraba a ese estado de
     la sala. Con `ZC_POKE` (zcover.c) se cubrieron y se agregaron a zdraw.log (también las de la huida en Tourian).
 
-31. Piratas de pared (975C): en la Genesis les falta el rosado de las piernas y los brazos (salen verdes).
+31. (Hecho) Piratas de pared (975C): en la Genesis les faltaba el rosado de las piernas y los brazos (salían verdes).
+    Usan la paleta 9 del SNES (verdes, rosados, amarillos) y en la línea de la Genesis quedan 10 lugares libres; al
+    juntar colores (mkzobj, `merge_colors`) los rosados iban a los verdes porque, en distancia RGB con los niveles del
+    DAC, quedan cerca. Ahora juntar matices opuestos (y perder saturación) cuesta más (`hue_cost`): el rosado oscuro
+    queda rosado y los verdes se juntan entre ellos; el rosado claro va a un blanco azulado (no hay más lugares).
 
 32. (Hecho: no era un error) Sala 975C: la tapa de la puerta salía parda en vez de azul. Es la puerta gris
     (PLM C848, `PlmSetup_C794_GreyDoor`) que con Zebes despierto se cierra hasta matar a los piratas (argumento
@@ -319,6 +323,14 @@ ya estaban):
     lado con el viento que se elige al entrar (bg3_xpos y bg3_ypos); 32 grupos de motas en vez de 16, del color de la
     mota más el cielo (en el SNES el BG3 se suma a la sala; antes casi no se veían). El SNES tiene ~1600 motas; con
     sprites, cada una más cuesta cuadros en esa sala (medido en docs/59 y md_engine.c).
+
+35. (Hecho) Salas de luciérnagas (9C5E, A293, B6EE; FX 0x24): las luciérnagas iluminan la sala; con cada una que
+    muere se oscurece más. En el decomp HdmaobjPreInstr_FirefleaBG3XScroll pone la oscuridad (sube 2 por luciérnaga,
+    hasta 12) más el parpadeo en COLDATA, y la resta solo al BG2 y al fondo (CGADSUB 0xA2): el nivel, Samus y los
+    enemigos quedan igual. En la Genesis se oscurecen los lugares de la CRAM que usa solo el BG2 (`kZebesDark`, de
+    mkzebes; `ff_dark` en md_engine.c), escalados (los azules del fondo van en lugares más oscuros que en el SNES).
+    Como en el cartucho, con la sexta luciérnaga (nivel 12) la tabla se lee fuera (`kFirefleaDarknessShades[6]`, los
+    bytes del código que sigue) y la sala vuelve a aclararse un poco; con la quinta queda negra.
 
 ## Las escenas en modo 7
 

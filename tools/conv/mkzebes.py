@@ -1811,11 +1811,13 @@ def main():
          '   trozo 0x8000, tiles sin comprimir: (0x8000, n) y n veces (tile desde la base, cuántos, índice en kZebesPool) */',
          'typedef struct { uint8 page, npal; uint16 ntiles, nmeta, nops; const uint16 *ops; const uint16 *src;',
          '                 const uint16 *ids; const uint16 *cells; const uint16 *l2; const uint16 *bg2; uint8 sky, eye, bg2h;',
-         '                 uint16 nanim; const uint16 *anim; const uint16 *anim_data; uint32 skym; const uint8 *bg2z; uint8 bg2p; const uint8 *l2i; uint32 darkm; } ZebesGfx;',
+         '                 uint16 nanim; const uint16 *anim; const uint16 *anim_data; uint32 skym; const uint8 *bg2z; uint8 bg2p; const uint8 *l2i; } ZebesGfx;',
+         'typedef struct { const ZebesGfx *gfx; uint32 mask; } ZebesDark;',
          '/* l2i: con la capa 2 propia, un byte por fila de 16 bloques de la sala: su fila en l2 (filas sin repetir); 0: l2 entera */',
          '/* bg2z: el fondo de biblioteca comprimido (en vez de bg2, salvo los cielos): trozos MZ de 16 filas de 64 celdas, cada',
          '   uno con su largo antes (2 bytes); bg2p: la prioridad de sus celdas (0 o 1: todas iguales; 2: mezcla, Kraid) */',
-         '/* darkm: lugares de la CRAM que usa solo el BG2 en las salas de luciérnagas (FX 0x24): se les resta COLDATA (md_engine.c) */',
+         '/* kZebesDark: en las salas de luciérnagas (FX 0x24), los lugares de la CRAM (bit = línea * 16 + color) que usa solo',
+         '   el BG2: se les resta COLDATA (md_engine.c, ff_dark). gfx: su entrada de kZebesGfx */',
          '/* skym: lugares de la CRAM (bit = línea * 16 + color) del cielo de la superficie: van con kCramFine (md_engine.c) */',
          'extern const uint8 kCramFine[32768];   /* por color BGR555: ajuste de cada canal (cram_fine_table, mkzebes.py) */',
          '/* anim: tiles animados, nanim x (origen en $87, VRAM del SNES, desplazamiento en anim_data, cantidad) ordenados;',
@@ -2472,8 +2474,12 @@ def main():
                  f'kZG{i}_ids, kZG{i}_cells, {"kZG%d_l2" % i if e["l2"] else "0"}, '
                  f'{"kZG%d_bg2" % i if e["bg2"] else "0"}, {e["sky"]}, {e["eye"]}, {e.get("bg2h", 1 if e["bg2"] and len(e["bg2"]) == 4096 else 0)}, {len(e["anims"])}, '
                  f'{"kZG%d_anim" % i if e["anims"] else "0"}, {"kZG%d_animd" % i if e["anims"] else "0"}, 0x{e.get("skym", 0):X}u, '
-                 f'{"kZG%d_bg2z" % i if e.get("bg2z") else "0"}, {e.get("bg2p", 0)}, {"kZG%d_l2i" % i if e.get("l2i") else "0"}, 0x{e.get("darkm", 0):X}u }},  /* sala {e["key"][3]:04X} */')
+                 f'{"kZG%d_bg2z" % i if e.get("bg2z") else "0"}, {e.get("bg2p", 0)}, {"kZG%d_l2i" % i if e.get("l2i") else "0"} }},  /* sala {e["key"][3]:04X} */')
     C.append('};')
+    dk = [(i, e["darkm"]) for i, e in enumerate(entries) if e.get("darkm")]
+    H.append(f'#define ZEBES_DARK_N {len(dk)}')
+    H.append(f'extern const ZebesDark kZebesDark[{max(1, len(dk))}];')
+    C.append(f'const ZebesDark kZebesDark[{max(1, len(dk))}] = {{' + (','.join('{&kZebesGfx[%d], 0x%Xu}' % d for d in dk) or '{0, 0}') + '};')
     sts = sorted((k[1], v, obj_of[id(objs[k[1]])] if k[1] in objs else 0xFFFF) for k, v in gfx_keys.items() if k[0] == "st")
     H.append(f'extern const ZebesState kZebesStates[{len(sts)}];  /* ordenados por estado (búsqueda binaria) */')
     C.append(f'const ZebesState kZebesStates[{len(sts)}] = {{ ' + ', '.join('{0x%X, %d, 0x%X}' % s for s in sts) + ' };')

@@ -130,7 +130,27 @@ def fam_variants(fam):
 
 
 def entries_for(bank, fam):
-    return entries_for1(bank, fam)
+    # (con las variantes: NinjaSpacePirates_Init solo nombra sus dos primeras listas; el salto y la patada los ponen
+    # SpacePirates_Func_*, comunes a los piratas: sin ellas no había claves y el pirata ninja no se veía al saltar)
+    res = entries_for1(bank, fam)
+    sh = SHARED_CODE.get(fam)
+    if sh:                                        # (solo las funciones comunes desde la dirección de su Init)
+        f2, a0 = sh
+        full = bank_src[bank]
+        part = ''.join(m.group(0) + '\n' for m in re.finditer(r'^\S[^\n]*\b%s_\w+\([^)]*\) \{  // 0x([0-9A-F]{6})\n.*?^\}' % f2, full, re.M | re.S)
+                       if int(m.group(1), 16) & 0xFFFF >= a0)
+        bank_src[bank] = part
+        try:
+            res |= entries_for1(bank, f2)
+        finally:
+            bank_src[bank] = full
+    return res
+
+
+# familias cuyo salto, patada, etc. pone código común con otro nombre: NinjaSpacePirates_Init ($B2:F5DE) solo nombra
+# sus dos primeras listas; las demás las ponen SpacePirates_Func_* (después de su Init en la ROM). Sin ellas no había
+# claves y el pirata ninja no se veía al saltar ni al patear. {familia: (nombre del código, primera dirección)}
+SHARED_CODE = {'NinjaSpacePirates': ('SpacePirates', 0xF5DE)}
 
 
 def entries_for1(bank, fam):
@@ -591,9 +611,19 @@ for ra in rooms:
                 r'^\S[^\n]*\b%s_\w+\([^)]*\) \{.*?^\}' % re.escape(fam), bank_src.get(bank, ''), re.M | re.S))
             init_src = re.search(r'^\S[^\n]*\b%s_Init\(void\) \{.*?^\}' % re.escape(fam), bank_src.get(bank, ''), re.M | re.S) if fam else None
             only0 = bool(init_src) and 'palette_index = 0;' in init_src.group(0)   # (Torizo: siempre la de las piezas)
+            # paleta y tiles fijos puestos por su Init (Zebetites_Init: palette_index = 1024, vram_tiles_index = 128; la
+            # población dice otros y las claves no coincidían: las zebetites no se veían)
+            # (además de las de la población: si el Init las pone solo a veces, quedan las dos)
+            gfx_v = [(pal, tiles)]
+            if init_src:
+                mp_ = re.search(r'palette_index = (\d+);', init_src.group(0))
+                mt_ = re.search(r'vram_tiles_index = (\d+);', init_src.group(0))
+                if mp_ and int(mp_.group(1)):
+                    gfx_v.append((int(mp_.group(1)) if mp_ and int(mp_.group(1)) else pal, int(mt_.group(1)) if mt_ else tiles))
             for sm in sms:
-                for p in ((0,) if only0 else (pal, 0) if pal0 else (pal,)):   # el destello (paleta 0): misma imagen, otra línea (md_engine.c)
-                    lines.add('%04X enemy %02X %04X %04X %04X' % (ra, bank, sm, p, tiles))
+                for pal_, tiles_ in gfx_v:
+                    for p in ((0,) if only0 else (pal_, 0) if pal0 else (pal_,)):   # el destello (paleta 0): misma imagen, otra línea (md_engine.c)
+                        lines.add('%04X enemy %02X %04X %04X %04X' % (ra, bank, sm, p, tiles_))
             # sus proyectiles (los que crea el código de su familia): la lista de la cabecera ($86)
             for hdr, room_gfx in eproj_heads(bank, fam) if fam else ():
                 es = eproj_sms(hdr)

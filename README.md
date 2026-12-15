@@ -357,6 +357,17 @@ ya estaban):
     cono el tinte y el modo sombra los sacan del negro). Ahora desde el 2 van al nivel 1 (`DARK_MIN`,
     convert_rooms.py): todas las tablas de color (kCram555, el líquido, la neblina de Ceres, las paletas de Zebes).
 
+39. (Hecho) Bloqueantes de la partida completa:
+    - Sala de Draygon (DA60) al volver después de matarlo: el mapa del BG2 de la sala apunta a tiles del cuerpo, que
+      sin Draygon no se suben; el plano B tapaba la sala y a Samus. Con Draygon muerto el plano B va vacío (como el
+      SNES).
+    - Zebetites (las barreras antes de Mother Brain) invisibles: Zebetites_Init pone su paleta y sus tiles
+      (palette_index 1024, vram_tiles_index 128) y las claves de mkzkeys.py tenían las de la población. Ahora también
+      las que pone el Init.
+    - Piratas ninja (96BA, B62B) invisibles al saltar y patear: NinjaSpacePirates_Init solo nombra sus dos primeras
+      listas; el salto y la patada los ponen SpacePirates_Func_* (código común). mkzkeys.py recorre también ese código
+      (`SHARED_CODE`).
+
 ## Las escenas en modo 7
 
 El SNES tiene el **modo 7**: el chip de video (la PPU) gira y escala un plano entero en cada cuadro con una matriz

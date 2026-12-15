@@ -326,6 +326,11 @@ static inline uint16 tile_fix_b(uint16 c) { return ((c & 0x7FF) ? c + ZT_BASE : 
    (RAIN_T0, línea 3: un trozo de 32x32 en 4x4 celdas); cada bloque de 4x4 celdas empieza en otro lugar del trozo
    (s, t, según el bloque) para que no se vea una cuadrícula */
 #define RAIN_T0 2027
+/* Draygon muerto (DA60, al volver a la sala): el mapa del BG2 de la sala (todo el tile vacío del SNES) va a un lugar de
+   los tiles del cuerpo, que sin Draygon no se suben: el plano B tapaba la sala y a Samus. En el SNES no se ve nada:
+   el plano B vacío */
+uint8 CheckBossBitForCurArea(uint16 a);
+static uint8 zb_hide(void) { return room_ptr == 0xDA60 && CheckBossBitForCurArea(1); }
 static __attribute__((noinline)) uint16 rain_cell(int16 cx, int16 cy) {
   uint16 h = (uint16)((cx >> 2) * 0x2F + (cy >> 2) * 0x65);
   h ^= h >> 5; h ^= h >> 3;
@@ -737,6 +742,8 @@ void zebes_load_vram(uint16 ax, uint16 ay, uint16 bx, uint16 by) {
   } else if (zg->sky) {
     wx[1] = 0; wy[1] = ((int16)ay >> 3) - 1; drawn[1] = 1;
     draw_sky();
+  } else if (zb_hide()) {
+    vdp_fill_vram(MD_VRAM_PLANE_B, 0, 0x1000);
   } else if (zg->bg2z) {
     /* (comprimido: trozos de 16 filas en md_scratch, que después vuelve a ser meta_idx) */
     const uint8 *d = zg->bg2z;
@@ -1344,6 +1351,7 @@ static void anim_vblank(void) {
 
 void zebes_vblank(void) {
   if (esc_on) esc_vblank();
+  if (bgr_row >= 0 && zb_hide()) bgr_row = -1;
   if (bgr_row >= 0) {                          /* (rayos X) el fondo de biblioteca con la prioridad nueva */
     uint8 lp = md_cur_page;
     map_page(zg->page);

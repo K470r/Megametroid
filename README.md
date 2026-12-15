@@ -345,6 +345,18 @@ ya estaban):
     cielo (kCramFine, mkzebes) estira el contraste de los grises azulados (la bruma de la lluvia): ahora son tres
     colores y el borde se ve correr. Los pardos y grises de los otros estados quedan como estaban.
 
+37. (Hecho) El agua de Maridia oscurecía demasiado (probado en el MiSTer). En el SNES el agua se resta píxel a píxel con
+    su textura (LayerBlendFunc_14/16, CGADSUB restando) y el fondo oscuro queda en varios tonos; en la Genesis va un
+    solo color medio y con 8 niveles por canal el fondo caía al negro (los pilares de CFC9). Ahora se resta 5/8 del
+    color medio: el fondo se ve. El MiSTer usa los niveles del DAC de la consola (su núcleo Nuked-MD: 0, 49, 84, 114,
+    142, 172, 206, 255), los mismos con que se eligen los colores (0, 52, 87, 116, 144, 172, 206, 255).
+
+38. (Hecho) Oscuros: el juego se veía oscuro en el MiSTer (Maridia, Norfair, Tourian). El primer nivel de la Genesis
+    (52 de 255) está lejos del negro y el más cercano llevaba al negro los canales de 5 bits 2 y 3 del SNES (16-25):
+    se perdían el fondo morado de Tourian y el relleno de los pilares de Maridia. Con los rayos X se veían (fuera del
+    cono el tinte y el modo sombra los sacan del negro). Ahora desde el 2 van al nivel 1 (`DARK_MIN`,
+    convert_rooms.py): todas las tablas de color (kCram555, el líquido, la neblina de Ceres, las paletas de Zebes).
+
 ## Las escenas en modo 7
 
 El SNES tiene el **modo 7**: el chip de video (la PPU) gira y escala un plano entero en cada cuadro con una matriz

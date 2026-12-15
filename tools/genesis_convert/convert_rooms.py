@@ -33,11 +33,17 @@ DAC_LEVELS = [0, 52, 87, 116, 144, 172, 206, 255]
 def snes5_to_8(v):
     return (v << 3) | (v >> 2)
 
+# Oscuros: el primer nivel de la Genesis (52) está lejos del negro y el más cercano llevaba al negro los canales de 5
+# bits 2 y 3 (16-25 de 255): los fondos oscuros de Maridia, Norfair y Tourian se perdían (en el MiSTer, que usa estos
+# niveles; con los rayos X, fuera del cono, se veían: el tinte y el modo sombra). Desde el 2, al nivel 1.
+DARK_MIN = 2
+
 def quant_channel(v5, mode):
     if mode == "linear":
         return v5 >> 2
     x = snes5_to_8(v5)
-    return min(range(8), key=lambda i: abs(DAC_LEVELS[i] - x))
+    n = min(range(8), key=lambda i: abs(DAC_LEVELS[i] - x))
+    return 1 if n == 0 and v5 >= DARK_MIN else n
 
 def _srgb_lin(c):
     c = c / 255.0

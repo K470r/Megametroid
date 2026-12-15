@@ -550,7 +550,9 @@ static void lq_prepare(void) {
     ag = (int16)((w6 * ((pb[26] >> 5) & 31) + w5 * ((pb[25] >> 5) & 31) + w4 * ((pb[24] >> 5) & 31)) >> 5);
     ab = (int16)((w6 * ((pb[26] >> 10) & 31) + w5 * ((pb[25] >> 10) & 31) + w4 * ((pb[24] >> 10) & 31)) >> 5);
     uint8 bl = (uint8)fx_layer_blending_config_c;   /* LayerBlendFunc_14/16: se resta (Maridia); 18: se suma */
-    if (bl == 0x14 || bl == 0x16) { ar = -ar; ag = -ag; ab = -ab; }
+    /* (restado: en el SNES va por píxel con la textura del agua y lo oscuro queda en varios tonos; aquí un solo color
+       medio en 8 niveles: el fondo oscuro de Maridia caía al negro. Se resta 5/8 del medio: se ve el fondo) */
+    if (bl == 0x14 || bl == 0x16) { ar = -((ar * 5) >> 3); ag = -((ag * 5) >> 3); ab = -((ab * 5) >> 3); }
   } else {
     const uint16 *pb = palette_buffer + (fx_type == 4 ? 0 : 24);   /* lava y lluvia: línea 6; ácido: 0 */
     uint16 w3, w2, w1;                          /* pesos sobre 32 (píxeles del BG3 del SNES) */

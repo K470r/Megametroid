@@ -375,6 +375,15 @@ ya estaban):
     línea de la interrupción, así que con reg 10 = 31 la última línea del HUD salía con colores de los objetos (GPGX
     lo aplica desde la siguiente, por eso no se veía en emulador). La primera interrupción pasa a la línea 32
     (`ZH_L0`, md_engine.c).
+42. (Hecho) Cajas de mensaje (objetos, estaciones, guardar):
+    - Colores raros según la sala: en las salas con sombra/realce (las del ojo, la bomba de poder) los colores 14 y
+      15 de la línea 3 en un sprite realzan u oscurecen lo de abajo. La caja tomaba esos lugares para su negro y su
+      texto: fondo gris y letras oscuras. Ya no los usa.
+    - Barrido lento de izquierda a derecha: los tiles subían de a un sprite por cuadro y mb_map (lenta) corría dos
+      veces por cuadro: la caja se abría a 30 cuadros por segundo en ~24 cuadros. Ahora tres sprites por cuadro (en
+      la cola de md_scratch) y mb_map una vez por caja: se abre a 60.
+    - Tardan en cerrarse: es como el SNES (HandleMessageBoxInteraction: 360 cuadros, 6 segundos, en las cajas de los
+      objetos, mientras suena la música del objeto).
 
 ## Las escenas en modo 7
 

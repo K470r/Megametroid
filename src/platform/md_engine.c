@@ -705,8 +705,14 @@ typedef struct { uint16 tile; uint8 col, row, w, h; } MbSpr;
 static MbSpr mb_spr[24];
 static uint8 mb_cells[32 * 6];                  /* tile de kMsgTiles de cada celda de la caja */
 static uint16 mb_up_spr, mb_up_n;               /* subida de tiles: sprite y tiles que faltan */
-static uint8 mb_buf[8 * 32] __attribute__((aligned(2)));   /* un sprite (hasta 4x2 tiles) por cuadro */
-static uint16 mb_dma_dst, mb_dma_n;             /* para el vblank */
+/* MB_PER sprites (hasta 4x2 tiles) por cuadro, armados en la cola de md_scratch (en Zebes solo meta_idx, las
+   primeras 1024 palabras, se usa durante el juego). Con uno por cuadro la caja tardaba ~24 cuadros en llenarse (se
+   veía un barrido de izquierda a derecha; en el SNES se abre en ~12 con el texto completo) */
+#define MB_PER 3
+#define mb_buf ((uint8 *)(md_scratch + 1024))
+_Static_assert(1024 + MB_PER * 8 * 16 <= sizeof md_scratch / 2, "md_scratch");
+static uint16 mb_dma_dst[MB_PER], mb_dma_n[MB_PER];   /* para el vblank */
+static uint8 mb_lut[16], mb_lut_ok;             /* índices de la caja en la línea 3 (mb_map: una vez por caja, es lenta) */
 static uint16 mb_top, mb_bot;                   /* líneas de la caja a la vista (para las interrupciones) */
 static uint16 msg_tile_of(uint16 w) {           /* kMsgCells: búsqueda binaria */
   w &= 0x7FFF;
@@ -746,28 +752,31 @@ static void mb_layout(void) {
     }
   mb_up_spr = 0;
   mb_up_n = 0;
+  mb_lut_ok = 0;
 }
 static void mb_map(uint8 *lut, uint16 *col) __attribute__((noinline, optimize("Os")));
 /* tiles de un sprite al búfer (columna por columna, como los lee el VDP) */
-static void __attribute__((optimize("Os"))) mb_upload_step(void) {
+static void __attribute__((optimize("Os"))) mb_upload_step(uint16 k) {
   if (mb_up_spr >= mb_nspr) return;
   MbSpr *m = &mb_spr[mb_up_spr];
   uint16 n = 0;
-  uint8 lut[16];
-  uint16 col[15];
-  mb_map(lut, col);                             /* (los índices de la caja en la línea 3 de la sala) */
+  const uint8 *lut = mb_lut;
   for (uint16 x = 0; x < m->w; x++)
     for (uint16 y = 0; y < m->h; y++) {
       const uint8 *src = kMsgTiles + mb_cells[(m->row + y) * 32 + m->col + x] * 32;
-      uint8 *d = mb_buf + n * 32;
+      uint8 *d = mb_buf + k * 256 + n * 32;
       for (uint16 i = 0; i < 32; i++) { uint8 b = src[i]; d[i] = (uint8)(lut[b >> 4] << 4 | lut[b & 15]); }
       n++;
     }
-  mb_dma_dst = m->tile * 32;
-  mb_dma_n = n * 16;
+  mb_dma_dst[k] = m->tile * 32;
+  mb_dma_n[k] = n * 16;
   mb_up_spr++;
 }
-uint8 mb_ready(uint16 i) { return i < mb_up_spr && !(i + 1 == mb_up_spr && mb_dma_n); }
+uint8 mb_ready(uint16 i) {                       /* sus tiles ya están en la VRAM */
+  uint16 p = 0;
+  for (uint16 k = 0; k < MB_PER; k++) if (mb_dma_n[k]) p++;
+  return i + p < mb_up_spr;
+}
 /* InitializePpuForMessageBoxes: la CGRAM 25 = 0x0BB1 y 26 = 0x001F mientras está la caja: en las líneas de la caja,
    los colores del HUD con esos dos cambiados (MB_SLOT25/26, mkmd.py) */
 static uint16 mb_col[16];
@@ -778,6 +787,7 @@ static uint16 mb_col[16];
    de las líneas de la caja (los de los enemigos, más los libres con los de la caja). Con el juego parado (la caja)
    la paleta no cambia: la subida de los tiles y los colores dan lo mismo. */
 uint8 zebes_line3_free(uint16 c);
+uint8 md_cone_sh(void);
 static void mb_map(uint8 *lut, uint16 *col) {
   uint16 hud[15];
   for (uint16 i = 0; i < 15; i++) hud[i] = cram[49 + i];
@@ -788,16 +798,19 @@ static void mb_map(uint8 *lut, uint16 *col) {
     for (uint16 i = 0; i < 15; i++) { col[i] = hud[i]; lut[i + 1] = (uint8)(i + 1); }
     return;
   }
+  /* con sombra/realce (salas del ojo, la bomba de poder) los colores 14 y 15 de la línea 3 en un sprite no son
+     colores: 14 realza y 15 oscurece lo de abajo. La caja no los usa (su fondo negro salía gris y el texto oscuro) */
+  uint8 jmax = md_cone_sh() ? 13 : 15;
   uint16 freem = 0;
   for (uint16 i = 0; i < 15; i++) {
     col[i] = zobj_col[i];
     lut[i + 1] = (uint8)(i + 1);
-    if ((i + 1 < 9 || i + 1 > 13) && zebes_line3_free(i + 1)) freem |= (uint16)(1 << (i + 1));
+    if ((i + 1 < 9 || (i + 1 > 13 && i + 1 <= jmax)) && zebes_line3_free(i + 1)) freem |= (uint16)(1 << (i + 1));
   }
   for (uint16 k = 1; k < 16; k++) {
     if (!(MB_USED & (1 << k))) continue;
     uint16 want = hud[k - 1], best = 0xFFFF, bj = 1;
-    for (uint16 j = 1; j < 16; j++) {
+    for (uint16 j = 1; j <= jmax; j++) {
       if (freem & (1 << j)) continue;             /* (libre: todavía sin color) */
       uint16 v = col[j - 1];
       int16 dr = (int16)(v & 0xE) - (int16)(want & 0xE), dg = (int16)((v >> 4) & 0xE) - (int16)((want >> 4) & 0xE);
@@ -816,9 +829,9 @@ static void mb_map(uint8 *lut, uint16 *col) {
   }
 }
 static void mb_cram_override(void) {
-  if (!nt_msgbox_active) return;
-  uint8 lut[16];
-  mb_map(lut, mb_col);
+  if (!nt_msgbox_active || mb_lut_ok) return;
+  mb_map(mb_lut, mb_col);                       /* (con el juego parado la paleta no cambia: una vez por caja) */
+  mb_lut_ok = 1;
 }
 /* md_post: los sprites de la caja delante de los de la lista */
 static void md_msgbox_post(void) {
@@ -833,11 +846,13 @@ static void md_msgbox_post(void) {
     }
     mb_prev_n = 0;
     mb_top = mb_bot = 0;
+    mb_lut_ok = 0;
     return;
   }
   mb_shown = 1;
   if (nt_msgbox_serial != mb_serial) { mb_serial = nt_msgbox_serial; mb_layout(); }
-  if (!mb_dma_n) mb_upload_step();                /* un sprite por cuadro (el vblank lo copia) */
+  mb_cram_override();
+  if (!mb_dma_n[0]) for (uint16 k = 0; k < MB_PER; k++) mb_upload_step(k);   /* (el vblank los copia) */
   uint16 rows = nt_msgbox_rows > 6 ? 6 : nt_msgbox_rows;
   int16 R = (int16)(message_box_animation_y_radius >> 8);
   int16 y0 = nt_msgbox_row0 * 8, mid = y0 + rows * 4;
@@ -3552,7 +3567,8 @@ void md_vblank(uint16_t late) {
   { void zebes_frz_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_frz_vblank(); }   /* (md_zebes.c) */
   { void zebes_corpse_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_corpse_vblank(); }   /* (cadáveres) */
   VBS(2);
-  if (mb_dma_n) { vdp_dma_vram(mb_buf, mb_dma_dst, mb_dma_n); mb_dma_n = 0; }
+  for (uint16 k = 0; k < MB_PER; k++)
+    if (mb_dma_n[k]) { vdp_dma_vram(mb_buf + k * 256, mb_dma_dst[k], mb_dma_n[k]); mb_dma_n[k] = 0; }
   if (!mb_shown) md_cone_vblank();
   /* tiles dinámicos de Ridley */
   for (uint16 i = 0; i < dyn_n; i++)

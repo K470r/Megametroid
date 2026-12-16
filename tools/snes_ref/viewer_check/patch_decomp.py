@@ -66,3 +66,30 @@ assert old in s, 'no encuentro la espera de la tecla de la caja de mensaje'
 s = s.replace(old, '''    while (ReadRegWord(JOY1L) == 0)   /* MegaMetroid: $85:84A7 */
       COROUTINE_AWAIT(3, WaitForNMI_NoUpdate_Async());''')
 p.write_text(s)
+# ProcessEnemyPowerBombInteraction ($A0:A306): el SNES guarda el radio en $12 (ancho) y $14 (alto) y los vuelve a
+# leer con cada enemigo; EnemyDeathAnimation/RinkasDeathAnimation dejan en $12 el bit de reaparecer del enemigo
+# muerto (0 casi siempre), así que tras matar a uno los demás de ese cuadro ya no entran (uno por cuadro). El alto
+# es LSR : ADC $12 : LSR, con el acarreo del primer LSR. (src/core/enemy_main.c y port_gen.c llevan lo mismo)
+p = dst / 'sm_a0.c'
+s = p.read_text()
+old = '''  uint16 rx = HIBYTE(power_bomb_explosion_radius);
+  uint16 ry = (rx + (rx >> 1)) >> 1;
+  for(int i = 0x7c0; rx && i >= 0; i -= 0x40) {'''
+assert old in s, 'no encuentro el radio de la bomba de poder'
+s = s.replace(old, '''  uint16 rx = HIBYTE(power_bomb_explosion_radius);
+  uint16 ry = (rx + (rx >> 1) + (rx & 1)) >> 1;   /* MegaMetroid: el acarreo del LSR entra en el ADC */
+  if (!rx) return;
+  for(int i = 0x7c0; i >= 0; i -= 0x40) {''')
+old = '''      CallEnemyAi(E->bank << 16 | func);
+      E->properties |= 0x800;'''
+assert old in s, 'no encuentro la llamada de la bomba de poder'
+s = s.replace(old, '''      mm_dp12 = rx;
+      CallEnemyAi(E->bank << 16 | func);
+      rx = mm_dp12;   /* MegaMetroid: $12 pisado por la muerte del enemigo */
+      E->properties |= 0x800;''')
+old = 'void ProcessEnemyPowerBombInteraction(void) {'
+s = s.replace(old, 'static uint16 mm_dp12;   /* MegaMetroid: $12 */\n' + old)
+n = s.count('  uint16 r18 = E->properties & 0x4000;\n')
+assert n >= 2, 'no encuentro las muertes de los enemigos'
+s = s.replace('  uint16 r18 = E->properties & 0x4000;\n', '  uint16 r18 = E->properties & 0x4000;\n  mm_dp12 = r18;\n')
+p.write_text(s)

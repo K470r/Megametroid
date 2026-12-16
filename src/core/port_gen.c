@@ -8342,6 +8342,7 @@ void NormalEnemyFrozenAI(void) {  // 0xA0957E
     v0->frozen_timer = v1;
   }
 }
+extern uint16 mm_dp12;   /* enemy_main.c */
 void EnemyDeathAnimation(uint16 k, uint16 a) {  // 0xA0A3AF
   EnemyData *E = gEnemyData(cur_enemy_index);
   if (E->ai_handler_bits == 1)
@@ -8351,6 +8352,7 @@ void EnemyDeathAnimation(uint16 k, uint16 a) {  // 0xA0A3AF
 //  varE20 = a;
   SpawnEprojWithGfx(a, cur_enemy_index, addr_kEproj_EnemyDeathExplosion);
   uint16 r18 = E->properties & 0x4000;
+  mm_dp12 = r18;   /* $12 (ProcessEnemyPowerBombInteraction lo relee) */
   memset(E, 0, 64);
   if (r18) {
     E->enemy_ptr = addr_kEnemyDef_DAFF;
@@ -8365,6 +8367,7 @@ void RinkasDeathAnimation(uint16 a) {  // 0xA0A410
 //  varE20 = a;
   SpawnEprojWithGfx(a, cur_enemy_index, addr_kEproj_EnemyDeathExplosion);
   uint16 r18 = E->properties & 0x4000;
+  mm_dp12 = r18;   /* $12 (ProcessEnemyPowerBombInteraction lo relee) */
   memset(E, 0, 64);
   if (r18) {
     E->enemy_ptr = addr_kEnemyDef_DAFF;

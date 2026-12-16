@@ -53,3 +53,6 @@ Con todo eso quedaban 90 cuadros distintos de 221000 (Mother Brain 1 cuadro adel
 - Dec 16: tras una caja en una sala con lava, el cambio de bytes del RNG se decide con el primer registro del SNES que
   cambia el RNG (antes se miraba el último antes de la caja). El decomp sigue al SNES hasta hl 68903 (SNES 76878).
 - Dec 16: Genesis `src/core/msgbox.c`: la caja cierra con el mando crudo del cuadro ($85:84A7), como el decomp.
+- Dec 16: bomba de poder ($A0:A306): el radio vive en $12/$14 y la muerte de un enemigo pisa $12 con su bit de
+  reaparecer, así que el SNES mata uno por cuadro; el alto lleva el acarreo del LSR. En el decomp (patch_decomp.py) y en
+  la Genesis (enemy_main.c, port_gen.c: `mm_dp12`). El decomp sigue al SNES hasta hl 91210 (SNES 101769).

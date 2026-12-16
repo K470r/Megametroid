@@ -375,6 +375,21 @@ ya estaban):
     línea de la interrupción, así que con reg 10 = 31 la última línea del HUD salía con colores de los objetos (GPGX
     lo aplica desde la siguiente, por eso no se veía en emulador). La primera interrupción pasa a la línea 32
     (`ZH_L0`, md_engine.c).
+42. (Hecho) Cajas de mensaje (objetos, estaciones, guardar):
+    - Colores raros según la sala: la caja comparte la línea 3 con los enemigos y tomaba sus colores más parecidos.
+      Ahora los sprites de la línea 3 (enemigos, sus disparos, los de Samus) que tocan las líneas de la caja se ocultan
+      mientras está (el juego está parado) y la caja tiene sus colores exactos. Menos en la sala del aterrizaje (la
+      nave queda debajo de la caja de guardar): ahí se reparten los colores, y sin los 14 y 15 con sombra/realce
+      (en un sprite realzan u oscurecen lo de abajo: fondo gris y letras oscuras).
+    - Guardar en la nave: la caja usaba los tiles 2027-2042, los de la lluvia (plano A en toda la sala): la pantalla
+      se llenaba de basura que tapaba la nave. Ya no los usa, y la lluvia se apaga mientras está la caja (en el SNES
+      la caja ocupa el BG3, que era la lluvia). Las alas de la nave a los lados de la caja se perdían por el límite de
+      256 píxeles de sprites por línea: los sprites que quedan debajo de la caja van al final de la lista.
+    - Barrido lento de izquierda a derecha: los tiles subían de a un sprite por cuadro y mb_map (lenta) corría dos
+      veces por cuadro: la caja se abría a 30 cuadros por segundo en ~24 cuadros. Ahora tres sprites por cuadro (en
+      la cola de md_scratch) y mb_map una vez por caja: se abre a 60.
+    - Tardan en cerrarse: es como el SNES (HandleMessageBoxInteraction: 360 cuadros, 6 segundos, en las cajas de los
+      objetos, mientras suena la música del objeto).
 
 ## Las escenas en modo 7
 

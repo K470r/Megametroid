@@ -1269,6 +1269,8 @@ void md_cone_vblank(void) {
   cone_on_shown = cone_on;
 }
 
+uint8 md_cone_sh(void) { return sh_on; }      /* sombra/realce encendido (la caja de mensaje: md_engine.c, mb_map) */
+
 /* la VRAM de 0xF000 se vuelve a llenar al cambiar de sala (la pueden usar las cinemáticas) */
 void md_cone_room(void) {
   cone_fixed_ok = 0; cache_ok = 0; job = 0; up_on = 0; layout_ok = 0;

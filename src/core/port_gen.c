@@ -36830,11 +36830,13 @@ static void port_w_Fireflea_Touch(void) { Fireflea_Touch(cur_enemy_index); }
 static void port_w_Metroid_Powerbomb(void) { Metroid_Powerbomb(cur_enemy_index); }
 static void port_w_MotherBrainsTubesFalling_Main(void) { MotherBrainsTubesFalling_Main(cur_enemy_index); }
 static void port_w_Kraid_Arm_Shot(void) { Kraid_Arm_Shot(collision_detection_index * 2); }
-static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
+static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[431] = {
   {0xA08023, Enemy_NormalTouchAI_A0},
   {0xA0802D, Enemy_NormalShotAI_A0},
+  {0xA08037, NormalEnemyPowerBombAi},
   {0xA28023, Enemy_NormalTouchAI_A2},
   {0xA2802D, Enemy_NormalShotAI_A2},
+  {0xA28037, NormalEnemyPowerBombAi},
   {0xA28041, Enemy_NormalFrozenAI_A2},
   {0xA2804C, port_nop_v},
   {0xA2804C, port_nop_v},
@@ -36906,6 +36908,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA2F0B6, RisingFallingPlatform_Powerbomb},
   {0xA38023, Enemy_NormalTouchAI_A3},
   {0xA3802D, Enemy_NormalShotAI_A3},
+  {0xA38037, NormalEnemyPowerBombAi},
   {0xA38041, Enemy_NormalFrozenAI_A3},
   {0xA3804C, port_nop_v},
   {0xA386ED, Waver_Init},
@@ -36965,6 +36968,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA48023, Enemy_NormalTouchAI_A4},
   {0xA4802D, Enemy_NormalShotAI_A4},
   {0xA4802D, Enemy_NormalShotAI_A4},
+  {0xA48037, NormalEnemyPowerBombAi},
   {0xA48041, Enemy_NormalFrozenAI_A4},
   {0xA4804C, port_nop_v},
   {0xA48687, Crocomire_Hurt},
@@ -36983,6 +36987,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA58023, Enemy_NormalTouchAI_A5},
   {0xA5802D, Enemy_NormalShotAI_A5},
   {0xA5802D, Enemy_NormalShotAI_A5},
+  {0xA58037, NormalEnemyPowerBombAi},
   {0xA58041, Enemy_NormalFrozenAI_A5},
   {0xA58046, CreateADudShot},
   {0xA5804C, port_nop_v},
@@ -37011,6 +37016,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA5EDF2, port_nop_v},
   {0xA68023, Enemy_NormalTouchAI_A6},
   {0xA6802D, Enemy_NormalShotAI_A6},
+  {0xA68037, NormalEnemyPowerBombAi},
   {0xA68041, Enemy_NormalFrozenAI_A6},
   {0xA6804C, port_nop_v},
   {0xA6804C, port_nop_v},
@@ -37039,6 +37045,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA6FDA7, Zebetites_Touch},
   {0xA6FDAC, Zebetites_Shot},
   {0xA7802D, Enemy_NormalShotAI_A7},
+  {0xA78037, NormalEnemyPowerBombAi},
   {0xA7803C, Enemy_NormalPowerBombAI_SkipDeathAnim_A7},
   {0xA78041, Enemy_NormalFrozenAI_A7},
   {0xA7804C, port_nop_v},
@@ -37086,6 +37093,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA7F52E, Dachora_Main},
   {0xA88023, Enemy_NormalTouchAI_A8},
   {0xA8802D, Enemy_NormalShotAI_A8},
+  {0xA88037, NormalEnemyPowerBombAi},
   {0xA88041, Enemy_NormalFrozenAI_A8},
   {0xA8804C, port_nop_v},
   {0xA887E0, MiniDraygon_Init},
@@ -37148,6 +37156,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA8F25C, KiHunter_Main},
   {0xA8F262, KiHunterWings_Main},
   {0xA8F701, KiHunter_Shot},
+  {0xA98037, NormalEnemyPowerBombAi},
   {0xA98041, Enemy_NormalFrozenAI_A9},
   {0xA9804C, port_nop_v},
   {0xA98687, MotherBrainsBody_Init},
@@ -37191,6 +37200,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA9EFC5, Shitroid_Main},
   {0xA9F789, Shitroid_Touch},
   {0xA9F842, Shitroid_Shot},
+  {0xAA8037, NormalEnemyPowerBombAi},
   {0xAA8041, Enemy_NormalFrozenAI_AA},
   {0xAA804C, port_nop_v},
   {0xAAC67E, Torizo_Hurt},
@@ -37216,6 +37226,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xAAE7A7, ChozoStatue_Main},
   {0xAAE7DB, port_nop_v},
   {0xAAE7DC, port_nop_v},
+  {0xB28037, NormalEnemyPowerBombAi},
   {0xB28041, Enemy_NormalFrozenAI_B2},
   {0xB2804C, port_nop_v},
   {0xB28767, WalkingSpacePirates_Powerbomb},
@@ -37268,7 +37279,7 @@ PortFnV port_FindCallEnemyAi(uint32 ea) {  /* 0: no está traducida; las última
     PortFnV t = cf[h | 1]; cea[h | 1] = cea[h]; cf[h | 1] = cf[h]; cea[h] = ea; cf[h] = t; return t;
   }
   PortFnV f = 0;
-  int lo = 0, hi = 419;
+  int lo = 0, hi = 430;
   while (lo <= hi) {
     int m = (lo + hi) >> 1;
     uint32 e = kPortCallEnemyAi[m].ea;

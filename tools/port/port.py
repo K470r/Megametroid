@@ -324,19 +324,23 @@ def main():
         if d == 'CallEnemyAi':      # el motor llama por CallEnemyAi también a las de tocar y recibir disparos
             body += g.funcs['CallHitboxTouch'][4] + g.funcs['CallHitboxShot'][4]
         cases = []
-        for m in re.finditer(r'case (fn\w+): (?:return )?(\w+)\(([^)]*)\);(?: return;)?', body):
-            fn, target, args = m.group(1), m.group(2), m.group(3)
-            a = g.funcs.get(fn[2:], (0, 0, 0, None))[3]
-            if a is None:
-                a = x.fnaddr.get(fn[2:])
-            if target in have and a is not None:
-                cases.append((a, target, args))
-        for m in re.finditer(r'case (fn\w+): return;', body):        # nullsubs y similares: no hacen nada
-            a = g.funcs.get(m.group(1)[2:], (0, 0, 0, None))[3]
-            if a is None:
-                a = x.fnaddr.get(m.group(1)[2:])
-            if a is not None and (a >> 16) in XLATE_BANKS:
-                cases.append((a, None, None))
+        # (varios case seguidos con un solo cuerpo: todos; antes solo el último, y faltaban p. ej. las reacciones
+        # normales a la superbomba de $A2-$B2, Enemy_NormalPowerBombAI_XX: la bomba no dañaba a esos enemigos)
+        for m in re.finditer(r'((?:case fn\w+:\s*)+)(?:return )?(\w+)\(([^)]*)\);(?: return;)?', body):
+            target, args = m.group(2), m.group(3)
+            for fn in re.findall(r'case (fn\w+):', m.group(1)):
+                a = g.funcs.get(fn[2:], (0, 0, 0, None))[3]
+                if a is None:
+                    a = x.fnaddr.get(fn[2:])
+                if target in have and a is not None:
+                    cases.append((a, target, args))
+        for m in re.finditer(r'((?:case fn\w+:\s*)+)return;', body):        # nullsubs y similares: no hacen nada
+            for fn in re.findall(r'case (fn\w+):', m.group(1)):
+                a = g.funcs.get(fn[2:], (0, 0, 0, None))[3]
+                if a is None:
+                    a = x.fnaddr.get(fn[2:])
+                if a is not None and (a >> 16) in XLATE_BANKS:
+                    cases.append((a, None, None))
         if kind == 'instr':
             out.append('uint16 port_%s(uint32 ea, uint16 k, uint16 jp, uint8 *ok) {  /* ok = 0: no está traducida */' % d)
             cases = [(a_, t, 'k, jp') for a_, t, _ in cases]

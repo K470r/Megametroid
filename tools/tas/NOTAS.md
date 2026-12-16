@@ -95,5 +95,42 @@ python3 tools/tas/cmp.py r.tr s11.bin nfull5.bin
 
 ## Pendiente
 - Arreglo 7 (pausa en DDF3) no hizo falta: no aparece en la comparación.
-- ROM de prueba de la Genesis con el TAS (TEST_PAGE/TEST_POKES, r.in + r.pk desde el cuadro 7958) y comparar
-  Genesis contra hl.
+- (hecho abajo) ROM de prueba de la Genesis con el TAS y comparación Genesis contra hl.
+
+## La Genesis contra el decomp, cuadro a cuadro (Dec 16, noche)
+`tools/tas/gen_cmp.py` (ver su ayuda). La ROM de prueba arranca con la RAM de hl en el primer estado 8 de Ceres
+(paso 7941), lee la entrada de hl desde ahí (TEST_PAGE: 13 MB, la entrada en la página 25), aplica los pokes de hl
+(TEST_POKES) y en el fin de cada puerta de hl salta a la entrada que sigue (TEST_ANCHORS: la puerta de la Genesis
+puede durar un cuadro distinto, la de hl depende del SPC). Al terminar la lógica de cada cuadro copia el estado a
+`md_test_snap`/`md_test_done` (la foto del emulador cae a mitad del cuadro siguiente).
+```
+T=tas2   # hltas, s11.bin, r2.* (corrida de arriba con HL_TRACE=r2.tr HL_OUT=r2.in HL_POKELOG=r2.pk)
+HL_DOORLOOK=1 HL_DOORRNG=1 HL_SYNCW=12 HL_RNGFIX=1 HL_SYNC=$T/s11.bin HL_SYNCLOG=/dev/null HL_TRACE=/dev/null \
+  HL_OUT=/dev/null HL_DUMPFROM=7941 HL_DUMPTO=7941 HL_DUMPPFX=$T/hd/h setarch -R ./hltas sm.smc /dev/null /dev/null 0 8000
+python3 tools/tas/gen_cmp.py build $T/hd/h7941.ram $T/r2.in $T/r2.pk $T/r2.tr 7941 $T/gw
+python3 tools/tas/gen_cmp.py run $T/gw 260000            # ~1.5 min
+python3 tools/tas/gen_cmp.py cmp $T/gw $T/r2.tr 7941      # cambios de sala y tramos distintos
+python3 tools/tas/gen_cmp.py ram $T/gw k $T/hd/h<7942+k>.ram [nombres]   # RAM entera de los dos tras la entrada k
+```
+(HL_DUMPPFX con ruta absoluta; `h<N>.ram` es la RAM de hl tras N pasos = la traza en N - 1 = la Genesis en k = N - 7942.)
+`ram` detiene la Genesis con `md_test_halt_pos`, vuelca su RAM y compara variable por variable (vars_map.c) más
+enemy_data, enemy_spawn_data y enemy_ram7800. Para buscar el primer cuadro distinto: bisección con `ram` sobre un
+rango de volcados de hl (quitar el ruido: tilemaps, hdma, cinemáticas, CGADSUB).
+
+Los tramos de un solo cuadro con la Genesis un cuadro adelantada (x/y que coinciden con hl en el cuadro siguiente)
+son cuadros de lag de hl (la lógica quedó a medias en la traza): no son errores.
+
+Errores encontrados y arreglados:
+1. **Visor de salas en la ROM del TAS**: rellenaba la energía cada cuadro. Fuera con TEST_PAGE.
+2. **`Samus_MoveY_Simple_` inventada** (samus_move.c, movimiento 0F agacharse/transición): solo movía con
+   `samus_y_dir == 1`; el decomp ($90:92C7) mueve con cualquier dirección y antes revisa el inicio de la caída
+   (Samus caía distinto en 9E9F, la sala de la morfosfera).
+3. **Despachos con varios `case` seguidos (port.py)**: del switch del decomp solo se tomaba el último `case` de cada
+   cuerpo. En `CallEnemyAi` faltaban las reacciones normales a la superbomba de $A0, $A2-$AA y $B2
+   (Enemy_NormalPowerBombAI_XX): la bomba de poder no dañaba a esos enemigos (aviso "IA de enemigo sin portar").
+   Con los tres, la Genesis sigue a hl hasta la entrada ~101300 (hl 109249, sala A0D2).
+
+## Pendiente (Genesis contra hl)
+- Seguir desde la entrada 101308 (sala A0D2) con `ram` y bisección.
+- Comparar imágenes en puntos clave (pares SNES|Genesis por sala y jefe) y juntar los avisos nt_unimpl por sala.
+- Mother Brain duplicado detrás de los fondos, corrido a la derecha; colores de lo que sueltan los enemigos.

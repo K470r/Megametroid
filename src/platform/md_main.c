@@ -39,12 +39,17 @@ void md_vint(void);
 
 #ifdef MD_TEST_INPUT
 extern const u16 kTestRle[];   /* por tramos: botones | largo (rle_test_input.py) */
+#ifdef MD_TEST_PAGE
+extern const u32 kTestInputLen;                 /* (el TAS: más de 65535 cuadros) */
+static u32 test_pos;
+#else
 extern const u16 kTestInputLen;
 static u16 test_pos;
+#endif
 #ifdef MD_TEST_PAGE
 /* la entrada en otra página del SSF2 (TEST_PAGE de Makefile): se pone en la ventana 7 solo para leer una palabra
    (como map_page de md_zebes.c: la interrupción guarda y repone la suya) */
-extern uint8 md_cur_page; extern volatile uint8 md_hw_page;
+extern u8 md_cur_page; extern volatile u8 md_hw_page;
 static u16 __attribute__((noinline)) test_rd(const u16 *p) {
   u8 sv = md_cur_page;
   __asm__ volatile("" ::: "memory");
@@ -59,6 +64,50 @@ static u16 __attribute__((noinline)) test_rd(const u16 *p) {
 #define TRD(x) test_rd(&(x))
 #else
 #define TRD(x) (x)
+#endif
+/* la entrada por tramos (tools/conv/rle_test_input.py): cuadros, botones; el largo en los 4 bits bajos, 0: en la
+   palabra siguiente (bit 15 en test_rle_left: la cabeza está dos palabras atrás). Los botones se releen: la RAM de
+   prueba va justa */
+static u16 test_rle_i, test_rle_left;
+#ifdef MD_TEST_POKE_TABLE
+static u32 test_poke_ip;
+#endif
+static u16 test_rle_next(void) {
+  if (!(test_rle_left & 0x7FFF)) {
+    test_rle_left = TRD(kTestRle[test_rle_i++]) & 15;
+    if (!test_rle_left) test_rle_left = TRD(kTestRle[test_rle_i++]) | 0x8000;
+  }
+  test_rle_left--;
+  test_pos++;
+  return TRD(kTestRle[test_rle_i - ((test_rle_left & 0x8000) ? 2 : 1)]) & 0xFFF0;
+}
+#ifdef MD_TEST_ANCHORS
+/* TEST_ANCHORS (el TAS): las puertas de hl duran distinto (su SPC). Después de la lógica de cada cuadro: si la puerta
+   n terminó en este cuadro (11 -> 8), su entrada (test_pos - 1) tiene que ser la del cuadro en que terminó la de hl
+   (kTestAnchors[n]); si no, la entrada sigue desde ahí (si la puerta de la Genesis fue más larga, vuelve a la foto del
+   principio de la puerta) y los pokes desde ese cuadro (el RNG del SNES al entrar a la sala) se aplican otra vez */
+static void md_test_anchor(void) {
+  extern u16 game_state;
+  extern const u32 kTestAnchors[], kTestAnchorN; static u32 an, ck_pos; static u16 ck_i, ck_left, prev_st;
+  if (game_state == 11 && prev_st != 11) { ck_pos = test_pos; ck_i = test_rle_i; ck_left = test_rle_left; }
+  if (game_state == 8 && prev_st == 11 && an < kTestAnchorN) {
+    u32 to = (((u32)TRD(((const u16 *)kTestAnchors)[2 * an]) << 16) | TRD(((const u16 *)kTestAnchors)[2 * an + 1])) + 1;
+    an++;
+    if (to < test_pos && to >= ck_pos) { test_pos = ck_pos; test_rle_i = ck_i; test_rle_left = ck_left; }
+    while (test_pos < to && test_pos < kTestInputLen) test_rle_next();
+#ifdef MD_TEST_POKE_TABLE
+    { extern const u16 kTestPokes[];
+      while (test_poke_ip && ((u32)TRD(kTestPokes[4 * (test_poke_ip - 1)]) << 16 | TRD(kTestPokes[4 * (test_poke_ip - 1) + 1])) >= to)
+        test_poke_ip--; }
+#endif
+  }
+  prev_st = game_state;
+}
+#endif
+#ifdef MD_TEST_PAGE
+volatile u32 md_test_done;                      /* (gen_cmp.py) */
+volatile u16 md_test_snap[7];
+volatile u32 md_test_halt_pos;
 #endif
 volatile u16 md_test_halt_at;                   /* (jefes.sh: cuadro del motor donde detenerse; 0: nunca) */
 static void __attribute__((noinline, used)) md_test_halt(void) {
@@ -154,28 +203,19 @@ static u16 read_joy(void) {
   }
 #endif
 #ifdef MD_TEST_POKE_TABLE
-  /* TEST_POKES de Makefile (tabla en la página de la entrada): cuadro, dirección, valor; como MD_TEST_POKES (el TAS:
-     el RNG y los contadores del SNES al entrar a cada sala) */
-  { extern const u16 kTestPokes[], kTestPokeN; static u16 ip;
-    while (ip < kTestPokeN && test_pos >= TRD(kTestPokes[3 * ip])) {
+  /* TEST_POKES de Makefile (tabla en la página de la entrada): cuadro (dos palabras), dirección, valor; como
+     MD_TEST_POKES (el TAS: el RNG y los contadores del SNES al entrar a cada sala) */
+  { extern const u16 kTestPokes[]; extern const u32 kTestPokeN;
+    while (test_poke_ip < kTestPokeN && test_pos >= ((u32)TRD(kTestPokes[4 * test_poke_ip]) << 16 | TRD(kTestPokes[4 * test_poke_ip + 1]))) {
       extern uint16_t enemy_data[]; extern void nt_ram_set_w(uint16_t a, uint16_t x);
-      u16 a = TRD(kTestPokes[3 * ip + 1]), v = TRD(kTestPokes[3 * ip + 2]);
+      u16 a = TRD(kTestPokes[4 * test_poke_ip + 2]), v = TRD(kTestPokes[4 * test_poke_ip + 3]);
       if (a >= 0x0F78 && a < 0x0F78 + 0x800) enemy_data[(a - 0x0F78) >> 1] = v;
       else nt_ram_set_w(a, v);
-      ip++;
+      test_poke_ip++;
     } }
 #endif
-  if (test_pos < kTestInputLen) {               /* por tramos (tools/conv/rle_test_input.py): cuadros, botones */
-    static u16 rle_i, rle_left;                  /* (los botones del tramo se releen: la RAM de prueba va justa) */
-    if (!(rle_left & 0x7FFF)) {                  /* largo en los 4 bits bajos; 0: en la palabra siguiente (bit 15 en
-                                                    rle_left: la cabeza está dos palabras atrás) */
-      rle_left = TRD(kTestRle[rle_i++]) & 15;
-      if (!rle_left) rle_left = TRD(kTestRle[rle_i++]) | 0x8000;
-    }
-    rle_left--;
-    test_pos++;
-    return TRD(kTestRle[rle_i - ((rle_left & 0x8000) ? 2 : 1)]) & 0xFFF0;
-  }
+  if (test_pos < kTestInputLen)
+    return test_rle_next();
 #endif
   u16 pad = JOY_readJoypad(JOY_1);
   u16 s = 0;
@@ -350,7 +390,7 @@ static u16 play_game(u16 mode) {
   md_init(intro);
   { extern uint16_t selected_save_slot; selected_save_slot = g_menu_slot; }
   { extern void StartLoadedGame(uint16_t slot); if (mode == PG_LOAD) StartLoadedGame(g_menu_slot); }
-#ifdef MD_TEST_INPUT
+#if defined(MD_TEST_INPUT) && !defined(MD_TEST_PAGE)   /* (el TAS de gen_cmp.py: sin visor, que rellena la energía) */
   { extern uint8_t nt_viewer, nt_viewer_place, nt_viewer_enemies; nt_viewer = 1; nt_viewer_place = 1; nt_viewer_enemies = 1; }   /* ROM de prueba: el visor de salas (src/viewer.c) */
 #endif
   SYS_setHIntCallback(md_hint);
@@ -366,6 +406,17 @@ static u16 play_game(u16 mode) {
 #endif
     u32 t0 = now_lines();                         /* líneas de la consola que usa el cuadro (sin las esperas) */
     md_logic(read_joy());
+#ifdef MD_TEST_ANCHORS
+    md_test_anchor();
+#endif
+#if defined(MD_TEST_INPUT) && defined(MD_TEST_PAGE)
+    { extern uint16_t game_state, room_ptr, samus_pose, samus_x_pos, samus_y_pos, random_number, samus_health;
+      md_test_snap[0] = game_state; md_test_snap[1] = room_ptr; md_test_snap[2] = samus_pose;
+      md_test_snap[3] = samus_x_pos; md_test_snap[4] = samus_y_pos; md_test_snap[5] = random_number;
+      md_test_snap[6] = samus_health;
+      md_test_done = test_pos;                    /* (gen_cmp.py: el estado al terminar la lógica de la entrada test_pos - 1) */
+      if (md_test_halt_pos && md_test_done >= md_test_halt_pos) md_test_halt(); }   /* (gen_cmp.py ram: la RAM ahí) */
+#endif
     u32 t1 = now_lines();
     { extern uint16_t game_state;                 /* fin de juego: 31 = YES en Ceres, 0xFFFF = NO; 2 = las opciones */
       if (game_state == 31 || game_state == 2 || game_state == 0xFFFF) {

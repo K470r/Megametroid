@@ -3,7 +3,7 @@
 para la ROM de prueba: la plana ocupaba ~31 KB de la parte común (debajo de 0x300000) y con Kraid ya no entraba.
 Los botones del SNES no usan los 4 bits bajos: ahí va el largo del tramo (1-15, una palabra); 0 = tramo largo, su
 largo (hasta 0x7FFF) en la palabra siguiente.
-Uso: rle_test_input.py entrada.s salida.s [página [pokes.txt]]   (md_main.c la lee por tramos)
+Uso: rle_test_input.py entrada.s salida.s [página [pokes.txt [anclas.txt]]]   (md_main.c la lee por tramos)
 Con página (TEST_PAGE=n de Makefile) los tramos van en la página n del SSF2 (sección .bank<n>, ventana 7: md_main.c
 la pone para leer): una entrada larga (el TAS, docs) no entra en la parte común. pokes.txt (TEST_POKES): líneas
 "cuadro dirección valor" (hex la dirección y el valor; cuadros de la entrada, en orden): kTestPokes en la misma
@@ -28,17 +28,25 @@ if len(sys.argv) > 4 and sys.argv[4]:
     for l in open(sys.argv[4]):
         f, a, v = l.split()
         pokes.append((int(f), int(a, 16), int(v, 16)))
+anchors = [int(l) for l in open(sys.argv[5])] if len(sys.argv) > 5 and sys.argv[5] else []   # (TEST_ANCHORS: md_main.c)
 with open(sys.argv[2], 'w') as o:
-    o.write("    .section .rodata\n    .align 2\n    .global kTestInputLen\nkTestInputLen:\n    .word %d\n" % len(vals))
+    # (con página, el largo y los cuadros de los pokes en 32 bits: el TAS pasa de 65535 cuadros; md_main.c)
+    W = '.long' if page else '.word'
+    o.write("    .section .rodata\n    .align 2\n    .global kTestInputLen\nkTestInputLen:\n    %s %d\n" % (W, len(vals)))
     if pokes:
-        o.write("    .global kTestPokeN\nkTestPokeN:\n    .word %d\n" % len(pokes))
+        o.write("    .global kTestPokeN\nkTestPokeN:\n    .long %d\n" % len(pokes))
+    if anchors:
+        o.write("    .global kTestAnchorN\nkTestAnchorN:\n    .long %d\n" % len(anchors))
     if page:
         o.write('    .section .bank%s,"a"\n    .align 2\n' % page)
+    if anchors:
+        o.write("    .global kTestAnchors\nkTestAnchors:\n")
+        for a in anchors:
+            o.write("    .long %d\n" % a)
     if pokes:
         o.write("    .global kTestPokes\nkTestPokes:\n")
         for f, a, v in pokes:
-            assert f < 0x10000
-            o.write("    .word %d,0x%04X,0x%04X\n" % (f, a, v))
+            o.write("    .word %d,%d,0x%04X,0x%04X\n" % (f >> 16, f & 0xFFFF, a, v))
     o.write("    .global kTestRle\nkTestRle:\n")
     w = []
     for c, v in runs:

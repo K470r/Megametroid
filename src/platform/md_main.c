@@ -41,6 +41,25 @@ void md_vint(void);
 extern const u16 kTestRle[];   /* por tramos: botones | largo (rle_test_input.py) */
 extern const u16 kTestInputLen;
 static u16 test_pos;
+#ifdef MD_TEST_PAGE
+/* la entrada en otra página del SSF2 (TEST_PAGE de Makefile): se pone en la ventana 7 solo para leer una palabra
+   (como map_page de md_zebes.c: la interrupción guarda y repone la suya) */
+extern uint8 md_cur_page; extern volatile uint8 md_hw_page;
+static u16 __attribute__((noinline)) test_rd(const u16 *p) {
+  u8 sv = md_cur_page;
+  __asm__ volatile("" ::: "memory");
+  md_cur_page = md_hw_page = MD_TEST_PAGE; *(volatile u8 *)0xA130FF = MD_TEST_PAGE;
+  __asm__ volatile("" ::: "memory");
+  u16 v = *(volatile const u16 *)p;
+  __asm__ volatile("" ::: "memory");
+  md_cur_page = md_hw_page = sv; *(volatile u8 *)0xA130FF = sv;
+  __asm__ volatile("" ::: "memory");
+  return v;
+}
+#define TRD(x) test_rd(&(x))
+#else
+#define TRD(x) (x)
+#endif
 volatile u16 md_test_halt_at;                   /* (jefes.sh: cuadro del motor donde detenerse; 0: nunca) */
 static void __attribute__((noinline, used)) md_test_halt(void) {
   __asm__ volatile("move.w #0x2700,%%sr\n1: bra.s 1b" ::: "memory");   /* (ni el vblank: el perfil queda limpio) */
@@ -134,16 +153,28 @@ static u16 read_joy(void) {
 #endif
   }
 #endif
+#ifdef MD_TEST_POKE_TABLE
+  /* TEST_POKES de Makefile (tabla en la página de la entrada): cuadro, dirección, valor; como MD_TEST_POKES (el TAS:
+     el RNG y los contadores del SNES al entrar a cada sala) */
+  { extern const u16 kTestPokes[], kTestPokeN; static u16 ip;
+    while (ip < kTestPokeN && test_pos >= TRD(kTestPokes[3 * ip])) {
+      extern uint16_t enemy_data[]; extern void nt_ram_set_w(uint16_t a, uint16_t x);
+      u16 a = TRD(kTestPokes[3 * ip + 1]), v = TRD(kTestPokes[3 * ip + 2]);
+      if (a >= 0x0F78 && a < 0x0F78 + 0x800) enemy_data[(a - 0x0F78) >> 1] = v;
+      else nt_ram_set_w(a, v);
+      ip++;
+    } }
+#endif
   if (test_pos < kTestInputLen) {               /* por tramos (tools/conv/rle_test_input.py): cuadros, botones */
     static u16 rle_i, rle_left;                  /* (los botones del tramo se releen: la RAM de prueba va justa) */
     if (!(rle_left & 0x7FFF)) {                  /* largo en los 4 bits bajos; 0: en la palabra siguiente (bit 15 en
                                                     rle_left: la cabeza está dos palabras atrás) */
-      rle_left = kTestRle[rle_i++] & 15;
-      if (!rle_left) rle_left = kTestRle[rle_i++] | 0x8000;
+      rle_left = TRD(kTestRle[rle_i++]) & 15;
+      if (!rle_left) rle_left = TRD(kTestRle[rle_i++]) | 0x8000;
     }
     rle_left--;
     test_pos++;
-    return kTestRle[rle_i - ((rle_left & 0x8000) ? 2 : 1)] & 0xFFF0;
+    return TRD(kTestRle[rle_i - ((rle_left & 0x8000) ? 2 : 1)]) & 0xFFF0;
   }
 #endif
   u16 pad = JOY_readJoypad(JOY_1);

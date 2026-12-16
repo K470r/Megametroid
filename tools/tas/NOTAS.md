@@ -41,7 +41,11 @@ Con todo eso quedaban 90 cuadros distintos de 221000 (Mother Brain 1 cuadro adel
   entrada real del mando; después 373 cuadros sin entrada (13 abrir + 360 espera), las teclas y 13 al cerrar. Antes
   ese cuadro iba sin entrada y en la sala de la bola (9E9F) Samus no la tomaba (le faltaba L).
 - `cmp.py q.tr s10.bin nfull5.bin [desde hasta]`: comparación hl/SNES con la traza nueva (nfull5 = nfull4 + a1c, 9c2).
-  Con lo anterior hl sigue al SNES hasta el cuadro hl 36341 (SNES 40053).
+- **Tecla de la caja ($85:84A7)**: pasados los 360 cuadros el SNES lee el mando crudo ($4218/$4219) sin esperar NMI
+  y cierra en ese cuadro con cualquier botón apretado, sin tocar joypad1_newkeys. Arreglado en el decomp
+  (`tools/snes_ref/viewer_check/patch_decomp.py`) y en mksync10 (la fase de la tecla dura hasta el primer mando no cero).
+  Con eso hl sigue al SNES hasta el cuadro hl 47952 (SNES 53189).
 
 ## Pendiente
-- hltas (decomp anclado al TAS) y rehacer los arreglos 2..8.
+- Seguir desde hl 47952. Falta el mismo arreglo de la tecla en `src/core/msgbox.c` (Genesis).
+- hltas se cae (segfault) en algunas corridas hacia el cuadro 40140: revisar si vuelve.

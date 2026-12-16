@@ -52,3 +52,17 @@ s = s[:j] + '''  WriteReg(CGDATA, HIBYTE(palette_buffer[26]));
 }
 ''' + s[j + len(old):]
 p.write_text(s)
+# HandleMessageBoxInteraction ($85:846D): pasados los 360 cuadros, el SNES ($85:84A7) espera en un bucle sin NMI a que
+# el registro crudo del mando ($4218/$4219) no sea cero y cierra en ese mismo cuadro; no lee las pulsaciones del juego
+# (joypad1_newkeys/lastkeys quedan como estaban). El decomp esperaba una pulsación nueva un cuadro después.
+# (src/core/msgbox.c lleva lo mismo)
+p = dst / 'sm_85.c'
+s = p.read_text()
+old = '''    do {
+      COROUTINE_AWAIT(3, WaitForNMI_NoUpdate_Async());
+      ReadJoypadInputs();
+    } while ((bug_fix_counter < 1 ? joypad1_newkeys : joypad1_lastkeys) == 0);'''
+assert old in s, 'no encuentro la espera de la tecla de la caja de mensaje'
+s = s.replace(old, '''    while (ReadRegWord(JOY1L) == 0)   /* MegaMetroid: $85:84A7 */
+      COROUTINE_AWAIT(3, WaitForNMI_NoUpdate_Async());''')
+p.write_text(s)

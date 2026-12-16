@@ -2,7 +2,8 @@
 #   q.tr: por cuadro de hl 998,79b,a1c,af6,afa,5e5,9c4,9c2 (u16) + p (i32, siguiente registro de s10)
 #   s10.bin: registros de 12 palabras de mksync10.py (campo 5 = cuadro del SNES & 0xFFFF)
 #   nfull5.bin: traza de s9x143 con 998,79b,1f51,5e5,5b5:1,5b6,5b8,af6,afa,1c1f,e44,a1c,9c2 + lag (u32) + mando (u16)
-# Sin rango: cambios de sala y los tramos con diferencias (estado 8: pose, x, y, rng). Con rango: cuadro a cuadro.
+# Sin rango: cambios de sala y los tramos con diferencias (estado 8: pose, x, y, rng; sin los cuadros de las cajas).
+# Con rango: cuadro a cuadro.
 import struct, sys
 d = open(sys.argv[1], 'rb').read(); H = [struct.unpack_from('<8Hi', d, i) for i in range(0, len(d) - 19, 20)]
 d = open(sys.argv[2], 'rb').read(); S = [struct.unpack_from('<12H', d, i) for i in range(0, len(d) - 23, 24)]
@@ -24,7 +25,8 @@ for f in range(len(H)):
     if k >= nN: break
     r = N(k)
     hv = (h[2], h[3], h[4], h[5]); rv = (r['pose'], r['x'], r['y'], r['rng'])
-    dif = h[0] == 8 and r['st'] == 8 and hv != rv
+    box = S[p - 1][4] == 0xB0C5   # registros sintetizados de una caja de mensaje: la foto del SNES no avanza
+    dif = h[0] == 8 and r['st'] == 8 and hv != rv and not box
     if a is not None:
         if a <= f < b:
             print(f, k, 'st %X/%X' % (h[0], r['st']), 'sala %04X/%04X' % (h[1], r['rm']), 'hl %d %d,%d %04X E%d' % (hv + (h[7],)),

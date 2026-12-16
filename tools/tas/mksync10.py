@@ -25,7 +25,13 @@ for s in range(1,n-1):
     t=box[s]; pre=R[s-1]
     m=0
     while R[t+m+1][9]==R[t+m][9]: m+=1   # cuadros sin lag esperando la tecla (leen el mando)
-    keys=[dec(R[s-1][10])]+[0]*373+[dec(R[t+j][10]) for j in range(m)]+[0]*13
+    # espera de la tecla ($85:84A7): el SNES lee el mando crudo cada cuadro hasta que no es cero y cierra en ese cuadro
+    kk=[]; j=0
+    while True:
+      kk.append(dec(R[t+j][10]))
+      if R[t+j][10] or j>=m+30: break
+      j+=1
+    keys=[dec(R[s-1][10])]+[0]*373+kk+[0]*13
     for key in keys:
       out+=struct.pack('<12H',key,8,pre[1],0,0xB0C5,s&0xFFFF,0,0,0,pre[3],pre[3],E44[s-1])
     u=t+m

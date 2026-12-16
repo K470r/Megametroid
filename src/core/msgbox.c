@@ -19,6 +19,7 @@ void QueueSfx1_Max6(uint16 a);
 void QueueSfx2_Max6(uint16 a);
 void QueueSfx3_Max6(uint16 a);
 void HandleSoundEffects(void);
+void HdmaObjectHandler(void);
 void ReadJoypadInputs_Cur(void);   /* game.c: ReadJoypadInputs con el mando de este cuadro */
 
 #define COROUTINE_BEGIN(state_var, start_pos) uint8 *_state_variable_ = &(state_var); switch (*_state_variable_) { case start_pos:
@@ -251,6 +252,8 @@ static void RestorePpuForMessageBox(void) {  // 0x85861A
   gameplay_CGWSEL = next_gameplay_CGWSEL;
   gameplay_CGADSUB = next_gameplay_CGADSUB;
   nt_msgbox_active = 0;
+  HdmaObjectHandler();   /* $85:8692: el SNES corre los objetos HDMA y los efectos de sonido al cerrar (el decomp no) */
+  HandleSoundEffects();
 }
 
 static uint8 WaitForNMI_NoUpdate_Async(void) {  // (decomp: sin NMI con actualización)

@@ -36,3 +36,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'port'))
 import ridley_carry
 p = dst / 'sm_a6.c'
 p.write_text(ridley_carry.replace_funcs(p.read_text(), 'decomp'))
+# RestorePpuForMessageBox ($85:861A) termina en el SNES con JSL $8884B9 (objetos HDMA) y JSL $8289EF (efectos de
+# sonido): el decomp no los tiene (la lava de Norfair y su RNG quedan un paso atrás después de cada caja; la Genesis,
+# src/core/msgbox.c, lleva lo mismo)
+p = dst / 'sm_85.c'
+s = p.read_text()
+old = '''  WriteReg(CGDATA, HIBYTE(palette_buffer[26]));
+}
+'''
+i = s.index('static void RestorePpuForMessageBox(void) {')
+j = s.index(old, i)
+s = s[:j] + '''  WriteReg(CGDATA, HIBYTE(palette_buffer[26]));
+  HdmaObjectHandler();   /* MegaMetroid: $85:8692 */
+  HandleSoundEffects();
+}
+''' + s[j + len(old):]
+p.write_text(s)

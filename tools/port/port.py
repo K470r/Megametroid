@@ -241,8 +241,9 @@ def main():
         r'#define fn(\w+) 0x([0-9A-Fa-f]{6})', open(os.path.join(os.path.dirname(__file__), '..', '..', 'sm', 'src', 'funcs.h')).read())}
     boss_roots = roots_from(rootsf, g, section="jefes")
     todo = expand(roots)
-    common = expand([r_ for r_ in roots if r_ not in set(boss_roots)])
     native_refs = native_refs_set()
+    # (ceres_ridley.c, común, llama a Ridley_Func_106 y Ridley_Func_104_0: lo que esas llaman tampoco va en la página de los jefes)
+    common = expand([r_ for r_ in roots if r_ not in set(boss_roots)] + ['Ridley_Func_104_0', 'Ridley_Func_106'])
     boss_funcs = {n for n in todo if n not in common and n not in native_refs}
     print("jefes: %d de %d funciones (comunes: %d)" % (len(boss_funcs), len(todo), len(common)))
     funcs = sorted((n for n in todo if n in g.funcs and not n in g.arrays),
@@ -421,6 +422,9 @@ def main():
     # Ridley_Func_104..107: con el acarreo encadenado del SNES (ridley_carry.py; hlref lleva lo mismo)
     import ridley_carry
     text = ridley_carry.replace_funcs(text, 'port')
+    # $A9:F46B y $A9:F4E6 (el bebé metroide): también con el acarreo del SNES (shitroid_carry.py; hlref lleva lo mismo)
+    import shitroid_carry
+    text = shitroid_carry.replace_funcs(text, 'port')
     # *(uint16 *)scrolls (7E:CD20: las pantallas 0 y 1 de la sala): en el 68000 la palabra va al revés que en el SNES;
     # como palabra de la RAM del SNES (Mother Brain y el bebé: $A9:8829, $A9:EFE6...)
     text = re.sub(r'\*\(uint16 \*\)scrolls \|= ([^;]+);', r'nt_ram_set_w(0xCD20, nt_ram_w(0xCD20) | (uint16)(\1));', text)

@@ -164,8 +164,8 @@ def replace_funcs(text, style):
     parts = dict(zip(NAMES, re.split(r'(?=^void Ridley_Func_10[4-7]\()', new, flags=re.M)[1:]))
     first = None
     for n in NAMES:
-        m = re.search(r'^void ' + n + r'\(uint16[^\n]*\{[^\n]*\n.*?\n\}\n', text, flags=re.M | re.S)
+        m = re.search(r'^((?:NT_BOSS )?)void ' + n + r'\(uint16[^\n]*\{[^\n]*\n.*?\n\}\n', text, flags=re.M | re.S)
         assert m, 'ridley_carry: no encuentro ' + n
         first = m.start() if first is None else min(first, m.start())
-        text = text[:m.start()] + parts[n] + text[m.end():]
+        text = text[:m.start()] + m.group(1) + parts[n] + text[m.end():]
     return text[:first] + HELPERS + text[first:]

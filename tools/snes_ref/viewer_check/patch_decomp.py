@@ -36,6 +36,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'port'))
 import ridley_carry
 p = dst / 'sm_a6.c'
 p.write_text(ridley_carry.replace_funcs(p.read_text(), 'decomp'))
+# $A9:F46B y $A9:F4E6 (el bebé metroide) con el acarreo del SNES (tools/port/shitroid_carry.py; la Genesis lleva lo mismo)
+import shitroid_carry
+p = dst / 'sm_a9.c'
+p.write_text(shitroid_carry.replace_funcs(p.read_text(), 'decomp'))
 # RestorePpuForMessageBox ($85:861A) termina en el SNES con JSL $8884B9 (objetos HDMA) y JSL $8289EF (efectos de
 # sonido): el decomp no los tiene (la lava de Norfair y su RNG quedan un paso atrás después de cada caja; la Genesis,
 # src/core/msgbox.c, lleva lo mismo)

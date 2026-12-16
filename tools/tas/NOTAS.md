@@ -60,3 +60,40 @@ Con todo eso quedaban 90 cuadros distintos de 221000 (Mother Brain 1 cuadro adel
   del SNES (la puerta dura distinto en hl y un botón ya apretado salía como pulsación nueva). Va en q.pk para la Genesis.
   El decomp sigue al SNES hasta hl 103262 (SNES 115392); cuadros distintos 61716 de 227606.
 - Dec 16: aquí se detiene el trabajo de esta tarea (ver el hilo).
+
+## Hasta los créditos (Dec 16, tarde)
+Con estos arreglos el decomp (hlref) sigue al SNES **todo el TAS**: llega a los créditos (estado $26 en hl 219370,
+$27 en 219385; SNES 246093). `cmp.py`: **10 cuadros distintos de 223012**, y en los 10 solo difiere el RNG de la
+foto de un cuadro con lag (posiciones y poses iguales). En 64 bits el `s9x143` también llega a los créditos.
+```
+python3 tools/tas/mksync10.py nfull4.bin s11.bin     # 195987 registros, 100 cajas
+HL_DOORLOOK=1 HL_DOORRNG=1 HL_SYNCW=12 HL_RNGFIX=1 HL_SYNC=s11.bin HL_SYNCLOG=r.log HL_TRACE=r.tr HL_OUT=r.in \
+  HL_POKELOG=r.pk setarch -R ./hltas sm.smc /dev/null /dev/null 0 250000      # ~3 min
+python3 tools/tas/cmp.py r.tr s11.bin nfull5.bin
+```
+1. **Fin de puerta (HL_DOORLOOK, hltas.c):** el último cuadro de la puerta del SNES (estado 11 → 8 en el mismo
+   cuadro) ya corre el juego con la entrada de ese cuadro: el gancho de D78F (X apretado en ese cuadro) y el misil
+   que abre la puerta de D646 antes del shinespark. La puerta de hl dura distinto, así que en cada cuadro de puerta
+   hltas prueba el paso en un hijo (fork) y, si la puerta termina, ese cuadro usa el registro del último cuadro de
+   puerta del SNES y el mando previo de dos registros antes. (Era el arreglo 5 perdido.) De hl 124974 a 188497.
+2. **RNG doble tras la caja (hltas.c):** en 9F64, después de la caja del objeto, el RNG avanza dos veces por cuadro
+   durante ~20 cuadros; si el primer registro tras la caja es así, se resincroniza con él. (Arreglo 6.) Con eso
+   también desaparecen las diferencias de 103306 y 108227. Hasta hl 206064.
+3. **Cuadro largo (mksync10.py):** en Mother Brain (DD58) un cuadro del juego dura 37 cuadros (racha de lag); el
+   registro de ese cuadro lleva el mando leído antes de la racha, no el del último cuadro de lag (Samus saltaba un
+   cuadro antes). Rachas de 8 o más en el estado 8. (Era "Mother Brain 1 cuadro adelantada".) Hasta hl 213660.
+4. **Bebé metroide ($A9:F46B y $A9:F4E6) con el acarreo del SNES** (`tools/port/shitroid_carry.py`, en el decomp por
+   patch_decomp.py y en la Genesis por port.py → port_gen.c): `CLC : ADC #8 : ADC $16 : ADC $16` encadena el
+   acarreo, y fuera de la pantalla `ADC $1A` suma con el acarreo del JSL (r26 + 1). Sin eso el bebé llegaba a Samus
+   más tarde, la energía se rellenaba 135 cuadros después y un ataque de Mother Brain la alcanzaba. (Arreglo 8.)
+- Genesis: la bomba de poder ya no usa la variable `mm_dp12` (la RAM está llena): tras la reacción del enemigo,
+  si quedó en 0 o en $DAFF (lo que deja la muerte), el radio pasa a 0 o $4000, lo mismo que relee el SNES de $12.
+- port.py: `Ridley_Func_104_0` y `Ridley_Func_106` (las llama ceres_ridley.c) cuentan como comunes con lo que llaman;
+  ridley_carry.py acepta el prefijo NT_BOSS.
+- Regresión: ceres y zebes aprobadas de nuevo; las diferencias de los cuadros ~10000 (la estación explotando) eran
+  de ritmo: misma lógica, mismo RNG y misma imagen comparada a mano; cambian con cualquier cambio de código.
+
+## Pendiente
+- Arreglo 7 (pausa en DDF3) no hizo falta: no aparece en la comparación.
+- ROM de prueba de la Genesis con el TAS (TEST_PAGE/TEST_POKES, r.in + r.pk desde el cuadro 7958) y comparar
+  Genesis contra hl.

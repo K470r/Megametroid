@@ -8342,7 +8342,6 @@ void NormalEnemyFrozenAI(void) {  // 0xA0957E
     v0->frozen_timer = v1;
   }
 }
-extern uint16 mm_dp12;   /* enemy_main.c */
 void EnemyDeathAnimation(uint16 k, uint16 a) {  // 0xA0A3AF
   EnemyData *E = gEnemyData(cur_enemy_index);
   if (E->ai_handler_bits == 1)
@@ -8352,7 +8351,6 @@ void EnemyDeathAnimation(uint16 k, uint16 a) {  // 0xA0A3AF
 //  varE20 = a;
   SpawnEprojWithGfx(a, cur_enemy_index, addr_kEproj_EnemyDeathExplosion);
   uint16 r18 = E->properties & 0x4000;
-  mm_dp12 = r18;   /* $12 (ProcessEnemyPowerBombInteraction lo relee) */
   memset(E, 0, 64);
   if (r18) {
     E->enemy_ptr = addr_kEnemyDef_DAFF;
@@ -8367,7 +8365,6 @@ void RinkasDeathAnimation(uint16 a) {  // 0xA0A410
 //  varE20 = a;
   SpawnEprojWithGfx(a, cur_enemy_index, addr_kEproj_EnemyDeathExplosion);
   uint16 r18 = E->properties & 0x4000;
-  mm_dp12 = r18;   /* $12 (ProcessEnemyPowerBombInteraction lo relee) */
   memset(E, 0, 64);
   if (r18) {
     E->enemy_ptr = addr_kEnemyDef_DAFF;
@@ -32932,43 +32929,39 @@ NT_BOSS uint8 Shitroid_Func_27(uint16 k) {  // 0xA9F3D4
   Shitroid_Func_GraduallyAccelerateTowards0x400(cur_enemy_index, 8, samus_x_pos, v5);
   return ERAM(0x7804 + (cur_enemy_index)) >= 0x400 || sign16(samus_x_pos - 128);
 }
-NT_BOSS void Shitroid_GraduallyAccelerateTowardsPt(uint16 k, uint16 j, uint16 r18, uint16 r20, uint16 r26) {  // 0xA9F46B
-  int16 v3;
-  int16 v5;
-  int16 v6;
-  int16 shitr_var_C;
-  int16 v9;
-
-  uint16 r24 = ((int8)BB_A9(0xF56A + (j)));
+/* MegaMetroid: ADC/SBC del 65816 (acarreo de entrada y de salida), para $A9:F46B y $A9:F4E6 */
+static __attribute__((noinline)) uint16 ShitroidCarry_Adc(uint16 a, uint16 b, int *c) { uint32 r = (uint32)a + b + *c; *c = r >> 16; return (uint16)r; }
+static __attribute__((noinline)) uint16 ShitroidCarry_Sbc(uint16 a, uint16 b, int *c) { int32 r = (int32)a - b - !*c; *c = r >= 0; return (uint16)r; }
+NT_BOSS void Shitroid_GraduallyAccelerateTowardsPt(uint16 k, uint16 j, uint16 r18, uint16 r20, uint16 r26) {  // 0xA9F46B (acarreo como el SNES)
+  uint16 r24 = ((uint8)BB_A9(0xF56A + (j)));
   Shitroid_GraduallyAccelerateHoriz(k, r18, r24, r26);
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v3 = E->y_pos - r20;
-  if (v3) {
-    if (v3 >= 0) {
-      uint16 RegWord = SnesDivide(v3, r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      shitr_var_C = E->ai_var_C;
-      if (shitr_var_C >= 0)
-        shitr_var_C = shitr_var_C - 8 - r22;
-      v9 = shitr_var_C - r22;
-      if (sign16(v9 + 1280))
-        v9 = -1280;
-      E->ai_var_C = v9;
-    } else {
-      uint16 v4 = SnesDivide(r20 - E->y_pos, r24);
-      if (!v4)
-        v4 = 1;
-      uint16 r22 = v4;
-      v5 = E->ai_var_C;
-      if (v5 < 0)
-        v5 += r22 + 8;
-      v6 = r22 + v5;
-      if (!sign16(v6 - 1280))
-        v6 = 1280;
-      E->ai_var_C = v6;
+  EnemyData *E = gEnemyData(k);
+  int16 dy = E->y_pos - r20;
+  if (!dy)
+    return;
+  int c = (uint16)E->y_pos >= (uint16)r20;   /* el acarreo de SEC : SBC (sin signo) */
+  if (dy >= 0) {
+    uint16 r22 = SnesDivide(dy, r24);
+    if (!r22) r22 = 1;
+    uint16 v = E->ai_var_C;
+    if ((int16)v >= 0) {
+      c = 1;
+      v = ShitroidCarry_Sbc(v, 8, &c);
+      v = ShitroidCarry_Sbc(v, r22, &c);
     }
+    v = ShitroidCarry_Sbc(v, r22, &c);
+    E->ai_var_C = sign16(v + 1280) ? 0xFB00 : v;
+  } else {
+    uint16 r22 = SnesDivide(r20 - E->y_pos, r24);
+    if (!r22) r22 = 1;
+    uint16 v = E->ai_var_C;
+    if ((int16)v < 0) {
+      c = 0;
+      v = ShitroidCarry_Adc(v, 8, &c);
+      v = ShitroidCarry_Adc(v, r22, &c);
+    }
+    v = ShitroidCarry_Adc(v, r22, &c);
+    E->ai_var_C = !sign16(v - 1280) ? 1280 : v;
   }
 }
 NT_BOSS void Shitroid_Func_GraduallyAccelerateTowards0x400(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA9F451
@@ -32983,54 +32976,38 @@ NT_BOSS void Shitroid_GraduallyAccelerateTowards0x8(uint16 k, uint16 j, uint16 r
 NT_BOSS void Shitroid_GraduallyAccelerateTowards0x10(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA9F466
   Shitroid_GraduallyAccelerateTowardsPt(k, j, r18, r20, 16);
 }
-NT_BOSS void Shitroid_GraduallyAccelerateHoriz(uint16 k, uint16 r18, uint16 r24, uint16 r26) {  // 0xA9F4E6
-  int16 v2;
-  int16 v4;
-  int8 v5; // cf
-  int16 v7;
-  int16 shitr_var_B;
-  int16 v11;
-
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v2 = E->x_pos - r18;
-  if (v2) {
-    if (v2 >= 0) {
-      uint16 RegWord = SnesDivide(v2,  r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      shitr_var_B = E->ai_var_B;
-      if (shitr_var_B >= 0) {
-        uint16 v13 = E->ai_var_B;
-        v5 = Shitroid_CheckIfOnScreen(k) & 1;
-        uint16 v10 = v13;
-        if (v5)
-          v10 = v13 - r26;
-        shitr_var_B = v10 - 8 - r22;
-      }
-      v11 = shitr_var_B - r22;
-      if (sign16(v11 + 2048))
-        v11 = -2048;
-      E->ai_var_B = v11;
-    } else {
-      uint16 v3 = SnesDivide(r18 - E->x_pos, r24);
-      if (!v3)
-        v3 = 1;
-      uint16 r22 = v3;
-      v4 = E->ai_var_B;
-      if (v4 < 0) {
-        uint16 v12 = E->ai_var_B;
-        v5 = Shitroid_CheckIfOnScreen(k) & 1;
-        uint16 v6 = v12;
-        if (v5)
-          v6 = r26 + v12;
-        v4 = r22 + v6 + 8;
-      }
-      v7 = r22 + v4;
-      if (!sign16(v7 - 2048))
-        v7 = 2048;
-      E->ai_var_B = v7;
+NT_BOSS void Shitroid_GraduallyAccelerateHoriz(uint16 k, uint16 r18, uint16 r24, uint16 r26) {  // 0xA9F4E6 (acarreo como el SNES)
+  EnemyData *E = gEnemyData(k);
+  int16 dx = E->x_pos - r18;
+  if (!dx)
+    return;
+  int c = (uint16)E->x_pos >= (uint16)r18;   /* el acarreo de SEC : SBC (sin signo) */
+  if (dx >= 0) {
+    uint16 r22 = SnesDivide(dx, r24);
+    if (!r22) r22 = 1;
+    uint16 v = E->ai_var_B;
+    if ((int16)v >= 0) {
+      if (Shitroid_CheckIfOnScreen(k) & 1)
+        v -= r26;   /* (SBC con el acarreo del JSL, 1) */
+      c = 1;
+      v = ShitroidCarry_Sbc(v, 8, &c);
+      v = ShitroidCarry_Sbc(v, r22, &c);
     }
+    v = ShitroidCarry_Sbc(v, r22, &c);
+    E->ai_var_B = sign16(v + 2048) ? 0xF800 : v;
+  } else {
+    uint16 r22 = SnesDivide(r18 - E->x_pos, r24);
+    if (!r22) r22 = 1;
+    uint16 v = E->ai_var_B;
+    if ((int16)v < 0) {
+      if (Shitroid_CheckIfOnScreen(k) & 1)
+        v += r26 + 1;   /* (ADC con el acarreo del JSL, 1) */
+      c = 0;
+      v = ShitroidCarry_Adc(v, 8, &c);
+      v = ShitroidCarry_Adc(v, r22, &c);
+    }
+    v = ShitroidCarry_Adc(v, r22, &c);
+    E->ai_var_B = !sign16(v - 2048) ? 2048 : v;
   }
 }
 NT_BOSS uint8 Shitroid_CheckIfOnScreen(uint16 k) {  // 0xA9F57A

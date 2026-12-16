@@ -41,5 +41,10 @@ for s in range(1,n-1):
   if R[s+1][9]!=R[s][9] and R[s][3]==R[s-1][3]: continue
   pre=R[s-1]
   cf = pre[2] if pre[0]!=8 else 0
-  out+=struct.pack('<12H',dec(R[s-1][10]),pre[0],pre[1],cf,nr(pre[3]),s&0xFFFF,(pre[4]+1)&0xFF,(pre[5]+1)&0xFFFF,(pre[6]+1)&0xFFFF,pre[3],R[s][3],E44[s-1]); k+=1
+  # cuadro del juego largo (racha de lag de 8 o más en el estado 8, p. ej. Mother Brain en DD58): usa el mando leído
+  # antes de la racha, no el del último cuadro de lag
+  ji=s-1; t0=s-1
+  while t0>1 and R[t0+1][9]!=R[t0][9] and R[t0][3]==R[t0-1][3]: t0-=1
+  if s-1-t0>=8 and pre[0]==8: ji=t0
+  out+=struct.pack('<12H',dec(R[ji][10]),pre[0],pre[1],cf,nr(pre[3]),s&0xFFFF,(pre[4]+1)&0xFF,(pre[5]+1)&0xFFFF,(pre[6]+1)&0xFFFF,pre[3],R[s][3],E44[s-1]); k+=1
 open(sys.argv[2],'wb').write(out); print(k, len(box))

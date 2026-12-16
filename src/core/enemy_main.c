@@ -1181,7 +1181,6 @@ void EprojProjCollDet(void) {  // 0xA0996C
   }
 }
 
-uint16 mm_dp12;   /* $12 del SNES: radio de la bomba de poder; EnemyDeathAnimation lo pisa (port_gen.c) */
 void ProcessEnemyPowerBombInteraction(void) {  // 0xA0A306
   enemy_processing_stage = 5;
   uint16 rx = HI8(power_bomb_explosion_radius);
@@ -1196,9 +1195,14 @@ void ProcessEnemyPowerBombInteraction(void) {  // 0xA0A306
       continue;
     if (abs16(power_bomb_explosion_x_pos - E->x_pos) < rx && abs16(power_bomb_explosion_y_pos - E->y_pos) < ry) {
       cur_enemy_index = i;
-      mm_dp12 = rx;
       CallEnemyAi(E->bank, ED->powerbomb_reaction ? ED->powerbomb_reaction : 0x8037);   // Enemy_NormalPowerBombAI_XX
-      rx = mm_dp12;   /* el SNES relee $12, que la muerte del enemigo pisa: uno por cuadro */
+      /* el SNES relee $12, que la muerte del enemigo pisa (EnemyDeathAnimation/RinkasDeathAnimation, $A0:A3AF: el
+         bit $4000 de las propiedades; el enemigo queda en 0 o en $DAFF): uno por cuadro. (Sin variable nueva: la
+         RAM está llena) */
+      if (!E->enemy_ptr)
+        rx = 0;
+      else if (E->enemy_ptr == 0xDAFF)
+        rx = 0x4000;
       E->properties |= 0x800;
     }
   }

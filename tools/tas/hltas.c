@@ -245,15 +245,19 @@ int main(int argc, char **argv) {
         #define REALCH(i) (sd[(i)*W+9] != sd[(i)*W+10] && (sd[(i)*W+10] == NR(sd[(i)*W+9]) || sd[(i)*W+10] == NR(SW(sd[(i)*W+9]))))
         long q = p;
         while (q < ns && q < p + 60 && !(REALCH(q) && sd[q*W+1] == 8)) q++;
+        /* (en 9F64, tras la caja del objeto, el RNG avanza dos veces por cuadro durante ~20 cuadros: solo si es en seguida) */
+        for (long q2 = p; q2 <= p + 1 && q2 < q && q2 < ns; q2++)
+          if (sd[q2*W+1] == 8 && sd[q2*W+9] != sd[q2*W+10] && sd[q2*W+10] == NR(NR(sd[q2*W+9]))) { q = q2; break; }
         long j = p - 1; while (j > 0 && sd[j*W+4] == 0xB0C5) j--;
         while (j > 0 && !(REALCH(j) && sd[j*W+4] != 0xB0C5)) j--;
         int swp = sd[j*W+10] == NR(SW(sd[j*W+9])) && sd[j*W+10] != NR(sd[j*W+9]);
         /* (si el propio registro q muestra el cambio de bytes de la lava, manda q: la lava no lo hace en todos los cuadros) */
-        if (q < ns && q < p + 60 && sd[q*W+10] != NR(sd[q*W+9])) swp = 1;
+        int dbl = q < ns && sd[q*W+10] != NR(sd[q*W+9]) && sd[q*W+10] == NR(NR(sd[q*W+9])); if (dbl) swp = 0;
+        if (q < ns && q < p + 60 && !dbl && sd[q*W+10] != NR(sd[q*W+9])) swp = 1;
         if (q < ns && q < p + 60) {
           unsigned want = sd[q*W+10], x = 0;
-          for (unsigned v = 0; v < 0x10000; v++) if ((swp ? NR(SW(v)) : NR(v)) == want) { x = v; break; }
-          if (lf) fprintf(lf, "%ld tras la caja: p %ld -> %ld, rng %04X -> %04X%s\n", frame, p, q, w16(0x5E5), x, swp ? " (lava)" : "");
+          for (unsigned v = 0; v < 0x10000; v++) if ((swp ? NR(SW(v)) : dbl ? NR(NR(v)) : NR(v)) == want) { x = v; break; }
+          if (lf) fprintf(lf, "%ld tras la caja: p %ld -> %ld, rng %04X -> %04X%s\n", frame, p, q, w16(0x5E5), x, swp ? " (lava)" : dbl ? " (doble)" : "");
           p = q; g_ram[0x5E5] = x; g_ram[0x5E6] = x >> 8;
         }
       } else
@@ -277,6 +281,24 @@ int main(int argc, char **argv) {
             if (pinit && (g_ram[a] != prev[a] || (a != 0x5B5 && g_ram[a+1] != prev[a+1])))
               fprintf(pl, "%ld %X %X\n", frame, a, a == 0x5B5 ? (g_ram[a] | g_ram[a+1] << 8) : w16(a)); }
           fflush(pl);
+        }
+        /* puertas: el último cuadro de la puerta del SNES ya corre el juego (estado 11 -> 8 en el mismo cuadro) con la
+           entrada de ese cuadro (p. ej. el disparo o el gancho). La puerta de hl dura distinto: se prueba el paso en un
+           hijo y, si termina la puerta, este cuadro usa el registro del último cuadro de puerta del SNES */
+        if (st == 11 && getenv("HL_DOORLOOK")) {
+          int pf[2]; pipe(pf); pid_t c = fork();
+          if (!c) { step(sd[p*W]); int r = w16(0x998); write(pf[1], &r, 4); _exit(0); }
+          int r = -1; read(pf[0], &r, 4); close(pf[0]); close(pf[1]); waitpid(c, 0, 0);
+          if (r == 8) {
+            long best = -1;
+            for (long i = (p > 60 ? p - 60 : 2); i < ns && i < p + 4000; i++)
+              if (KEYEQ(i, 8, rm, 0) && !KEYEQ(i - 1, 8, rm, 0)) { best = i; break; }
+            if (best > 1) {
+              unsigned in0 = sd[(best-2)*W], jp = 0; for (int b = 0; b < 12; b++) if (in0 & (1 << b)) jp |= 1 << (15 - b);
+              if (lf) fprintf(lf, "%ld fin de puerta %04X: p %ld -> %ld, mando previo %04X -> %04X\n", frame, rm, p, best - 1, w16(0x97), jp);
+              p = best - 1; g_ram[0x97] = jp; g_ram[0x98] = jp >> 8;
+            }
+          }
         }
         #define POKESNAP() do { if (getenv("HL_POKELOG")) { memcpy(prev, g_ram, 0x20000); pinit = 1; } } while (0)
       int in = sd[p*W]; p++;

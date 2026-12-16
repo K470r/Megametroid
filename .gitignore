@@ -37,3 +37,7 @@ res/private/
 host/savetest
 host/check_cov
 host/zcover_cov
+# TAS del usuario y lo que sale de él (tools/tas): ni la película ni las trazas van al repo
+*.smv
+*.smv.*
+tools/tas/out/

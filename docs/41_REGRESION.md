@@ -69,6 +69,12 @@ que eso. `MD=` permite correrla con otra copia del motor (para armar la referenc
 - Después, con el estado inicial rehecho desde las grabaciones (tools/inputs/make_inputs.sh; el de antes era del 14 de
   octubre y no tenía las variables nuevas): la alarma roja de la huida corrida un cuadro. Aprobadas.
 
+### 2026-12-16: ceres y zebes aprobadas de nuevo (acarreo de Ridley)
+- Ridley_Func_104..107 llevan ahora el acarreo encadenado del SNES (tools/port/ridley_carry.py): el decomp lo perdía
+  y la velocidad de Ridley salía a veces 1 menos (visto con un TAS en snes9x 1.43). Desde la aparición de Ridley
+  (cuadro 2826 del motor) la pelea va por otro lado; Samus sigue pasándola y la partida llega a Zebes igual.
+  Las grabaciones de hlref (ref_full.bin, getaway.npz) siguen siendo las del decomp sin arreglar hasta rehacerlas.
+
 ## El cuadro 10047 (2026-11-18)
 
 Es el cuadro del motor en que se carga la sala de aterrizaje (Zebes): la carga apaga la pantalla y la descompresión

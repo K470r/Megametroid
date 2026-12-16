@@ -31,3 +31,8 @@ old = '    PpuDrawBackground_mode7(ppu, y, sub, 0x5000);'
 assert old in s, 'no encuentro el dibujo del modo 7 (camino rápido)'
 s = s.replace(old, '    if (!g_hl_nom7) PpuDrawBackground_mode7(ppu, y, sub, 0x5000);')
 p.write_text('int g_hl_nom7;\n' + s)
+# Ridley_Func_104..107 con el acarreo encadenado del SNES (tools/port/ridley_carry.py; la Genesis lleva lo mismo)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'port'))
+import ridley_carry
+p = dst / 'sm_a6.c'
+p.write_text(ridley_carry.replace_funcs(p.read_text(), 'decomp'))

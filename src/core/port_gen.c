@@ -20732,166 +20732,131 @@ NT_BOSS uint8 Ridley_Func_103(uint16 k, uint16 j) {  // 0xA6D4F9
 void Ridley_Func_104_0(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA6D523
   Ridley_Func_104(k, j, 0, r18, r20);
 }
-void Ridley_Func_104(uint16 k, uint16 j, uint16 a, uint16 r18, uint16 r20) {  // 0xA6D526
-  int16 v4;
-  int16 v6;
-  int16 v8;
-  int16 v9;
-  int16 v11;
-  int16 ridley_var_C;
-  int16 v17;
-
-  uint16 R26 = a;
+/* MegaMetroid: ADC/SBC del 65816 (acarreo de entrada y de salida), para Ridley_Func_104..107 */
+static __attribute__((noinline)) uint16 RidleyCarry_Adc(uint16 a, uint16 b, int *c) { uint32 r = (uint32)a + b + *c; *c = r >> 16; return (uint16)r; }
+static __attribute__((noinline)) uint16 RidleyCarry_Sbc(uint16 a, uint16 b, int *c) { int32 r = (int32)a - b - !*c; *c = r >= 0; return (uint16)r; }
+void Ridley_Func_104(uint16 k, uint16 j, uint16 a, uint16 r18, uint16 r20) {  // 0xA6D526 (acarreo como el SNES)
   uint16 r24 = ((uint8)BB_A6(0xD61F + (j)));
   Ridley_Func_105(k, r18, r24, a);
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v4 = E->y_pos - r20;
-  if (v4) {
-    if (v4 >= 0) {
-      uint16 RegWord = SnesDivide(v4, r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      ridley_var_C = E->ai_var_C;
-      bool v14 = 0;
-      if (ridley_var_C >= 0) {
-        uint16 v15 = ridley_var_C - R26;
-        v15 -= 8;
-        uint16 v16 = r22;
-        ridley_var_C = v15 - v16;
-      }
-      v17 = ridley_var_C - r22;
-      if (sign16(v17 + 1280))
-        v17 = -1280;
-      E->ai_var_C = v17;
-    } else {
-      uint16 v5 = SnesDivide(r20 - E->y_pos, r24);
-      if (!v5)
-        v5 = 1;
-      uint16 r22 = v5;
-      v6 = E->ai_var_C;
-      bool v7 = 0;
-      if (v6 < 0) {
-        v8 = R26 + v6;
-        v8 += 8;
-        v9 = v8;
-        v6 = r22 + v9;
-      }
-      v11 = r22 + v6;
-      if (!sign16(v11 - 1280))
-        v11 = 1280;
-      E->ai_var_C = v11;
+  EnemyData *E = gEnemyData(k);
+  int16 dy = E->y_pos - r20;
+  if (!dy)
+    return;
+  if (dy >= 0) {
+    uint16 r22 = SnesDivide(dy, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->y_pos >= (uint16)r20;   /* el acarreo de SEC : SBC (sin signo) */
+    uint16 v = E->ai_var_C;
+    if ((int16)v >= 0) {
+      v -= a;
+      v = RidleyCarry_Sbc(v, 8, &c);
+      v = RidleyCarry_Sbc(v, r22, &c);
     }
+    v = RidleyCarry_Sbc(v, r22, &c);
+    E->ai_var_C = sign16(v + 1280) ? 0xFB00 : v;
+  } else {
+    uint16 r22 = SnesDivide(r20 - E->y_pos, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->y_pos >= (uint16)r20;
+    uint16 v = E->ai_var_C;
+    if ((int16)v < 0) {
+      v += a;
+      v = RidleyCarry_Adc(v, 8, &c);
+      v = RidleyCarry_Adc(v, r22, &c);
+    }
+    v = RidleyCarry_Adc(v, r22, &c);
+    E->ai_var_C = !sign16(v - 1280) ? 1280 : v;
   }
 }
-void Ridley_Func_105(uint16 k, uint16 r18, uint16 r24, uint16 r26) {  // 0xA6D5A9
-  int16 v2;
-  int16 v4;
-  int16 v6;
-  int16 v7;
-  int16 v9;
-  int16 ridley_var_B;
-  int16 v15;
-
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v2 = E->x_pos - r18;
-  if (v2) {
-    if (v2 >= 0) {
-      uint16 RegWord = SnesDivide(v2, r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      ridley_var_B = E->ai_var_B;
-      bool v12 = 0;
-      if (ridley_var_B >= 0) {
-        uint16 v13 = ridley_var_B - r26;
-        v13 -= 8;
-        uint16 v14 = r22;
-        ridley_var_B = v13 - v14;
-      }
-      v15 = ridley_var_B - r22;
-      if (sign16(v15 + 1280))
-        v15 = -1280;
-      E->ai_var_B = v15;
-    } else {
-      uint16 v3 = SnesDivide(r18 - E->x_pos, r24);
-      if (!v3)
-        v3 = 1;
-      uint16 r22 = v3;
-      v4 = E->ai_var_B;
-      if (v4 < 0) {
-        v6 = r26 + v4;
-        v6 += 8;
-        v7 = v6;
-        v4 = r22 + v7;
-      }
-      v9 = r22 + v4;
-      if (!sign16(v9 - 1280))
-        v9 = 1280;
-      E->ai_var_B = v9;
+void Ridley_Func_105(uint16 k, uint16 r18, uint16 r24, uint16 r26) {  // 0xA6D5A9 (acarreo como el SNES)
+  EnemyData *E = gEnemyData(k);
+  int16 dx = E->x_pos - r18;
+  if (!dx)
+    return;
+  if (dx >= 0) {
+    uint16 r22 = SnesDivide(dx, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->x_pos >= (uint16)r18;   /* el acarreo de SEC : SBC (sin signo) */
+    uint16 v = E->ai_var_B;
+    if ((int16)v >= 0) {
+      v -= r26;
+      v = RidleyCarry_Sbc(v, 8, &c);
+      v = RidleyCarry_Sbc(v, r22, &c);
     }
+    v = RidleyCarry_Sbc(v, r22, &c);
+    E->ai_var_B = sign16(v + 1280) ? 0xFB00 : v;
+  } else {
+    uint16 r22 = SnesDivide(r18 - E->x_pos, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->x_pos >= (uint16)r18;
+    uint16 v = E->ai_var_B;
+    if ((int16)v < 0) {
+      v += r26;
+      v = RidleyCarry_Adc(v, 8, &c);
+      v = RidleyCarry_Adc(v, r22, &c);
+    }
+    v = RidleyCarry_Adc(v, r22, &c);
+    E->ai_var_B = !sign16(v - 1280) ? 1280 : v;
   }
 }
-void Ridley_Func_106(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA6D62F
-  int16 v3;
-  int16 v5;
-  int16 v6;
-  int16 ridley_var_C;
-  int16 v9;
-
+void Ridley_Func_106(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA6D62F (acarreo como el SNES)
   uint16 r24 = ((uint8)BB_A6(0xD712 + (j)));
   Ridley_Func_107(k, r18, r24);
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v3 = E->y_pos - r20;
-  if (v3) {
-    if (v3 >= 0) {
-      uint16 RegWord = SnesDivide(v3, r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      ridley_var_C = E->ai_var_C;
-      if (ridley_var_C >= 0)
-        ridley_var_C = ridley_var_C - r22 - r22;
-      v9 = ridley_var_C - r22;
-      if (sign16(v9 + 1280))
-        v9 = -1280;
-      E->ai_var_C = v9;
-    } else {
-      uint16 v4 = SnesDivide(r20 - E->y_pos, r24);
-      if (!v4)
-        v4 = 1;
-      uint16 r22 = v4;
-      v5 = E->ai_var_C;
-      if (v5 < 0)
-        v5 += r22 + r22;
-      v6 = r22 + v5;
-      if (!sign16(v6 - 1280))
-        v6 = 1280;
-      E->ai_var_C = v6;
+  EnemyData *E = gEnemyData(k);
+  int16 dy = E->y_pos - r20;
+  if (!dy)
+    return;
+  if (dy >= 0) {
+    uint16 r22 = SnesDivide(dy, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->y_pos >= (uint16)r20;   /* el acarreo de SEC : SBC (sin signo) */
+    uint16 v = E->ai_var_C;
+    if ((int16)v >= 0) {
+      v = RidleyCarry_Sbc(v, r22, &c);
+      v = RidleyCarry_Sbc(v, r22, &c);
     }
+    v = RidleyCarry_Sbc(v, r22, &c);
+    E->ai_var_C = sign16(v + 1280) ? 0xFB00 : v;
+  } else {
+    uint16 r22 = SnesDivide(r20 - E->y_pos, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->y_pos >= (uint16)r20;
+    uint16 v = E->ai_var_C;
+    if ((int16)v < 0) {
+      v = RidleyCarry_Adc(v, r22, &c);
+      v = RidleyCarry_Adc(v, r22, &c);
+    }
+    v = RidleyCarry_Adc(v, r22, &c);
+    E->ai_var_C = !sign16(v - 1280) ? 1280 : v;
   }
 }
-void Ridley_Func_107(uint16 k, uint16 r18, uint16 r24) {  // 0xA6D6A6
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  int16 v2 = E->x_pos - r18;
-  if (!v2)
+void Ridley_Func_107(uint16 k, uint16 r18, uint16 r24) {  // 0xA6D6A6 (acarreo como el SNES)
+  EnemyData *E = gEnemyData(k);
+  int16 dx = E->x_pos - r18;
+  if (!dx)
     return;
-  if (v2 >= 0) {
-    uint16 RegWord = SnesDivide(v2, r24);
-    uint16 r22 = RegWord = RegWord ? RegWord : 1;
-    int16 s = E->ai_var_B;
-    if (s >= 0)
-      s -= 2 * RegWord;
-    s -= RegWord;
-    E->ai_var_B = sign16(s + 1280) ? -1280 : s;
+  if (dx >= 0) {
+    uint16 r22 = SnesDivide(dx, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->x_pos >= (uint16)r18;   /* el acarreo de SEC : SBC (sin signo) */
+    uint16 v = E->ai_var_B;
+    if ((int16)v >= 0) {
+      v = RidleyCarry_Sbc(v, r22, &c);
+      v = RidleyCarry_Sbc(v, r22, &c);
+    }
+    v = RidleyCarry_Sbc(v, r22, &c);
+    E->ai_var_B = sign16(v + 1280) ? 0xFB00 : v;
   } else {
-    uint16 v3 = SnesDivide(r18 - E->x_pos, r24);
-    uint16 r22 = v3 ? v3 : 1;
-    int16 s = E->ai_var_B;
-    if (s < 0)
-      s += 2 * r22;
-    s += r22;
-    E->ai_var_B = !sign16(s - 1280) ? 1280 : s;
+    uint16 r22 = SnesDivide(r18 - E->x_pos, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->x_pos >= (uint16)r18;
+    uint16 v = E->ai_var_B;
+    if ((int16)v < 0) {
+      v = RidleyCarry_Adc(v, r22, &c);
+      v = RidleyCarry_Adc(v, r22, &c);
+    }
+    v = RidleyCarry_Adc(v, r22, &c);
+    E->ai_var_B = !sign16(v - 1280) ? 1280 : v;
   }
 }
 void Ridley_Func_111(uint16 r18, uint16 r20, uint16 r22) {  // 0xA6D800

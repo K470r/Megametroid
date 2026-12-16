@@ -418,6 +418,9 @@ def main():
     for old_, new_ in POST_PATCHES:
         assert text.count(old_) == 1, 'port.py: POST_PATCHES no encuentra ' + old_[:60]
         text = text.replace(old_, new_)
+    # Ridley_Func_104..107: con el acarreo encadenado del SNES (ridley_carry.py; hlref lleva lo mismo)
+    import ridley_carry
+    text = ridley_carry.replace_funcs(text, 'port')
     # *(uint16 *)scrolls (7E:CD20: las pantallas 0 y 1 de la sala): en el 68000 la palabra va al revés que en el SNES;
     # como palabra de la RAM del SNES (Mother Brain y el bebé: $A9:8829, $A9:EFE6...)
     text = re.sub(r'\*\(uint16 \*\)scrolls \|= ([^;]+);', r'nt_ram_set_w(0xCD20, nt_ram_w(0xCD20) | (uint16)(\1));', text)

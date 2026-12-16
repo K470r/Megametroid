@@ -37,5 +37,11 @@ Con todo eso quedaban 90 cuadros distintos de 221000 (Mother Brain 1 cuadro adel
   ```
   (~90 s). Con 64 bits no carga la ROM: el código de 1.43 trunca punteros.
 
+- **Cajas de mensaje en mksync10.py:** el cuadro que abre la caja (el que toma el objeto) corre la lógica con la
+  entrada real del mando; después 373 cuadros sin entrada (13 abrir + 360 espera), las teclas y 13 al cerrar. Antes
+  ese cuadro iba sin entrada y en la sala de la bola (9E9F) Samus no la tomaba (le faltaba L).
+- `cmp.py q.tr s10.bin nfull5.bin [desde hasta]`: comparación hl/SNES con la traza nueva (nfull5 = nfull4 + a1c, 9c2).
+  Con lo anterior hl sigue al SNES hasta el cuadro hl 36341 (SNES 40053).
+
 ## Pendiente
 - hltas (decomp anclado al TAS) y rehacer los arreglos 2..8.

@@ -21,11 +21,11 @@ while s<n-1:
 out=bytearray(); k=0
 skip=set()
 for s in range(1,n-1):
-  if s in box:   # caja del decomp: 13 (abrir) + 360 (espera) cuadros sin entrada, la tecla, 13 (cerrar)
+  if s in box:   # caja del decomp: el cuadro que la abre (con su entrada), 13 (abrir) + 360 (espera) cuadros sin entrada, la tecla, 13 (cerrar)
     t=box[s]; pre=R[s-1]
     m=0
     while R[t+m+1][9]==R[t+m][9]: m+=1   # cuadros sin lag esperando la tecla (leen el mando)
-    keys=[0]*373+[dec(R[t+j][10]) for j in range(m)]+[0]*13
+    keys=[dec(R[s-1][10])]+[0]*373+[dec(R[t+j][10]) for j in range(m)]+[0]*13
     for key in keys:
       out+=struct.pack('<12H',key,8,pre[1],0,0xB0C5,s&0xFFFF,0,0,0,pre[3],pre[3],E44[s-1])
     u=t+m

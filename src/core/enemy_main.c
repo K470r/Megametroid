@@ -121,7 +121,9 @@ void CallEnemyAi(uint8 bank, uint16 f) {
   case 0xA6DF8A: Ridley_Shot(); return;
   case 0xA6DFB2: Ridley_Powerbomb(); return;
   case 0xA6DF59: NormalEnemyTouchAiSkipDeathAnim(); return;      // sub_A6DF59 (cajas de Ridley)
-  case 0xA2804C: case 0xA2800F: case 0xA28041: return;           // nullsubs del banco $A2
+  case 0xA2804C: return;                                          // nullsub_170_A2 ($A2:800F es la reacción al
+                                                                   // gancho y $A2:8041 Enemy_NormalFrozenAI_A2: los
+                                                                   // enemigos congelados de $A2 no se descongelaban)
   case 0xA2A644: GunshipTop_Init(); return;
   case 0xA2A6D2: GunshipBottom_Init(); return;
   case 0xA2A759: GunshipTop_Main(); return;

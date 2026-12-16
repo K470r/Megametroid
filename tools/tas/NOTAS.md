@@ -130,7 +130,21 @@ Errores encontrados y arreglados:
    (Enemy_NormalPowerBombAI_XX): la bomba de poder no dañaba a esos enemigos (aviso "IA de enemigo sin portar").
    Con los tres, la Genesis sigue a hl hasta la entrada ~101300 (hl 109249, sala A0D2).
 
+4. **RNG tras las puertas**: la puerta de la Genesis dura distinto y el RNG avanza cada cuadro de puerta, así que
+   lo que sueltan los enemigos cambiaba (sala A0D2). Las anclas llevan ahora el RNG de hl (`k rng` por línea, tres
+   palabras en TEST_ANCHORS). `RNGLOG=1 gen_cmp.py ram ...` muestra quién llamó a Random (md_rng_log, solo TEST).
+5. **`jp -= n` en xlate.py**: el puntero de instrucciones avanza en bytes, `jp -= 3` (palabras) se traducía como 3
+   bytes; ahora 2n (MaridiaSnail_Instr_5 leía una instrucción impar en D5A7).
+6. **Enemigos $A2 congelados nunca se descongelaban** (sala 99F9, Bouncing Goofball): el `CallEnemyAi` a mano trataba
+   $A2:800F (reacción al garfio) y $A2:8041 (Enemy_NormalFrozenAI_A2) como nullsubs. Solo $A2:804C lo es.
+7. **Intro colgada según la posición del código** (no del TAS, salió en la regresión): el bucle de carga de grupos
+   de intro_vblank releía `G->nseg` desde la ventana 7 tras cada DMA y podía leer basura; ahora se lee una vez.
+
+Resultado: la Genesis sigue a hl por todo el TAS hasta los créditos (estado $27 en la entrada 211445, sala 91F8).
+De 206612 entradas comparadas, 120 distintas: 97 son cuadros de lag de hl y 23 cuadros sueltos (pose o x un cuadro
+corrido) que se igualan en el siguiente. La lógica coincide.
+
 ## Pendiente (Genesis contra hl)
-- Seguir desde la entrada 101308 (sala A0D2) con `ram` y bisección.
+- A0D2: wrecked_ship_robot_palanim_timer distinto (0x35 contra 0x15), cosmético.
 - Comparar imágenes en puntos clave (pares SNES|Genesis por sala y jefe) y juntar los avisos nt_unimpl por sala.
 - Mother Brain duplicado detrás de los fondos, corrido a la derecha; colores de lo que sueltan los enemigos.

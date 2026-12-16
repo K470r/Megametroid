@@ -85,13 +85,16 @@ static u16 test_rle_next(void) {
 /* TEST_ANCHORS (el TAS): las puertas de hl duran distinto (su SPC). Después de la lógica de cada cuadro: si la puerta
    n terminó en este cuadro (11 -> 8), su entrada (test_pos - 1) tiene que ser la del cuadro en que terminó la de hl
    (kTestAnchors[n]); si no, la entrada sigue desde ahí (si la puerta de la Genesis fue más larga, vuelve a la foto del
-   principio de la puerta) y los pokes desde ese cuadro (el RNG del SNES al entrar a la sala) se aplican otra vez */
+   principio de la puerta) y los pokes desde ese cuadro (el RNG del SNES al entrar a la sala) se aplican otra vez; el
+   RNG queda como el de hl al terminar ese cuadro (avanza en cada cuadro de la puerta) */
 static void md_test_anchor(void) {
   extern u16 game_state;
-  extern const u32 kTestAnchors[], kTestAnchorN; static u32 an, ck_pos; static u16 ck_i, ck_left, prev_st;
+  extern const u16 kTestAnchors[]; extern const u32 kTestAnchorN; extern u16 random_number;
+  static u32 an, ck_pos; static u16 ck_i, ck_left, prev_st;
   if (game_state == 11 && prev_st != 11) { ck_pos = test_pos; ck_i = test_rle_i; ck_left = test_rle_left; }
   if (game_state == 8 && prev_st == 11 && an < kTestAnchorN) {
-    u32 to = (((u32)TRD(((const u16 *)kTestAnchors)[2 * an]) << 16) | TRD(((const u16 *)kTestAnchors)[2 * an + 1])) + 1;
+    u32 to = (((u32)TRD(kTestAnchors[3 * an]) << 16) | TRD(kTestAnchors[3 * an + 1])) + 1;
+    random_number = TRD(kTestAnchors[3 * an + 2]);   /* (el RNG avanza en cada cuadro de la puerta: el de hl al terminarla) */
     an++;
     if (to < test_pos && to >= ck_pos) { test_pos = ck_pos; test_rle_i = ck_i; test_rle_left = ck_left; }
     while (test_pos < to && test_pos < kTestInputLen) test_rle_next();
@@ -415,7 +418,7 @@ static u16 play_game(u16 mode) {
       md_test_snap[3] = samus_x_pos; md_test_snap[4] = samus_y_pos; md_test_snap[5] = random_number;
       md_test_snap[6] = samus_health;
       md_test_done = test_pos;                    /* (gen_cmp.py: el estado al terminar la lógica de la entrada test_pos - 1) */
-      if (md_test_halt_pos && md_test_done >= md_test_halt_pos) md_test_halt(); }   /* (gen_cmp.py ram: la RAM ahí) */
+      if (md_test_halt_pos && md_test_done >= md_test_halt_pos && game_state == 8) md_test_halt(); }   /* (gen_cmp.py ram: la RAM ahí) */
 #endif
     u32 t1 = now_lines();
     { extern uint16_t game_state;                 /* fin de juego: 31 = YES en Ceres, 0xFFFF = NO; 2 = las opciones */

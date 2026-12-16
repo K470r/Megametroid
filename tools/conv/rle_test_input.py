@@ -28,7 +28,8 @@ if len(sys.argv) > 4 and sys.argv[4]:
     for l in open(sys.argv[4]):
         f, a, v = l.split()
         pokes.append((int(f), int(a, 16), int(v, 16)))
-anchors = [int(l) for l in open(sys.argv[5])] if len(sys.argv) > 5 and sys.argv[5] else []   # (TEST_ANCHORS: md_main.c)
+# (TEST_ANCHORS: md_main.c) "entrada rng": el fin de una puerta de hl y su RNG al terminar ese cuadro
+anchors = [tuple(int(x, 0) for x in l.split()) for l in open(sys.argv[5])] if len(sys.argv) > 5 and sys.argv[5] else []
 with open(sys.argv[2], 'w') as o:
     # (con página, el largo y los cuadros de los pokes en 32 bits: el TAS pasa de 65535 cuadros; md_main.c)
     W = '.long' if page else '.word'
@@ -41,8 +42,8 @@ with open(sys.argv[2], 'w') as o:
         o.write('    .section .bank%s,"a"\n    .align 2\n' % page)
     if anchors:
         o.write("    .global kTestAnchors\nkTestAnchors:\n")
-        for a in anchors:
-            o.write("    .long %d\n" % a)
+        for a, r in anchors:
+            o.write("    .word %d,%d,0x%04X\n" % (a >> 16, a & 0xFFFF, r))
     if pokes:
         o.write("    .global kTestPokes\nkTestPokes:\n")
         for f, a, v in pokes:

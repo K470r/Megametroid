@@ -70,7 +70,7 @@ def build(hram, rin, rpk, rtr, S, work):
         with open(an, 'w') as o:
             for f in range(S, len(H)):
                 if H[f][0] == 8 and H[f - 1][0] == 11:
-                    o.write('%d\n' % (f - S))   # (la entrada del primer cuadro del estado 8)
+                    o.write('%d %d\n' % (f - S, H[f][5]))   # (la entrada del primer cuadro del estado 8 y el RNG ahí)
         r = subprocess.run('. work/inputs/env.sh; make TEST=1 TEST_PAGE=25 TEST_POKES=%s TEST_ANCHORS=%s rom' % (pk, an), shell=True,
                            cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
@@ -181,6 +181,20 @@ def ram(work, k, hram, *only):
     h = open(hram, 'rb').read()
     done = struct.unpack_from('<H', g, s['md_test_done'])[0] << 16 | struct.unpack_from('<H', g, s['md_test_done'] + 2)[0]
     print('genesis detenida en done=%d (pedido %d)' % (done, k + 1))
+    if 'md_rng_log' in s and os.environ.get('RNGLOG'):   # quién llamó al RNG (las últimas 32 veces, la última abajo)
+        full = {}
+        for l in open(os.path.join(work, 'tas.sym')):
+            p = l.split()
+            if len(p) == 3 and p[1] in 'tTwW':
+                full[int(p[0], 16)] = p[2]
+        addrs = sorted(full)
+        import bisect
+        n = struct.unpack_from('<H', g, s['md_rng_n'])[0]
+        for i in range(max(0, n - 32), n):
+            o = s['md_rng_log'] + 4 * (i & 31)
+            ra = struct.unpack_from('<H', g, o)[0] << 16 | struct.unpack_from('<H', g, o + 2)[0]
+            j = bisect.bisect_right(addrs, ra) - 1
+            print('  rng %5d  %06X %s+%X' % (i, ra, full[addrs[j]] if j >= 0 else '?', ra - addrs[j] if j >= 0 else 0))
     # (los arreglos grandes fuera de vars_map.c: palabras del SNES; en enemy_data el byte de banco y field_2F de la
     # palabra 0x2E quedan al revés en la Genesis)
     gap = (0x8AC0, 0x9000)

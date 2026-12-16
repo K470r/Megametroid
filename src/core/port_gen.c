@@ -13744,7 +13744,7 @@ uint16 MaridiaSnail_Instr_3(uint16 k, uint16 jp) {  // 0xA3CC5F
 }
 uint16 MaridiaSnail_Instr_5(uint16 k, uint16 jp) {  // 0xA3CC78
   if (ERAM(0x7810 + (k)) == 2 || (NextRandom() & 1) != 0)
-    jp -= 3;
+    jp -= 6;
   return jp;
 }
 void MaridiaSnail_Func_1(uint16 k) {  // 0xA3CC92

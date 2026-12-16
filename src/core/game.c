@@ -32,7 +32,14 @@ uint16 nt_fade_count;
 
 static inline uint16 swap16(uint16 v) { return (uint16)(v << 8 | v >> 8); }
 
+#ifdef MD_TEST_PAGE
+volatile uint32 md_rng_log[32];                 /* (gen_cmp.py: quién llamó al RNG, las últimas 32 veces) */
+volatile uint16 md_rng_n;
+#endif
 uint16 NextRandom(void) {  // 0x808111
+#ifdef MD_TEST_PAGE
+  md_rng_log[md_rng_n++ & 31] = (uint32)__builtin_return_address(0);
+#endif
   uint16 RegWord = LO8(random_number) * 5;
   uint8 Reg = HI8(random_number) * 5;
   int carry = HI8(RegWord) + Reg + 1;

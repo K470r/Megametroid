@@ -31,3 +31,69 @@ old = '    PpuDrawBackground_mode7(ppu, y, sub, 0x5000);'
 assert old in s, 'no encuentro el dibujo del modo 7 (camino rápido)'
 s = s.replace(old, '    if (!g_hl_nom7) PpuDrawBackground_mode7(ppu, y, sub, 0x5000);')
 p.write_text('int g_hl_nom7;\n' + s)
+# Ridley_Func_104..107 con el acarreo encadenado del SNES (tools/port/ridley_carry.py; la Genesis lleva lo mismo)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'port'))
+import ridley_carry
+p = dst / 'sm_a6.c'
+p.write_text(ridley_carry.replace_funcs(p.read_text(), 'decomp'))
+# $A9:F46B y $A9:F4E6 (el bebé metroide) con el acarreo del SNES (tools/port/shitroid_carry.py; la Genesis lleva lo mismo)
+import shitroid_carry
+p = dst / 'sm_a9.c'
+p.write_text(shitroid_carry.replace_funcs(p.read_text(), 'decomp'))
+# RestorePpuForMessageBox ($85:861A) termina en el SNES con JSL $8884B9 (objetos HDMA) y JSL $8289EF (efectos de
+# sonido): el decomp no los tiene (la lava de Norfair y su RNG quedan un paso atrás después de cada caja; la Genesis,
+# src/core/msgbox.c, lleva lo mismo)
+p = dst / 'sm_85.c'
+s = p.read_text()
+old = '''  WriteReg(CGDATA, HIBYTE(palette_buffer[26]));
+}
+'''
+i = s.index('static void RestorePpuForMessageBox(void) {')
+j = s.index(old, i)
+s = s[:j] + '''  WriteReg(CGDATA, HIBYTE(palette_buffer[26]));
+  HdmaObjectHandler();   /* MegaMetroid: $85:8692 */
+  HandleSoundEffects();
+}
+''' + s[j + len(old):]
+p.write_text(s)
+# HandleMessageBoxInteraction ($85:846D): pasados los 360 cuadros, el SNES ($85:84A7) espera en un bucle sin NMI a que
+# el registro crudo del mando ($4218/$4219) no sea cero y cierra en ese mismo cuadro; no lee las pulsaciones del juego
+# (joypad1_newkeys/lastkeys quedan como estaban). El decomp esperaba una pulsación nueva un cuadro después.
+# (src/core/msgbox.c lleva lo mismo)
+p = dst / 'sm_85.c'
+s = p.read_text()
+old = '''    do {
+      COROUTINE_AWAIT(3, WaitForNMI_NoUpdate_Async());
+      ReadJoypadInputs();
+    } while ((bug_fix_counter < 1 ? joypad1_newkeys : joypad1_lastkeys) == 0);'''
+assert old in s, 'no encuentro la espera de la tecla de la caja de mensaje'
+s = s.replace(old, '''    while (ReadRegWord(JOY1L) == 0)   /* MegaMetroid: $85:84A7 */
+      COROUTINE_AWAIT(3, WaitForNMI_NoUpdate_Async());''')
+p.write_text(s)
+# ProcessEnemyPowerBombInteraction ($A0:A306): el SNES guarda el radio en $12 (ancho) y $14 (alto) y los vuelve a
+# leer con cada enemigo; EnemyDeathAnimation/RinkasDeathAnimation dejan en $12 el bit de reaparecer del enemigo
+# muerto (0 casi siempre), así que tras matar a uno los demás de ese cuadro ya no entran (uno por cuadro). El alto
+# es LSR : ADC $12 : LSR, con el acarreo del primer LSR. (src/core/enemy_main.c y port_gen.c llevan lo mismo)
+p = dst / 'sm_a0.c'
+s = p.read_text()
+old = '''  uint16 rx = HIBYTE(power_bomb_explosion_radius);
+  uint16 ry = (rx + (rx >> 1)) >> 1;
+  for(int i = 0x7c0; rx && i >= 0; i -= 0x40) {'''
+assert old in s, 'no encuentro el radio de la bomba de poder'
+s = s.replace(old, '''  uint16 rx = HIBYTE(power_bomb_explosion_radius);
+  uint16 ry = (rx + (rx >> 1) + (rx & 1)) >> 1;   /* MegaMetroid: el acarreo del LSR entra en el ADC */
+  if (!rx) return;
+  for(int i = 0x7c0; i >= 0; i -= 0x40) {''')
+old = '''      CallEnemyAi(E->bank << 16 | func);
+      E->properties |= 0x800;'''
+assert old in s, 'no encuentro la llamada de la bomba de poder'
+s = s.replace(old, '''      mm_dp12 = rx;
+      CallEnemyAi(E->bank << 16 | func);
+      rx = mm_dp12;   /* MegaMetroid: $12 pisado por la muerte del enemigo */
+      E->properties |= 0x800;''')
+old = 'void ProcessEnemyPowerBombInteraction(void) {'
+s = s.replace(old, 'static uint16 mm_dp12;   /* MegaMetroid: $12 */\n' + old)
+n = s.count('  uint16 r18 = E->properties & 0x4000;\n')
+assert n >= 2, 'no encuentro las muertes de los enemigos'
+s = s.replace('  uint16 r18 = E->properties & 0x4000;\n', '  uint16 r18 = E->properties & 0x4000;\n  mm_dp12 = r18;\n')
+p.write_text(s)

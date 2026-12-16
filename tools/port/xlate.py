@@ -821,7 +821,10 @@ class Xlate:
         # duplicar (jp[1] leía jp + 4: Draygon_Instr_21 tomaba la velocidad de Spore Spawn de la palabra siguiente)
         b = re.sub(r'\bjp \+ (\d+)\b', lambda m: '(uint16)(jp + %d)' % (2 * int(m.group(1))), b)
         b = re.sub(r'\bjp\[(\d+)\]', lambda m: '%s((uint16)(jp + %d))' % (iw, 2 * int(m.group(1))), b)
-        if re.search(r'\bjp\[|\(uint8 \*\)jp|\(uint8\*\)jp|INSTR_ADDR_TO_PTR|\bjp - ', b):
+        # jp -= n / jp += n: también en palabras (MaridiaSnail_Instr_5 $A3:CC78 volvía 3 bytes y no 3 palabras: el
+        # caracol quedaba en una dirección impar, leía basura y no llamaba al RNG)
+        b = re.sub(r'\bjp ([-+])= (\d+);', lambda m: 'jp %s= %d;' % (m.group(1), 2 * int(m.group(2))), b)
+        if re.search(r'\bjp\[|\(uint8 \*\)jp|\(uint8\*\)jp|INSTR_ADDR_TO_PTR|\bjp - |\bjp(?:\+\+|--)|(?:\+\+|--)jp\b', b):
             self.todo.append('%s: uso de jp que no sé traducir' % name)
         return b
 

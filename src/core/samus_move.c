@@ -1219,9 +1219,10 @@ done:
   input_to_pose_calc = 0;
 }
 
-uint8 Samus_MoveY_Simple_(void) {  // 0x90A61E
-  if (samus_y_dir != 1)
+uint8 Samus_MoveY_Simple_(void) {  // 0x9092C7 (como el decomp: con cualquier dirección vertical, no solo hacia arriba)
+  if (!samus_y_dir)
     return 0;
+  Samus_CheckStartFalling();
   Samus_MoveY_WithSpeedCalc();
   return 1;
 }

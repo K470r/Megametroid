@@ -37,3 +37,9 @@ res/private/
 host/savetest
 host/check_cov
 host/zcover_cov
+# TAS: solo la película de referencia (tools/tas/cpadolf-supermetroid-100.smv, solo entrada del mando, sin nada de la
+# ROM) va al repo; las trazas y volcados que salen de correrla, no
+*.smv
+*.smv.*
+!tools/tas/cpadolf-supermetroid-100.smv
+tools/tas/out/

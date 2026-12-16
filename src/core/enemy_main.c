@@ -121,7 +121,9 @@ void CallEnemyAi(uint8 bank, uint16 f) {
   case 0xA6DF8A: Ridley_Shot(); return;
   case 0xA6DFB2: Ridley_Powerbomb(); return;
   case 0xA6DF59: NormalEnemyTouchAiSkipDeathAnim(); return;      // sub_A6DF59 (cajas de Ridley)
-  case 0xA2804C: case 0xA2800F: case 0xA28041: return;           // nullsubs del banco $A2
+  case 0xA2804C: return;                                          // nullsub_170_A2 ($A2:800F es la reacción al
+                                                                   // gancho y $A2:8041 Enemy_NormalFrozenAI_A2: los
+                                                                   // enemigos congelados de $A2 no se descongelaban)
   case 0xA2A644: GunshipTop_Init(); return;
   case 0xA2A6D2: GunshipBottom_Init(); return;
   case 0xA2A759: GunshipTop_Main(); return;
@@ -1184,8 +1186,9 @@ void EprojProjCollDet(void) {  // 0xA0996C
 void ProcessEnemyPowerBombInteraction(void) {  // 0xA0A306
   enemy_processing_stage = 5;
   uint16 rx = HI8(power_bomb_explosion_radius);
-  uint16 ry = (rx + (rx >> 1)) >> 1;
-  for (int i = 0x7c0; rx && i >= 0; i -= 0x40) {
+  uint16 ry = (rx + (rx >> 1) + (rx & 1)) >> 1;   /* $A0:A31A: el acarreo del LSR entra en el ADC */
+  if (!rx) return;
+  for (int i = 0x7c0; i >= 0; i -= 0x40) {
     EnemyData *E = gEnemyData(i);
     if (E->invincibility_timer || !E->enemy_ptr || E->enemy_ptr == 0xDAFF)
       continue;
@@ -1195,6 +1198,13 @@ void ProcessEnemyPowerBombInteraction(void) {  // 0xA0A306
     if (abs16(power_bomb_explosion_x_pos - E->x_pos) < rx && abs16(power_bomb_explosion_y_pos - E->y_pos) < ry) {
       cur_enemy_index = i;
       CallEnemyAi(E->bank, ED->powerbomb_reaction ? ED->powerbomb_reaction : 0x8037);   // Enemy_NormalPowerBombAI_XX
+      /* el SNES relee $12, que la muerte del enemigo pisa (EnemyDeathAnimation/RinkasDeathAnimation, $A0:A3AF: el
+         bit $4000 de las propiedades; el enemigo queda en 0 o en $DAFF): uno por cuadro. (Sin variable nueva: la
+         RAM está llena) */
+      if (!E->enemy_ptr)
+        rx = 0;
+      else if (E->enemy_ptr == 0xDAFF)
+        rx = 0x4000;
       E->properties |= 0x800;
     }
   }

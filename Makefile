@@ -48,6 +48,15 @@ FL := -m68000 -fdisable-tree-bswap $(OPT) -fomit-frame-pointer -ffreestanding -f
 ifneq ($(TEST),)
 FL += -DMD_TEST_INPUT
 endif
+ifneq ($(TEST_PAGE),)
+FL += -DMD_TEST_PAGE=$(TEST_PAGE)
+endif
+ifneq ($(TEST_POKES),)
+FL += -DMD_TEST_POKE_TABLE
+endif
+ifneq ($(TEST_ANCHORS),)
+FL += -DMD_TEST_ANCHORS
+endif
 ifneq ($(TEST_INTRO),)
 FL += -DMD_TEST_INTRO
 endif
@@ -145,7 +154,7 @@ $(OBJ)/front_%_s.o: $(GEN)/front/%.s $(FLAGS_STAMP)
 	cd $(GEN) && $(CC) -m68000 -c front/$*.s -o $@
 # los .s de res/gen/md hacen .incbin con rutas relativas a esa carpeta
 $(OBJ)/test_input.o: $(GEN)/test_input.s $(FLAGS_STAMP)
-	python3 $(ROOT)/tools/conv/rle_test_input.py $< $(OBJ)/test_input_rle.s
+	python3 $(ROOT)/tools/conv/rle_test_input.py $< $(OBJ)/test_input_rle.s "$(TEST_PAGE)" "$(TEST_POKES)" "$(TEST_ANCHORS)"
 	$(CC) -m68000 -c $(OBJ)/test_input_rle.s -o $@
 # (el blob del estado inicial incluye los .bin de mkinit: se rearma si cambian)
 $(OBJ)/init_blob.o: $(GEN)/init_state.bin $(GEN)/init_state_intro.bin

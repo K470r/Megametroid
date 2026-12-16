@@ -1623,8 +1623,11 @@ static void frz_reset(void) {
 void zebes_frz_reset(void) { frz_reset(); }   /* md_engine.c: la caja de mensaje usó las filas del Window */
 /* (con la página ZEBES_FRZ_PAGE puesta) primer tile de la VRAM del congelado n, o 0 si no hay lugar */
 /* por cuadro (frz_stream): lugar de cada entrada por número (n & 63), para no recorrer el depósito en cada dibujo
-   (cinematic_text_tilemap + 2880..3007: libre en esas salas, entre kq_dst y las tablas del depósito) */
-#define frz_hc ((uint8 *)cinematic_text_tilemap + 2880)
+   (cinematic_text_tilemap + 2880..3007: libre en esas salas, entre kq_dst y las tablas del depósito. En la de Mother
+   Brain ahí va lo que el rayo arco iris guarda del plano B (md_rbeam.c, 2528-3193): + 3840..3967, después de lq_tab;
+   CP_SBUF llega hasta ahí solo con el cadáver, cuando ya no hay Rinkas que congelar) */
+#define FRZ_HC_OFF(r) ((r) == 0xDD58 ? 3840 : 2880)
+#define frz_hc ((uint8 *)cinematic_text_tilemap + FRZ_HC_OFF(room_ptr))
 /* por cuadro (frz_stream): los registros de cada congelado puesto, copiados a la zona del jefe (md.h) con el tile de
    su lugar ya sumado, en FRZ_REC palabras por lugar desde su cabeza: zfrz_put los dibuja sin cambiar a la página del
    depósito. 0xFFFF: no entra (más de 8 sprites por lugar de 8 tiles: 7 congelados de 1321), por la página. */
@@ -1915,8 +1918,11 @@ __asm__(
   "    movea.w %d1,%a2\n"                     /* x */
   "    moveq #127,%d2\n"
   "    and.w %d0,%d2\n"
-  "    lea cinematic_text_tilemap+2880,%a0\n" /* frz_hc */
-  "    moveq #0,%d3\n"
+  "    lea cinematic_text_tilemap+2880,%a0\n" /* frz_hc (FRZ_HC_OFF) */
+  "    cmpi.w #0xDD58,room_ptr\n"
+  "    bne.s 1f\n"
+  "    lea 960(%a0),%a0\n"
+  "1:  moveq #0,%d3\n"
   "    move.b (%a0,%d2.w),%d3\n"              /* c */
   "    cmp.b frz_ns,%d3\n"
   "    bcc 8f\n"

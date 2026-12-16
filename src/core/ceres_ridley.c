@@ -170,116 +170,9 @@ static void Ridley_Func_117(void) {  // 0xA6D9FD
 }
 
 /* ------------------------------------------------------------------ vuelo */
-static const uint8 g_byte_A6D61F[16] = { 0x10, 0xf, 0xe, 0xd, 0xc, 0xb, 0xa, 9, 8, 7, 6, 5, 4, 3, 2, 1 };
-static const uint8 g_byte_A6D712[16] = { 0x10, 0xf, 0xe, 0xd, 0xc, 0xb, 0xa, 9, 8, 7, 6, 5, 4, 3, 2, 1 };
-
-static void Ridley_Func_105(uint16 r18, uint16 r24, uint16 r26) {  // 0xA6D5A9 (enemigo 0)
-  EnemyData *E = gEnemyData(0);
-  int16 v2 = E->x_pos - r18;
-  if (!v2)
-    return;
-  if (v2 >= 0) {
-    uint16 r22 = SnesDivideN(v2, r24);
-    if (!r22) r22 = 1;
-    int16 b = E->ai_var_B;
-    if (b >= 0)
-      b = (uint16)(b - r26 - 8 - r22);
-    int16 v15 = b - r22;
-    if (sign16(v15 + 1280)) v15 = -1280;
-    E->ai_var_B = v15;
-  } else {
-    uint16 r22 = SnesDivideN(r18 - E->x_pos, r24);
-    if (!r22) r22 = 1;
-    int16 b = E->ai_var_B;
-    if (b < 0)
-      b = (uint16)(r26 + b + 8 + r22);
-    int16 v9 = r22 + b;
-    if (!sign16(v9 - 1280)) v9 = 1280;
-    E->ai_var_B = v9;
-  }
-}
-
-static void Ridley_Func_104(uint16 j, uint16 a, uint16 r18, uint16 r20) {  // 0xA6D526 (enemigo 0)
-  uint16 R26 = a;
-  uint16 r24 = g_byte_A6D61F[j];
-  Ridley_Func_105(r18, r24, a);
-  EnemyData *E = gEnemyData(0);
-  int16 v4 = E->y_pos - r20;
-  if (!v4)
-    return;
-  if (v4 >= 0) {
-    uint16 r22 = SnesDivideN(v4, r24);
-    if (!r22) r22 = 1;
-    int16 c = E->ai_var_C;
-    if (c >= 0)
-      c = (uint16)(c - R26 - 8 - r22);
-    int16 v17 = c - r22;
-    if (sign16(v17 + 1280)) v17 = -1280;
-    E->ai_var_C = v17;
-  } else {
-    uint16 r22 = SnesDivideN(r20 - E->y_pos, r24);
-    if (!r22) r22 = 1;
-    int16 c = E->ai_var_C;
-    if (c < 0)
-      c = (uint16)(R26 + c + 8 + r22);
-    int16 v11 = r22 + c;
-    if (!sign16(v11 - 1280)) v11 = 1280;
-    E->ai_var_C = v11;
-  }
-}
-static void Ridley_Func_104_0(uint16 j, uint16 r18, uint16 r20) { Ridley_Func_104(j, 0, r18, r20); }  // 0xA6D523
-
-static void Ridley_Func_107(uint16 r18, uint16 r24) {  // 0xA6D6A6 (enemigo 0)
-  EnemyData *E = gEnemyData(0);
-  int16 v2 = E->x_pos - r18;
-  if (!v2)
-    return;
-  if (v2 >= 0) {
-    uint16 q = SnesDivideN(v2, r24);
-    if (!q) q = 1;
-    int16 s = E->ai_var_B;
-    if (s >= 0)
-      s -= 2 * q;
-    s -= q;
-    E->ai_var_B = sign16(s + 1280) ? -1280 : s;
-  } else {
-    uint16 q = SnesDivideN(r18 - E->x_pos, r24);
-    if (!q) q = 1;
-    int16 s = E->ai_var_B;
-    if (s < 0)
-      s += 2 * q;
-    s += q;
-    E->ai_var_B = !sign16(s - 1280) ? 1280 : s;
-  }
-}
-
-static void Ridley_Func_106(uint16 j, uint16 r18, uint16 r20) {  // 0xA6D62F (enemigo 0)
-  uint16 r24 = g_byte_A6D712[j];
-  Ridley_Func_107(r18, r24);
-  EnemyData *E = gEnemyData(0);
-  int16 v3 = E->y_pos - r20;
-  if (!v3)
-    return;
-  if (v3 >= 0) {
-    uint16 r22 = SnesDivideN(v3, r24);
-    if (!r22) r22 = 1;
-    int16 c = E->ai_var_C;
-    if (c >= 0)
-      c = c - r22 - r22;
-    int16 v9 = c - r22;
-    if (sign16(v9 + 1280)) v9 = -1280;
-    E->ai_var_C = v9;
-  } else {
-    uint16 r22 = SnesDivideN(r20 - E->y_pos, r24);
-    if (!r22) r22 = 1;
-    int16 c = E->ai_var_C;
-    if (c < 0)
-      c += r22 + r22;
-    int16 v6 = r22 + c;
-    if (!sign16(v6 - 1280)) v6 = 1280;
-    E->ai_var_C = v6;
-  }
-}
+/* Ridley_Func_104..107 (vuelo hacia un punto): las de port_gen.c con k = 0 (acarreo como el SNES: tools/port/ridley_carry.py) */
+void Ridley_Func_104_0(uint16 k, uint16 j, uint16 r18, uint16 r20);
+void Ridley_Func_106(uint16 k, uint16 j, uint16 r18, uint16 r20);
 
 static void Ridley_Func_111(uint16 r18, uint16 r20, uint16 r22) {  // 0xA6D800
   EnemyData *E = gEnemyData(0);
@@ -1002,7 +895,7 @@ static void CeresRidley_Func_9(void) {  // 0xA6A6AF
 
 static uint8 CeresRidley_Func_12(void) {  // 0xA6A763
   RectN r = { 192, 100, 8, 8 };
-  Ridley_Func_106(0, r.x, r.y);
+  Ridley_Func_106(0, 0, r.x, r.y);
   return Shitroid_Func_2(r);
 }
 
@@ -1034,7 +927,7 @@ static void CeresRidley_Func_11(void) {  // 0xA6A6E8: elige el próximo ataque
 static void CeresRidley_A7F9(void) {  // 0xA6A7F9
   uint16 r22 = sign16(random_number) ? -(random_number & 7) : (random_number & 7);
   EnemyData *E = gEnemyData(0);
-  Ridley_Func_106(0, RV(0x17) + r22, RV(0x18) + r22);
+  Ridley_Func_106(0, 0, RV(0x17) + r22, RV(0x18) + r22);
   int16 v4 = RV(0x00) - 1;
   RV(0x00) = v4;
   if (v4 < 0) {
@@ -1048,7 +941,7 @@ static void CeresRidley_Func_13(void) {  // 0xA6A782: bolas de fuego desde arrib
   uint16 v1 = abs16n(E->ai_var_C);
   if (v1 < 0x80) v1 = 128;
   E->ai_var_C = sign16(E->ai_var_C) ? -v1 : v1;
-  Ridley_Func_106(0, E->x_pos, 88);
+  Ridley_Func_106(0, 0, E->x_pos, 88);
   if (sign16(E->y_pos - 80)) {
     uint16 v3 = RV(0x00) + 1;
     RV(0x00) = v3;
@@ -1068,7 +961,7 @@ static void CeresRidley_Func_15(void) {  // 0xA6A84E: persigue a Samus
   EnemyData *E = gEnemyData(0);
   uint16 r18 = samus_x_pos;
   uint16 r20 = sign16(samus_y_pos - 132) ? 64 : (uint16)(samus_y_pos - 68);
-  Ridley_Func_106(0xD, r18, r20);
+  Ridley_Func_106(0, 0xD, r18, r20);
   RectN r = { r18, r20, 2, 2 };
   int doit = 1;
   if (Shitroid_Func_2(r)) {                       /* lejos: sigue mientras F no pase a negativo */
@@ -1090,7 +983,7 @@ static void CeresRidley_Func_14(void) {  // 0xA6A83C
 }
 
 static void CeresRidley_Func_17(void) {  // 0xA6A8A4
-  Ridley_Func_106(1, 192, 80);
+  Ridley_Func_106(0, 1, 192, 80);
   EnemyData *E = gEnemyData(0);
   if (sign16(E->y_pos - 96)) {
     E->ai_var_A = 0xA8D4;                         // CeresRidley_Func_18
@@ -1157,7 +1050,7 @@ static void CeresRidley_A994(void) {  // 0xA6A994
 static void CeresRidley_Func_22(void) {  // 0xA6A971: se va con la bebé
   EnemyData *E = gEnemyData(0);
   RV(0x20) = -192;
-  Ridley_Func_106(1, 192, -128);
+  Ridley_Func_106(0, 1, 192, -128);
   if (sign16(E->y_pos + 128))
     CeresRidley_A994();
 }
@@ -1461,7 +1354,7 @@ static void Ridley_Func_46(void);
 static void Ridley_Func_47(void);
 
 static void Ridley_Func_44(void) {  // 0xA6BD9A
-  Ridley_Func_106(1, 192, 128);
+  Ridley_Func_106(0, 1, 192, 128);
   EnemyData *E = gEnemyData(0);
   if (!sign16(E->x_pos - 192))
     E->ai_var_A = 0xBDBC;                         // Ridley_Func_45
@@ -1470,7 +1363,7 @@ static void Ridley_Func_44(void) {  // 0xA6BD9A
 static void Ridley_Func_45(void) {  // 0xA6BDBC
   EnemyData *E = gEnemyData(0);
   RV(0x20) = -192;
-  Ridley_Func_106(1, 192, -128);
+  Ridley_Func_106(0, 1, 192, -128);
   if (sign16(E->y_pos - 32)) {
     RV(0x40) = 0xBECA;                            // Ridley_Func_52
     E->ai_var_A = 0xBDF2;                         // Ridley_Func_46
@@ -1499,7 +1392,7 @@ static uint8 Ridley_Func_48(RectN r) {  // 0xA6BE61
 
 static void Ridley_Func_47(void) {  // 0xA6BE03
   EnemyData *E = gEnemyData(0);
-  Ridley_Func_104_0(12, RV(0x42) - 10, RV(0x44) - 56);
+  Ridley_Func_104_0(0, 12, RV(0x42) - 10, RV(0x44) - 56);
   RectN r = { E->x_pos + 14, E->y_pos + 66, 4, 4 };
   if (Ridley_Func_48(r)) {
     RV(0x1B) = 1;

@@ -547,13 +547,14 @@ def hue_cost(a, b):
     return min(ca, cb) * -cos if cos < 0 else 0.0   # (solo tonos opuestos: rosado y verde)
 
 
-def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozenset(), chroma=False):
+def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozenset(), chroma=False, pinned=frozenset()):
     """agrupa los índices de counts (índice -> píxeles) en a lo sumo cap colores: los de igual color (en todos los
     momentos, vec) se comparten; si sobran, se juntan los dos más parecidos (pesando por píxeles). Al juntar, queda
-    el de keep si hay uno (los colores que cicla un enemigo: así el lugar sigue cambiando como en el SNES). Devuelve
+    el de keep si hay uno (los colores que cicla un enemigo: así el lugar sigue cambiando como en el SNES). Los de
+    pinned (COMMON_ANCHORS) no se juntan entre ellos y, si se juntan con otro, quedan ellos. Devuelve
     (representante de cada índice, píxeles por representante, fusiones, costo)"""
     rep, groups = {}, {}
-    for i in sorted(counts, key=lambda i: -counts[i]):
+    for i in sorted(counts, key=lambda i: (i not in pinned, -counts[i])):
         v = vec(i)
         if v in groups:
             rep[i] = groups[v]
@@ -579,11 +580,15 @@ def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozense
                 w = d * (min(alive[al[a_]], alive[al[b_]]) ** 0.5 if sqrt_w else min(alive[al[a_]], alive[al[b_]]))
                 if al[a_] in solo or al[b_] in solo:     # (BOSS_SOLO: al final)
                     w = w * 1e6 + 1e6
+                if al[a_] in pinned and al[b_] in pinned:
+                    continue
                 if best is None or w < best[0]:
                     best = (w, al[a_], al[b_])
         w, ia, ib = best
         kp, drop = (ia, ib) if alive[ia] >= alive[ib] else (ib, ia)
         if drop in keep and kp not in keep:
+            kp, drop = drop, kp
+        if drop in pinned:
             kp, drop = drop, kp
         if os.environ.get("MM_MDBG"):
             print("   junta", drop, "->", kp, [vec(drop), vec(kp)], "w %.0f" % w, file=sys.stderr)
@@ -605,6 +610,19 @@ CONE_SLOTS = (14, 15)  # modo sombra/luz (md_cone.c): en los sprites, el 14 de l
 # la sala (su paleta 5 del SNES, la común, no tiene lugar fijo). Pesan poco al juntar colores: si no alcanzan los 10
 # lugares, ceden ellos y no los enemigos.
 SAMUS_PROJ_WEIGHT = 1 / 64
+# lo que sueltan los enemigos (EprojInit_F337, $86:EF29: eproj_gfx_idx = 0, la paleta 5 del SNES, la común) y los
+# proyectiles de Samus con esos colores: antes se juntaban con los de los enemigos de cada sala y el mismo misil salía
+# de otro color en cada una. Los colores de la paleta 5 que usan (blanco 1, magentas 5-7, verdes 8-10, grises 11-14)
+# van a 5 anclas fijas, iguales en todas las salas: no se juntan entre ellas ni ceden su lugar (un enemigo de color
+# parecido puede compartir el ancla). La paleta 5 no cambia en el juego (salvo el 15, que no usan).
+COMMON_ANCHORS = {
+    209: (209,),                                  # 7F5A blanco
+    213: (213, 214),                              # 7C1D, 5814 magentas
+    216: (216, 217, 218),                         # 3BE0, 2680, 1580 verdes
+    219: (219, 220),                              # 5294, 39CE grises
+    221: (221, 222, 215),                         # 2108, 2484 grises oscuros y 300A magenta oscuro
+}
+COMMON_PIN = {i: a for a, g in COMMON_ANCHORS.items() for i in g}
 
 
 # claves opcionales por sala (zkeys.log: eprojopt, la explosión de muerte por contacto de mkzkeys.py): si con ellas los
@@ -1116,6 +1134,13 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
                 bcounts[p][i] *= BG_EXTRA_W
     if not counts and not bcounts:
         return None
+    # (COMMON_ANCHORS: los colores de lo que sueltan los enemigos, a sus anclas antes de repartir)
+    pin_fold = {i: COMMON_PIN[i] for i in counts if i in COMMON_PIN}
+    counts_pin = Counter(counts)
+    for i, a in pin_fold.items():
+        n = counts_pin.pop(i)
+        counts_pin[a] += n
+    pinned = frozenset(pin_fold.values())
     # colores: en cada momento de la pelea (moments); los iguales se comparten, si no alcanzan los lugares se juntan
     # los más parecidos (pesando por píxeles)
     gen = lambda i: mkmd.bgr_to_gen(pal.get(i, 0))
@@ -1155,6 +1180,16 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         if best is None or cost < best[0]:
             best = (cost, s1, r3, r1)
     _, s1, (rep, alive, merged, _), (rep1, alive1, merged1, _) = best
+    if pinned:                                            # (COMMON_ANCHORS: el reparto de las líneas se elige sin
+        c3 = Counter(counts_pin)                          #  ellas, como antes; los colores, con ellas)
+        for p, c in bcounts.items():
+            if p not in s1:
+                c3.update(c)
+        rep, alive, merged, _ = merge_colors(c3, vec, len(slots), sqrt_w=bool(boss or anim or room_line), keep=akeep,
+                                             solo=solo, chroma=bool(room_line), pinned=pinned)
+    for i, a in pin_fold.items():                         # (COMMON_ANCHORS: cada índice, con su ancla)
+        if a in rep:
+            rep[i] = rep[a]
     order = sorted(alive, key=lambda i: -alive[i])
     slot = {i: slots[s] for s, i in enumerate(order)}
     for sl, i in BEAM_SRC.items():                        # colores del rayo (explosión del rayo): 9-13

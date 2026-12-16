@@ -13744,7 +13744,7 @@ uint16 MaridiaSnail_Instr_3(uint16 k, uint16 jp) {  // 0xA3CC5F
 }
 uint16 MaridiaSnail_Instr_5(uint16 k, uint16 jp) {  // 0xA3CC78
   if (ERAM(0x7810 + (k)) == 2 || (NextRandom() & 1) != 0)
-    jp -= 3;
+    jp -= 6;
   return jp;
 }
 void MaridiaSnail_Func_1(uint16 k) {  // 0xA3CC92
@@ -20732,166 +20732,131 @@ NT_BOSS uint8 Ridley_Func_103(uint16 k, uint16 j) {  // 0xA6D4F9
 void Ridley_Func_104_0(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA6D523
   Ridley_Func_104(k, j, 0, r18, r20);
 }
-void Ridley_Func_104(uint16 k, uint16 j, uint16 a, uint16 r18, uint16 r20) {  // 0xA6D526
-  int16 v4;
-  int16 v6;
-  int16 v8;
-  int16 v9;
-  int16 v11;
-  int16 ridley_var_C;
-  int16 v17;
-
-  uint16 R26 = a;
+/* MegaMetroid: ADC/SBC del 65816 (acarreo de entrada y de salida), para Ridley_Func_104..107 */
+static __attribute__((noinline)) uint16 RidleyCarry_Adc(uint16 a, uint16 b, int *c) { uint32 r = (uint32)a + b + *c; *c = r >> 16; return (uint16)r; }
+static __attribute__((noinline)) uint16 RidleyCarry_Sbc(uint16 a, uint16 b, int *c) { int32 r = (int32)a - b - !*c; *c = r >= 0; return (uint16)r; }
+void Ridley_Func_104(uint16 k, uint16 j, uint16 a, uint16 r18, uint16 r20) {  // 0xA6D526 (acarreo como el SNES)
   uint16 r24 = ((uint8)BB_A6(0xD61F + (j)));
   Ridley_Func_105(k, r18, r24, a);
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v4 = E->y_pos - r20;
-  if (v4) {
-    if (v4 >= 0) {
-      uint16 RegWord = SnesDivide(v4, r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      ridley_var_C = E->ai_var_C;
-      bool v14 = 0;
-      if (ridley_var_C >= 0) {
-        uint16 v15 = ridley_var_C - R26;
-        v15 -= 8;
-        uint16 v16 = r22;
-        ridley_var_C = v15 - v16;
-      }
-      v17 = ridley_var_C - r22;
-      if (sign16(v17 + 1280))
-        v17 = -1280;
-      E->ai_var_C = v17;
-    } else {
-      uint16 v5 = SnesDivide(r20 - E->y_pos, r24);
-      if (!v5)
-        v5 = 1;
-      uint16 r22 = v5;
-      v6 = E->ai_var_C;
-      bool v7 = 0;
-      if (v6 < 0) {
-        v8 = R26 + v6;
-        v8 += 8;
-        v9 = v8;
-        v6 = r22 + v9;
-      }
-      v11 = r22 + v6;
-      if (!sign16(v11 - 1280))
-        v11 = 1280;
-      E->ai_var_C = v11;
+  EnemyData *E = gEnemyData(k);
+  int16 dy = E->y_pos - r20;
+  if (!dy)
+    return;
+  if (dy >= 0) {
+    uint16 r22 = SnesDivide(dy, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->y_pos >= (uint16)r20;   /* el acarreo de SEC : SBC (sin signo) */
+    uint16 v = E->ai_var_C;
+    if ((int16)v >= 0) {
+      v -= a;
+      v = RidleyCarry_Sbc(v, 8, &c);
+      v = RidleyCarry_Sbc(v, r22, &c);
     }
+    v = RidleyCarry_Sbc(v, r22, &c);
+    E->ai_var_C = sign16(v + 1280) ? 0xFB00 : v;
+  } else {
+    uint16 r22 = SnesDivide(r20 - E->y_pos, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->y_pos >= (uint16)r20;
+    uint16 v = E->ai_var_C;
+    if ((int16)v < 0) {
+      v += a;
+      v = RidleyCarry_Adc(v, 8, &c);
+      v = RidleyCarry_Adc(v, r22, &c);
+    }
+    v = RidleyCarry_Adc(v, r22, &c);
+    E->ai_var_C = !sign16(v - 1280) ? 1280 : v;
   }
 }
-void Ridley_Func_105(uint16 k, uint16 r18, uint16 r24, uint16 r26) {  // 0xA6D5A9
-  int16 v2;
-  int16 v4;
-  int16 v6;
-  int16 v7;
-  int16 v9;
-  int16 ridley_var_B;
-  int16 v15;
-
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v2 = E->x_pos - r18;
-  if (v2) {
-    if (v2 >= 0) {
-      uint16 RegWord = SnesDivide(v2, r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      ridley_var_B = E->ai_var_B;
-      bool v12 = 0;
-      if (ridley_var_B >= 0) {
-        uint16 v13 = ridley_var_B - r26;
-        v13 -= 8;
-        uint16 v14 = r22;
-        ridley_var_B = v13 - v14;
-      }
-      v15 = ridley_var_B - r22;
-      if (sign16(v15 + 1280))
-        v15 = -1280;
-      E->ai_var_B = v15;
-    } else {
-      uint16 v3 = SnesDivide(r18 - E->x_pos, r24);
-      if (!v3)
-        v3 = 1;
-      uint16 r22 = v3;
-      v4 = E->ai_var_B;
-      if (v4 < 0) {
-        v6 = r26 + v4;
-        v6 += 8;
-        v7 = v6;
-        v4 = r22 + v7;
-      }
-      v9 = r22 + v4;
-      if (!sign16(v9 - 1280))
-        v9 = 1280;
-      E->ai_var_B = v9;
+void Ridley_Func_105(uint16 k, uint16 r18, uint16 r24, uint16 r26) {  // 0xA6D5A9 (acarreo como el SNES)
+  EnemyData *E = gEnemyData(k);
+  int16 dx = E->x_pos - r18;
+  if (!dx)
+    return;
+  if (dx >= 0) {
+    uint16 r22 = SnesDivide(dx, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->x_pos >= (uint16)r18;   /* el acarreo de SEC : SBC (sin signo) */
+    uint16 v = E->ai_var_B;
+    if ((int16)v >= 0) {
+      v -= r26;
+      v = RidleyCarry_Sbc(v, 8, &c);
+      v = RidleyCarry_Sbc(v, r22, &c);
     }
+    v = RidleyCarry_Sbc(v, r22, &c);
+    E->ai_var_B = sign16(v + 1280) ? 0xFB00 : v;
+  } else {
+    uint16 r22 = SnesDivide(r18 - E->x_pos, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->x_pos >= (uint16)r18;
+    uint16 v = E->ai_var_B;
+    if ((int16)v < 0) {
+      v += r26;
+      v = RidleyCarry_Adc(v, 8, &c);
+      v = RidleyCarry_Adc(v, r22, &c);
+    }
+    v = RidleyCarry_Adc(v, r22, &c);
+    E->ai_var_B = !sign16(v - 1280) ? 1280 : v;
   }
 }
-void Ridley_Func_106(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA6D62F
-  int16 v3;
-  int16 v5;
-  int16 v6;
-  int16 ridley_var_C;
-  int16 v9;
-
+void Ridley_Func_106(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA6D62F (acarreo como el SNES)
   uint16 r24 = ((uint8)BB_A6(0xD712 + (j)));
   Ridley_Func_107(k, r18, r24);
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v3 = E->y_pos - r20;
-  if (v3) {
-    if (v3 >= 0) {
-      uint16 RegWord = SnesDivide(v3, r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      ridley_var_C = E->ai_var_C;
-      if (ridley_var_C >= 0)
-        ridley_var_C = ridley_var_C - r22 - r22;
-      v9 = ridley_var_C - r22;
-      if (sign16(v9 + 1280))
-        v9 = -1280;
-      E->ai_var_C = v9;
-    } else {
-      uint16 v4 = SnesDivide(r20 - E->y_pos, r24);
-      if (!v4)
-        v4 = 1;
-      uint16 r22 = v4;
-      v5 = E->ai_var_C;
-      if (v5 < 0)
-        v5 += r22 + r22;
-      v6 = r22 + v5;
-      if (!sign16(v6 - 1280))
-        v6 = 1280;
-      E->ai_var_C = v6;
+  EnemyData *E = gEnemyData(k);
+  int16 dy = E->y_pos - r20;
+  if (!dy)
+    return;
+  if (dy >= 0) {
+    uint16 r22 = SnesDivide(dy, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->y_pos >= (uint16)r20;   /* el acarreo de SEC : SBC (sin signo) */
+    uint16 v = E->ai_var_C;
+    if ((int16)v >= 0) {
+      v = RidleyCarry_Sbc(v, r22, &c);
+      v = RidleyCarry_Sbc(v, r22, &c);
     }
+    v = RidleyCarry_Sbc(v, r22, &c);
+    E->ai_var_C = sign16(v + 1280) ? 0xFB00 : v;
+  } else {
+    uint16 r22 = SnesDivide(r20 - E->y_pos, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->y_pos >= (uint16)r20;
+    uint16 v = E->ai_var_C;
+    if ((int16)v < 0) {
+      v = RidleyCarry_Adc(v, r22, &c);
+      v = RidleyCarry_Adc(v, r22, &c);
+    }
+    v = RidleyCarry_Adc(v, r22, &c);
+    E->ai_var_C = !sign16(v - 1280) ? 1280 : v;
   }
 }
-void Ridley_Func_107(uint16 k, uint16 r18, uint16 r24) {  // 0xA6D6A6
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  int16 v2 = E->x_pos - r18;
-  if (!v2)
+void Ridley_Func_107(uint16 k, uint16 r18, uint16 r24) {  // 0xA6D6A6 (acarreo como el SNES)
+  EnemyData *E = gEnemyData(k);
+  int16 dx = E->x_pos - r18;
+  if (!dx)
     return;
-  if (v2 >= 0) {
-    uint16 RegWord = SnesDivide(v2, r24);
-    uint16 r22 = RegWord = RegWord ? RegWord : 1;
-    int16 s = E->ai_var_B;
-    if (s >= 0)
-      s -= 2 * RegWord;
-    s -= RegWord;
-    E->ai_var_B = sign16(s + 1280) ? -1280 : s;
+  if (dx >= 0) {
+    uint16 r22 = SnesDivide(dx, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->x_pos >= (uint16)r18;   /* el acarreo de SEC : SBC (sin signo) */
+    uint16 v = E->ai_var_B;
+    if ((int16)v >= 0) {
+      v = RidleyCarry_Sbc(v, r22, &c);
+      v = RidleyCarry_Sbc(v, r22, &c);
+    }
+    v = RidleyCarry_Sbc(v, r22, &c);
+    E->ai_var_B = sign16(v + 1280) ? 0xFB00 : v;
   } else {
-    uint16 v3 = SnesDivide(r18 - E->x_pos, r24);
-    uint16 r22 = v3 ? v3 : 1;
-    int16 s = E->ai_var_B;
-    if (s < 0)
-      s += 2 * r22;
-    s += r22;
-    E->ai_var_B = !sign16(s - 1280) ? 1280 : s;
+    uint16 r22 = SnesDivide(r18 - E->x_pos, r24);
+    if (!r22) r22 = 1;
+    int c = (uint16)E->x_pos >= (uint16)r18;
+    uint16 v = E->ai_var_B;
+    if ((int16)v < 0) {
+      v = RidleyCarry_Adc(v, r22, &c);
+      v = RidleyCarry_Adc(v, r22, &c);
+    }
+    v = RidleyCarry_Adc(v, r22, &c);
+    E->ai_var_B = !sign16(v - 1280) ? 1280 : v;
   }
 }
 void Ridley_Func_111(uint16 r18, uint16 r20, uint16 r22) {  // 0xA6D800
@@ -32964,43 +32929,39 @@ NT_BOSS uint8 Shitroid_Func_27(uint16 k) {  // 0xA9F3D4
   Shitroid_Func_GraduallyAccelerateTowards0x400(cur_enemy_index, 8, samus_x_pos, v5);
   return ERAM(0x7804 + (cur_enemy_index)) >= 0x400 || sign16(samus_x_pos - 128);
 }
-NT_BOSS void Shitroid_GraduallyAccelerateTowardsPt(uint16 k, uint16 j, uint16 r18, uint16 r20, uint16 r26) {  // 0xA9F46B
-  int16 v3;
-  int16 v5;
-  int16 v6;
-  int16 shitr_var_C;
-  int16 v9;
-
-  uint16 r24 = ((int8)BB_A9(0xF56A + (j)));
+/* MegaMetroid: ADC/SBC del 65816 (acarreo de entrada y de salida), para $A9:F46B y $A9:F4E6 */
+static __attribute__((noinline)) uint16 ShitroidCarry_Adc(uint16 a, uint16 b, int *c) { uint32 r = (uint32)a + b + *c; *c = r >> 16; return (uint16)r; }
+static __attribute__((noinline)) uint16 ShitroidCarry_Sbc(uint16 a, uint16 b, int *c) { int32 r = (int32)a - b - !*c; *c = r >= 0; return (uint16)r; }
+NT_BOSS void Shitroid_GraduallyAccelerateTowardsPt(uint16 k, uint16 j, uint16 r18, uint16 r20, uint16 r26) {  // 0xA9F46B (acarreo como el SNES)
+  uint16 r24 = ((uint8)BB_A9(0xF56A + (j)));
   Shitroid_GraduallyAccelerateHoriz(k, r18, r24, r26);
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v3 = E->y_pos - r20;
-  if (v3) {
-    if (v3 >= 0) {
-      uint16 RegWord = SnesDivide(v3, r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      shitr_var_C = E->ai_var_C;
-      if (shitr_var_C >= 0)
-        shitr_var_C = shitr_var_C - 8 - r22;
-      v9 = shitr_var_C - r22;
-      if (sign16(v9 + 1280))
-        v9 = -1280;
-      E->ai_var_C = v9;
-    } else {
-      uint16 v4 = SnesDivide(r20 - E->y_pos, r24);
-      if (!v4)
-        v4 = 1;
-      uint16 r22 = v4;
-      v5 = E->ai_var_C;
-      if (v5 < 0)
-        v5 += r22 + 8;
-      v6 = r22 + v5;
-      if (!sign16(v6 - 1280))
-        v6 = 1280;
-      E->ai_var_C = v6;
+  EnemyData *E = gEnemyData(k);
+  int16 dy = E->y_pos - r20;
+  if (!dy)
+    return;
+  int c = (uint16)E->y_pos >= (uint16)r20;   /* el acarreo de SEC : SBC (sin signo) */
+  if (dy >= 0) {
+    uint16 r22 = SnesDivide(dy, r24);
+    if (!r22) r22 = 1;
+    uint16 v = E->ai_var_C;
+    if ((int16)v >= 0) {
+      c = 1;
+      v = ShitroidCarry_Sbc(v, 8, &c);
+      v = ShitroidCarry_Sbc(v, r22, &c);
     }
+    v = ShitroidCarry_Sbc(v, r22, &c);
+    E->ai_var_C = sign16(v + 1280) ? 0xFB00 : v;
+  } else {
+    uint16 r22 = SnesDivide(r20 - E->y_pos, r24);
+    if (!r22) r22 = 1;
+    uint16 v = E->ai_var_C;
+    if ((int16)v < 0) {
+      c = 0;
+      v = ShitroidCarry_Adc(v, 8, &c);
+      v = ShitroidCarry_Adc(v, r22, &c);
+    }
+    v = ShitroidCarry_Adc(v, r22, &c);
+    E->ai_var_C = !sign16(v - 1280) ? 1280 : v;
   }
 }
 NT_BOSS void Shitroid_Func_GraduallyAccelerateTowards0x400(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA9F451
@@ -33015,54 +32976,38 @@ NT_BOSS void Shitroid_GraduallyAccelerateTowards0x8(uint16 k, uint16 j, uint16 r
 NT_BOSS void Shitroid_GraduallyAccelerateTowards0x10(uint16 k, uint16 j, uint16 r18, uint16 r20) {  // 0xA9F466
   Shitroid_GraduallyAccelerateTowardsPt(k, j, r18, r20, 16);
 }
-NT_BOSS void Shitroid_GraduallyAccelerateHoriz(uint16 k, uint16 r18, uint16 r24, uint16 r26) {  // 0xA9F4E6
-  int16 v2;
-  int16 v4;
-  int8 v5; // cf
-  int16 v7;
-  int16 shitr_var_B;
-  int16 v11;
-
-  EnemyData *E = gEnemyData(k); uint16 E_k = (k);
-  v2 = E->x_pos - r18;
-  if (v2) {
-    if (v2 >= 0) {
-      uint16 RegWord = SnesDivide(v2,  r24);
-      if (!RegWord)
-        RegWord = 1;
-      uint16 r22 = RegWord;
-      shitr_var_B = E->ai_var_B;
-      if (shitr_var_B >= 0) {
-        uint16 v13 = E->ai_var_B;
-        v5 = Shitroid_CheckIfOnScreen(k) & 1;
-        uint16 v10 = v13;
-        if (v5)
-          v10 = v13 - r26;
-        shitr_var_B = v10 - 8 - r22;
-      }
-      v11 = shitr_var_B - r22;
-      if (sign16(v11 + 2048))
-        v11 = -2048;
-      E->ai_var_B = v11;
-    } else {
-      uint16 v3 = SnesDivide(r18 - E->x_pos, r24);
-      if (!v3)
-        v3 = 1;
-      uint16 r22 = v3;
-      v4 = E->ai_var_B;
-      if (v4 < 0) {
-        uint16 v12 = E->ai_var_B;
-        v5 = Shitroid_CheckIfOnScreen(k) & 1;
-        uint16 v6 = v12;
-        if (v5)
-          v6 = r26 + v12;
-        v4 = r22 + v6 + 8;
-      }
-      v7 = r22 + v4;
-      if (!sign16(v7 - 2048))
-        v7 = 2048;
-      E->ai_var_B = v7;
+NT_BOSS void Shitroid_GraduallyAccelerateHoriz(uint16 k, uint16 r18, uint16 r24, uint16 r26) {  // 0xA9F4E6 (acarreo como el SNES)
+  EnemyData *E = gEnemyData(k);
+  int16 dx = E->x_pos - r18;
+  if (!dx)
+    return;
+  int c = (uint16)E->x_pos >= (uint16)r18;   /* el acarreo de SEC : SBC (sin signo) */
+  if (dx >= 0) {
+    uint16 r22 = SnesDivide(dx, r24);
+    if (!r22) r22 = 1;
+    uint16 v = E->ai_var_B;
+    if ((int16)v >= 0) {
+      if (Shitroid_CheckIfOnScreen(k) & 1)
+        v -= r26;   /* (SBC con el acarreo del JSL, 1) */
+      c = 1;
+      v = ShitroidCarry_Sbc(v, 8, &c);
+      v = ShitroidCarry_Sbc(v, r22, &c);
     }
+    v = ShitroidCarry_Sbc(v, r22, &c);
+    E->ai_var_B = sign16(v + 2048) ? 0xF800 : v;
+  } else {
+    uint16 r22 = SnesDivide(r18 - E->x_pos, r24);
+    if (!r22) r22 = 1;
+    uint16 v = E->ai_var_B;
+    if ((int16)v < 0) {
+      if (Shitroid_CheckIfOnScreen(k) & 1)
+        v += r26 + 1;   /* (ADC con el acarreo del JSL, 1) */
+      c = 0;
+      v = ShitroidCarry_Adc(v, 8, &c);
+      v = ShitroidCarry_Adc(v, r22, &c);
+    }
+    v = ShitroidCarry_Adc(v, r22, &c);
+    E->ai_var_B = !sign16(v - 2048) ? 2048 : v;
   }
 }
 NT_BOSS uint8 Shitroid_CheckIfOnScreen(uint16 k) {  // 0xA9F57A
@@ -36885,11 +36830,13 @@ static void port_w_Fireflea_Touch(void) { Fireflea_Touch(cur_enemy_index); }
 static void port_w_Metroid_Powerbomb(void) { Metroid_Powerbomb(cur_enemy_index); }
 static void port_w_MotherBrainsTubesFalling_Main(void) { MotherBrainsTubesFalling_Main(cur_enemy_index); }
 static void port_w_Kraid_Arm_Shot(void) { Kraid_Arm_Shot(collision_detection_index * 2); }
-static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
+static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[431] = {
   {0xA08023, Enemy_NormalTouchAI_A0},
   {0xA0802D, Enemy_NormalShotAI_A0},
+  {0xA08037, NormalEnemyPowerBombAi},
   {0xA28023, Enemy_NormalTouchAI_A2},
   {0xA2802D, Enemy_NormalShotAI_A2},
+  {0xA28037, NormalEnemyPowerBombAi},
   {0xA28041, Enemy_NormalFrozenAI_A2},
   {0xA2804C, port_nop_v},
   {0xA2804C, port_nop_v},
@@ -36961,6 +36908,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA2F0B6, RisingFallingPlatform_Powerbomb},
   {0xA38023, Enemy_NormalTouchAI_A3},
   {0xA3802D, Enemy_NormalShotAI_A3},
+  {0xA38037, NormalEnemyPowerBombAi},
   {0xA38041, Enemy_NormalFrozenAI_A3},
   {0xA3804C, port_nop_v},
   {0xA386ED, Waver_Init},
@@ -37020,6 +36968,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA48023, Enemy_NormalTouchAI_A4},
   {0xA4802D, Enemy_NormalShotAI_A4},
   {0xA4802D, Enemy_NormalShotAI_A4},
+  {0xA48037, NormalEnemyPowerBombAi},
   {0xA48041, Enemy_NormalFrozenAI_A4},
   {0xA4804C, port_nop_v},
   {0xA48687, Crocomire_Hurt},
@@ -37038,6 +36987,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA58023, Enemy_NormalTouchAI_A5},
   {0xA5802D, Enemy_NormalShotAI_A5},
   {0xA5802D, Enemy_NormalShotAI_A5},
+  {0xA58037, NormalEnemyPowerBombAi},
   {0xA58041, Enemy_NormalFrozenAI_A5},
   {0xA58046, CreateADudShot},
   {0xA5804C, port_nop_v},
@@ -37066,6 +37016,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA5EDF2, port_nop_v},
   {0xA68023, Enemy_NormalTouchAI_A6},
   {0xA6802D, Enemy_NormalShotAI_A6},
+  {0xA68037, NormalEnemyPowerBombAi},
   {0xA68041, Enemy_NormalFrozenAI_A6},
   {0xA6804C, port_nop_v},
   {0xA6804C, port_nop_v},
@@ -37094,6 +37045,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA6FDA7, Zebetites_Touch},
   {0xA6FDAC, Zebetites_Shot},
   {0xA7802D, Enemy_NormalShotAI_A7},
+  {0xA78037, NormalEnemyPowerBombAi},
   {0xA7803C, Enemy_NormalPowerBombAI_SkipDeathAnim_A7},
   {0xA78041, Enemy_NormalFrozenAI_A7},
   {0xA7804C, port_nop_v},
@@ -37141,6 +37093,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA7F52E, Dachora_Main},
   {0xA88023, Enemy_NormalTouchAI_A8},
   {0xA8802D, Enemy_NormalShotAI_A8},
+  {0xA88037, NormalEnemyPowerBombAi},
   {0xA88041, Enemy_NormalFrozenAI_A8},
   {0xA8804C, port_nop_v},
   {0xA887E0, MiniDraygon_Init},
@@ -37203,6 +37156,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA8F25C, KiHunter_Main},
   {0xA8F262, KiHunterWings_Main},
   {0xA8F701, KiHunter_Shot},
+  {0xA98037, NormalEnemyPowerBombAi},
   {0xA98041, Enemy_NormalFrozenAI_A9},
   {0xA9804C, port_nop_v},
   {0xA98687, MotherBrainsBody_Init},
@@ -37246,6 +37200,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xA9EFC5, Shitroid_Main},
   {0xA9F789, Shitroid_Touch},
   {0xA9F842, Shitroid_Shot},
+  {0xAA8037, NormalEnemyPowerBombAi},
   {0xAA8041, Enemy_NormalFrozenAI_AA},
   {0xAA804C, port_nop_v},
   {0xAAC67E, Torizo_Hurt},
@@ -37271,6 +37226,7 @@ static const struct { uint32 ea; PortFnV f; } kPortCallEnemyAi[420] = {
   {0xAAE7A7, ChozoStatue_Main},
   {0xAAE7DB, port_nop_v},
   {0xAAE7DC, port_nop_v},
+  {0xB28037, NormalEnemyPowerBombAi},
   {0xB28041, Enemy_NormalFrozenAI_B2},
   {0xB2804C, port_nop_v},
   {0xB28767, WalkingSpacePirates_Powerbomb},
@@ -37323,7 +37279,7 @@ PortFnV port_FindCallEnemyAi(uint32 ea) {  /* 0: no está traducida; las última
     PortFnV t = cf[h | 1]; cea[h | 1] = cea[h]; cf[h | 1] = cf[h]; cea[h] = ea; cf[h] = t; return t;
   }
   PortFnV f = 0;
-  int lo = 0, hi = 419;
+  int lo = 0, hi = 430;
   while (lo <= hi) {
     int m = (lo + hi) >> 1;
     uint32 e = kPortCallEnemyAi[m].ea;

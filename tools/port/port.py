@@ -241,8 +241,9 @@ def main():
         r'#define fn(\w+) 0x([0-9A-Fa-f]{6})', open(os.path.join(os.path.dirname(__file__), '..', '..', 'sm', 'src', 'funcs.h')).read())}
     boss_roots = roots_from(rootsf, g, section="jefes")
     todo = expand(roots)
-    common = expand([r_ for r_ in roots if r_ not in set(boss_roots)])
     native_refs = native_refs_set()
+    # (ceres_ridley.c, común, llama a Ridley_Func_106 y Ridley_Func_104_0: lo que esas llaman tampoco va en la página de los jefes)
+    common = expand([r_ for r_ in roots if r_ not in set(boss_roots)] + ['Ridley_Func_104_0', 'Ridley_Func_106'])
     boss_funcs = {n for n in todo if n not in common and n not in native_refs}
     print("jefes: %d de %d funciones (comunes: %d)" % (len(boss_funcs), len(todo), len(common)))
     funcs = sorted((n for n in todo if n in g.funcs and not n in g.arrays),
@@ -323,19 +324,23 @@ def main():
         if d == 'CallEnemyAi':      # el motor llama por CallEnemyAi también a las de tocar y recibir disparos
             body += g.funcs['CallHitboxTouch'][4] + g.funcs['CallHitboxShot'][4]
         cases = []
-        for m in re.finditer(r'case (fn\w+): (?:return )?(\w+)\(([^)]*)\);(?: return;)?', body):
-            fn, target, args = m.group(1), m.group(2), m.group(3)
-            a = g.funcs.get(fn[2:], (0, 0, 0, None))[3]
-            if a is None:
-                a = x.fnaddr.get(fn[2:])
-            if target in have and a is not None:
-                cases.append((a, target, args))
-        for m in re.finditer(r'case (fn\w+): return;', body):        # nullsubs y similares: no hacen nada
-            a = g.funcs.get(m.group(1)[2:], (0, 0, 0, None))[3]
-            if a is None:
-                a = x.fnaddr.get(m.group(1)[2:])
-            if a is not None and (a >> 16) in XLATE_BANKS:
-                cases.append((a, None, None))
+        # (varios case seguidos con un solo cuerpo: todos; antes solo el último, y faltaban p. ej. las reacciones
+        # normales a la superbomba de $A2-$B2, Enemy_NormalPowerBombAI_XX: la bomba no dañaba a esos enemigos)
+        for m in re.finditer(r'((?:case fn\w+:\s*)+)(?:return )?(\w+)\(([^)]*)\);(?: return;)?', body):
+            target, args = m.group(2), m.group(3)
+            for fn in re.findall(r'case (fn\w+):', m.group(1)):
+                a = g.funcs.get(fn[2:], (0, 0, 0, None))[3]
+                if a is None:
+                    a = x.fnaddr.get(fn[2:])
+                if target in have and a is not None:
+                    cases.append((a, target, args))
+        for m in re.finditer(r'((?:case fn\w+:\s*)+)return;', body):        # nullsubs y similares: no hacen nada
+            for fn in re.findall(r'case (fn\w+):', m.group(1)):
+                a = g.funcs.get(fn[2:], (0, 0, 0, None))[3]
+                if a is None:
+                    a = x.fnaddr.get(fn[2:])
+                if a is not None and (a >> 16) in XLATE_BANKS:
+                    cases.append((a, None, None))
         if kind == 'instr':
             out.append('uint16 port_%s(uint32 ea, uint16 k, uint16 jp, uint8 *ok) {  /* ok = 0: no está traducida */' % d)
             cases = [(a_, t, 'k, jp') for a_, t, _ in cases]
@@ -418,6 +423,12 @@ def main():
     for old_, new_ in POST_PATCHES:
         assert text.count(old_) == 1, 'port.py: POST_PATCHES no encuentra ' + old_[:60]
         text = text.replace(old_, new_)
+    # Ridley_Func_104..107: con el acarreo encadenado del SNES (ridley_carry.py; hlref lleva lo mismo)
+    import ridley_carry
+    text = ridley_carry.replace_funcs(text, 'port')
+    # $A9:F46B y $A9:F4E6 (el bebé metroide): también con el acarreo del SNES (shitroid_carry.py; hlref lleva lo mismo)
+    import shitroid_carry
+    text = shitroid_carry.replace_funcs(text, 'port')
     # *(uint16 *)scrolls (7E:CD20: las pantallas 0 y 1 de la sala): en el 68000 la palabra va al revés que en el SNES;
     # como palabra de la RAM del SNES (Mother Brain y el bebé: $A9:8829, $A9:EFE6...)
     text = re.sub(r'\*\(uint16 \*\)scrolls \|= ([^;]+);', r'nt_ram_set_w(0xCD20, nt_ram_w(0xCD20) | (uint16)(\1));', text)

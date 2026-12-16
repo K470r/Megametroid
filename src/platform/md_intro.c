@@ -462,8 +462,9 @@ static void intro_vblank(void) {
     vdp_reg(0x10, 0x01);                        /* planos de 64x32 */
     vdp_reg(0x12, 0x00);                        /* sin ventana (HUD) */
     vdp_reg(0x0B, 0x00);                        /* scroll de la pantalla entera */
-    for (uint16 i = 0; i < G->nseg; i++)
-      vdp_dma_vram(G->seg[i].data, G->seg[i].tile * 32, G->seg[i].n * 16);
+    { uint16 ns = G->nseg; const IntroSeg *sg = G->seg;
+      for (uint16 i = 0; i < ns; i++)
+        vdp_dma_vram(sg[i].data, sg[i].tile * 32, sg[i].n * 16); }
     vdp_fill_vram(MD_VRAM_PLANE_A, 0, 64 * 32);
     if (G->b_map)
       for (uint16 y = 0; y < 32; y++) vdp_dma_vram(G->b_map + y * 32, MD_VRAM_PLANE_B + y * INTRO_PLANE_W * 2, 32);

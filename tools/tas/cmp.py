@@ -17,6 +17,14 @@ def snes_of(p):
     while kk < p - 1: kk += 65536
     return kk
 a, b = (int(sys.argv[4]), int(sys.argv[5])) if len(sys.argv) > 5 else (None, None)
+def same_next(f):   # el cuadro siguiente coincide del todo: la diferencia es de la foto de un cuadro con lag
+    if f + 1 >= len(H): return False
+    h = H[f + 1]; p = h[8]
+    if p - 1 >= len(S) or p < 1: return False
+    k = snes_of(p)
+    if k >= nN: return False
+    r = N(k)
+    return (h[2], h[3], h[4], h[5]) == (r['pose'], r['x'], r['y'], r['rng'])
 pr = None; ndif = 0; run = None
 for f in range(len(H)):
     h = H[f]; p = h[8]
@@ -26,7 +34,7 @@ for f in range(len(H)):
     r = N(k)
     hv = (h[2], h[3], h[4], h[5]); rv = (r['pose'], r['x'], r['y'], r['rng'])
     box = S[p - 1][4] == 0xB0C5   # registros sintetizados de una caja de mensaje: la foto del SNES no avanza
-    dif = h[0] == 8 and r['st'] == 8 and hv != rv and not box
+    dif = h[0] == 8 and r['st'] == 8 and hv != rv and not box and not (hv[3] == rv[3] and same_next(f))
     if a is not None:
         if a <= f < b:
             print(f, k, 'st %X/%X' % (h[0], r['st']), 'sala %04X/%04X' % (h[1], r['rm']), 'hl %d %d,%d %04X E%d' % (hv + (h[7],)),

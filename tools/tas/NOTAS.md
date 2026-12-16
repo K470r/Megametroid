@@ -140,6 +140,15 @@ Errores encontrados y arreglados:
 7. **Intro colgada según la posición del código** (no del TAS, salió en la regresión): el bucle de carga de grupos
    de intro_vblank releía `G->nseg` desde la ventana 7 tras cada DMA y podía leer basura; ahora se lee una vez.
 
+8. **"Otro Mother Brain" detrás del fondo, a la derecha** (sala DD58, después del rayo arco iris): pedazos de tiles
+   en el plano B que se veían por los huecos del BG1. md_rbeam.c guarda lo que hay debajo del rayo en
+   cinematic_text_tilemap + 2528..3193, y en esa sala frz_hc (los congelados por cuadro, + 2880: las Rinkas) pisaba lo
+   guardado; al quitar el rayo se reponían celdas ajenas. En DD58 frz_hc va ahora en + 3840 (FRZ_HC_OFF, también en
+   zfrz_put). Cómo se encontró: capturas cada 300 cuadros en la pelea (retrorun `shot`), volcado de la VRAM
+   (`dumpvram`) y del plano B celda por celda, y volcados de la RAM cuadro a cuadro hasta ver qué cambiaba lo guardado.
+   (Probado y descartado: llevar el estado del rayo a la cola de md_scratch; la descompresión de los tiles de la sala,
+   zebes_load_ops, la usa al entrar y terminó subiendo basura a los tiles del HUD.)
+
 Resultado: la Genesis sigue a hl por todo el TAS hasta los créditos (estado $27 en la entrada 211445, sala 91F8).
 De 206612 entradas comparadas, 120 distintas: 97 son cuadros de lag de hl y 23 cuadros sueltos (pose o x un cuadro
 corrido) que se igualan en el siguiente. La lógica coincide.
@@ -147,4 +156,4 @@ corrido) que se igualan en el siguiente. La lógica coincide.
 ## Pendiente (Genesis contra hl)
 - A0D2: wrecked_ship_robot_palanim_timer distinto (0x35 contra 0x15), cosmético.
 - Comparar imágenes en puntos clave (pares SNES|Genesis por sala y jefe) y juntar los avisos nt_unimpl por sala.
-- Mother Brain duplicado detrás de los fondos, corrido a la derecha; colores de lo que sueltan los enemigos.
+- Colores de lo que sueltan los enemigos (que no dependan de la paleta de la sala).

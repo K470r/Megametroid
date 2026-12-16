@@ -739,7 +739,9 @@ static void mb_layout(void) {
   mb_c0 = c0; mb_w = (uint8)(c1 - c0 + 1);
   uint8 ch = (rows & 1) ? 1 : 2;                /* filas de 2 (6 filas) o de 1 (3 filas): se abren desde el medio */
   /* tiles: 0xF000-0xFFFF (128) y las filas de la ventana que no usa el HUD (5-31: 54) */
-  uint16 r0 = 1920, r0n = 128, r1 = 1802, r1n = 54;
+  /* (en las salas con lluvia, no los del final: 2027-2042 son los de la lluvia, que el plano A muestra en toda la
+     sala: la caja los pisaba y la pantalla se llenaba de basura, que tapaba la nave al guardar) */
+  uint16 r0 = 1920, r0n = (md_zebes && fx_type == 0xA) ? 2027 - 1920 : 128, r1 = 1802, r1n = 54;
   for (uint16 r = 0; r < rows; r += ch)
     for (uint16 c = 0; c < mb_w && mb_nspr < 24; c += 4) {
       uint8 w = (uint8)(mb_w - c > 4 ? 4 : mb_w - c);
@@ -794,7 +796,10 @@ static void mb_map(uint8 *lut, uint16 *col) {
   hud[MB_SLOT25 - 1] = kCram555[0x0BB1];
   hud[MB_SLOT26 - 1] = kCram555[0x001F];
   lut[0] = 0;
-  if (!md_zebes || zebes_line3_free(0)) {        /* sin enemigos: en las líneas de la caja, la del HUD (como antes) */
+  /* sin enemigos, o con los enemigos de las líneas de la caja ocultos (md_msgbox_post: todas las salas menos la del
+     aterrizaje, donde la nave está debajo de la caja de guardar): en las líneas de la caja, la del HUD (sus colores
+     exactos) */
+  if (!md_zebes || zebes_line3_free(0) || room_ptr != 0x91F8) {
     for (uint16 i = 0; i < 15; i++) { col[i] = hud[i]; lut[i + 1] = (uint8)(i + 1); }
     return;
   }
@@ -874,6 +879,35 @@ static void md_msgbox_post(void) {
   }
   /* la lista: la caja, luego la del juego (en los cuadros sin actualización, la anterior sin su caja) */
   uint16 ng = (uint16)(sp_ptr - spr);
+  /* los sprites de la línea 3 (enemigos, sus disparos, los de Samus) que tocan las líneas de la caja se ocultan
+     mientras está (el juego está parado): la línea 3 es de la caja en esas líneas. Menos en la sala del aterrizaje
+     (la nave: mb_map le reparte los colores) */
+  if (room_ptr != 0x91F8 && mb_bot > mb_top) {
+    uint16 k = 0;
+    for (uint16 i = 0; i < ng; i++) {
+      int16 y = (int16)spr[i].y - 128, h = (int16)((((spr[i].size_link >> 8) & 3) + 1) * 8);
+      if ((spr[i].attr & 0x6000) == 0x6000 && y < (int16)mb_bot + 1 && y + h > (int16)mb_top - 1) continue;
+      spr[k++] = spr[i];
+    }
+    ng = k;
+  }
+  /* el límite de la VDP: 256 píxeles de sprites por línea (H32). La caja ya usa ~150-200: lo que viene después en la
+     lista se pierde en sus líneas (en el aterrizaje, las alas de la nave a los lados de la caja de guardar). Los que
+     quedan debajo de la caja (no se ven) van al final, y antes los que asoman a medias: se pierden esos */
+  if (mb_bot > mb_top && mb_nspr) {
+    int16 x0 = mb_c0 * 8, x1 = (mb_c0 + mb_w) * 8;
+    for (uint16 key = 1; key <= 2; key++)
+      for (uint16 i = 0, done = 0; done < ng; done++) {
+        GenSpr t = spr[i];
+        int16 y = t.y - 128, h = (int16)((((t.size_link >> 8) & 3) + 1) * 8);
+        int16 x = t.x - 128, w = (int16)((((t.size_link >> 10) & 3) + 1) * 8);
+        uint16 kk = 0;
+        if (y < (int16)mb_bot && y + h > (int16)mb_top && x < x1 && x + w > x0) kk = (x >= x0 && x + w <= x1) ? 2 : 1;
+        if (kk != key) { i++; continue; }
+        for (uint16 j = i; j + 1 < ng; j++) spr[j] = spr[j + 1];
+        spr[ng - 1] = t;
+      }
+  }
   if (ng + nb > MAX_SPR) ng = MAX_SPR - nb;
   for (int16 i = ng - 1; i >= 0; i--) spr[i + nb] = spr[i];
   for (uint16 i = 0; i < nb; i++) spr[i] = box[i];
@@ -3112,7 +3146,13 @@ static __attribute__((noinline, optimize("Os"))) uint16 rain_col(void) {
 }
 static __attribute__((noinline, optimize("Os"))) void rain_post(void) {
   rain_slot = 0;
-  if (!md_zebes || cine_stage || fx_type != 0xA || nt_msgbox_active) return;
+  if (!md_zebes || cine_stage || fx_type != 0xA) return;
+  if (nt_msgbox_active) {                       /* como en el SNES (la caja es el BG3, que era la lluvia): sin lluvia
+                                                   mientras está la caja (sus motas quedaban con otro color) */
+    memset(rain_tiles, 0, RAIN_NT * 32);
+    rain_up = 1;
+    return;
+  }
   if (rain_pal_dirty && (rain_slot_k == 0xFF || !(md_frame_count & 15))) {   /* el color de las motas: si cambió la
                                                    paleta, como mucho cada 16 cuadros (en la sala de aterrizaje cambia casi siempre) */
     rain_pal_dirty = 0;
@@ -3633,7 +3673,7 @@ void md_vblank(uint16_t late) {
   text_n = 0;
   if (md_zebes && !cine_stage && !room_pending) zebes_vblank();
   if (md_zebes && !cine_stage && !room_pending && !mb_shown) md_rbeam_vblank();   /* (después: el cuerpo ya escribió sus filas) */
-  if (rain_up && rain_slot && md_zebes && !room_pending) rain_vblank();
+  if (rain_up && md_zebes && !room_pending) rain_vblank();
   /* puerta del pozo (modo 7): dos versiones de unas celdas */
   uint8 repatch = 0;
   if (ring_n) {                                 /* pozo de modo 7: filas nuevas del anillo (desde la ROM: versión 0) */

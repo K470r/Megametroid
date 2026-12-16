@@ -148,6 +148,13 @@ Errores encontrados y arreglados:
    (`dumpvram`) y del plano B celda por celda, y volcados de la RAM cuadro a cuadro hasta ver qué cambiaba lo guardado.
    (Probado y descartado: llevar el estado del rayo a la cola de md_scratch; la descompresión de los tiles de la sala,
    zebes_load_ops, la usa al entrar y terminó subiendo basura a los tiles del HUD.)
+9. **Lo que sueltan los enemigos cambiaba de color según la sala**: EprojInit_F337 ($86:EF29) los dibuja con
+   eproj_gfx_idx = 0, la paleta 5 del SNES (común y fija), pero mkzobj.py juntaba esos colores con los de los
+   enemigos de cada sala en los 10 lugares de la línea 3 (el misil salía magenta en B283, verde en DA60, blanco en
+   D95E). Ahora van a 5 anclas fijas de la paleta 5 (COMMON_ANCHORS: blanco, magenta, verde, gris, gris oscuro) que no
+   se juntan entre ellas ni ceden su lugar; un enemigo de color parecido puede compartirlas. El reparto de las líneas
+   en las salas de jefes se elige igual que antes (sin las anclas). Comprobado con recortes de las capturas en 22
+   pares (tipo, sala) del TAS antes y después.
 
 Resultado: la Genesis sigue a hl por todo el TAS hasta los créditos (estado $27 en la entrada 211445, sala 91F8).
 De 206612 entradas comparadas, 120 distintas: 97 son cuadros de lag de hl y 23 cuadros sueltos (pose o x un cuadro
@@ -156,4 +163,3 @@ corrido) que se igualan en el siguiente. La lógica coincide.
 ## Pendiente (Genesis contra hl)
 - A0D2: wrecked_ship_robot_palanim_timer distinto (0x35 contra 0x15), cosmético.
 - Comparar imágenes en puntos clave (pares SNES|Genesis por sala y jefe) y juntar los avisos nt_unimpl por sala.
-- Colores de lo que sueltan los enemigos (que no dependan de la paleta de la sala).

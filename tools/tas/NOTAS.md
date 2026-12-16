@@ -2,6 +2,15 @@
 
 Se actualiza con cada commit. Lo que está aquí está en GitHub; nada queda solo en la máquina.
 
+## El TAS de referencia
+
+`cpadolf-supermetroid-100.smv`: **Super Metroid 100 %, por Cpadolf** ("Cpadolf - hero of the day"), grabado en snes9x
+1.43 (SMV v1, desde reset, NTSC, un mando, sincronía WIP1Timing y Left+Right). 245452 cuadros (~68 min),
+319061 regrabaciones, fecha de grabación 2008-02-21. Créditos del TAS: Cpadolf. El archivo es solo la entrada del
+mando; no tiene nada de la ROM.
+- SHA-1 del .smv: `5e2c12975500a57478125494071ea11a8077037a`
+- ROM esperada (no va al repo): Super Metroid JU, SHA-1 `da957f0d63d14cb441d215462904c4fa8519c613`
+
 ## Hecho
 - `build_s9x143.sh` + `s9x_stubs.cpp`: snes9x-rr 1.43 (TASEmulators/snes9x-rr, rama snes9x-143, 450b6cb) compilado
   sin pantalla con las definiciones de la build de Windows (SPC700_C, VAR_CYCLES, CPU_SHUTDOWN, SPC700_SHUTDOWN,
@@ -19,5 +28,14 @@ Se actualiza con cada commit. Lo que está aquí está en GitHub; nada queda sol
 8. Shitroid ($A9:F46B, $A9:F4E6): acarreo encadenado como Ridley (decomp y `src/core/port_gen.c`).
 Con todo eso quedaban 90 cuadros distintos de 221000 (Mother Brain 1 cuadro adelantada ~205881; RNG del final).
 
+- **SNES completo:** con `build_s9x143.sh` (32 bits) el TAS llega a los créditos (estado $26/$27 en el cuadro 246093)
+  y pasa por las 100 cajas de mensaje:
+  ```
+  python3 tools/tas/smv_pad.py tools/tas/cpadolf-supermetroid-100.smv m1.smv
+  S9X_NMI=1 s9x143 sm.smc m1.smv 250000 nfull4.bin 998:2,79b:2,1f51:2,5e5:2,5b5:1,5b6:2,5b8:2,af6:2,afa:2,1c1f:2,e44:2
+  python3 tools/tas/mksync10.py nfull4.bin s10.bin     # 195296 registros, 100 cajas
+  ```
+  (~90 s). Con 64 bits no carga la ROM: el código de 1.43 trunca punteros.
+
 ## Pendiente
-- Correr el TAS en s9x143 hasta los créditos.
+- hltas (decomp anclado al TAS) y rehacer los arreglos 2..8.

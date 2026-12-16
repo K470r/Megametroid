@@ -206,6 +206,11 @@ int main(int argc, char **argv) {
         if (best >= 0 && best != p) {
           if (lf) fprintf(lf, "%ld st %d sala %04X cf %04X: p %ld -> %ld (snes %u) rng %04X/%04X\n", frame, st, rm, cf, p, best, sd[best*W+5], w16(0x5E5), sd[best*W+4]);
           p = best;
+          /* el mando del cuadro anterior del SNES: si hl se saltó registros (la puerta dura distinto), un botón que el
+             SNES ya tenía apretado no debe salir como pulsación nueva en el primer cuadro (joypad1_prev $97) */
+          { unsigned in0 = sd[(best-1)*W], jp = 0; for (int b = 0; b < 12; b++) if (in0 & (1 << b)) jp |= 1 << (15 - b);
+            if (w16(0x97) != jp) { if (lf) fprintf(lf, "%ld mando previo %04X -> %04X\n", frame, w16(0x97), jp);
+              g_ram[0x97] = jp; g_ram[0x98] = jp >> 8; } }
         }
         if (st == 8 && pst != 8) {
           uint16_t *e = sd + p*W;
@@ -265,10 +270,10 @@ int main(int argc, char **argv) {
       /* HL_DOORRNG: en las puertas (estado 11) el RNG del SNES de ese cuadro (la carga de la sala inicia los enemigos con él) */
       { /* HL_POKELOG: lo que se cambió a mano antes de este cuadro (cuadro dirección valor), para la ROM de prueba */
         static FILE *pl; static uint8_t prev[0x20000]; static int pinit;
-        static const int PA[] = {0x5B5, 0x5E5, 0x5B6, 0x5B8, 0xE44};
+        static const int PA[] = {0x5B5, 0x5E5, 0x5B6, 0x5B8, 0xE44, 0x97};
         if (getenv("HL_POKELOG")) {
           if (!pl) pl = fopen(getenv("HL_POKELOG"), "w");
-          for (int q = 0; q < 5; q++) { int a = PA[q];
+          for (int q = 0; q < 6; q++) { int a = PA[q];
             if (pinit && (g_ram[a] != prev[a] || (a != 0x5B5 && g_ram[a+1] != prev[a+1])))
               fprintf(pl, "%ld %X %X\n", frame, a, a == 0x5B5 ? (g_ram[a] | g_ram[a+1] << 8) : w16(a)); }
           fflush(pl);

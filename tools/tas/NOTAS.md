@@ -56,3 +56,7 @@ Con todo eso quedaban 90 cuadros distintos de 221000 (Mother Brain 1 cuadro adel
 - Dec 16: bomba de poder ($A0:A306): el radio vive en $12/$14 y la muerte de un enemigo pisa $12 con su bit de
   reaparecer, así que el SNES mata uno por cuadro; el alto lleva el acarreo del LSR. En el decomp (patch_decomp.py) y en
   la Genesis (enemy_main.c, port_gen.c: `mm_dp12`). El decomp sigue al SNES hasta hl 91210 (SNES 101769).
+- Dec 16: hltas, al saltar de registro en un cambio de estado o sala, pone el mando previo ($97) del registro anterior
+  del SNES (la puerta dura distinto en hl y un botón ya apretado salía como pulsación nueva). Va en q.pk para la Genesis.
+  El decomp sigue al SNES hasta hl 103262 (SNES 115392); cuadros distintos 61716 de 227606.
+- Dec 16: aquí se detiene el trabajo de esta tarea (ver el hilo).

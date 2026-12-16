@@ -498,6 +498,7 @@ static uint8 RunGameState(uint16 st) {
 static uint16 cur_joy;
 uint8 nt_frame_noupdate;   /* el cuadro terminó esperando sin actualizar la pantalla (caja de mensaje: el SNES no toca la OAM) */
 void ReadJoypadInputs_Cur(void) { ReadJoypadInputs(cur_joy); }   /* caja de mensaje: el mando de este cuadro */
+uint16 ReadJoypadRaw_Cur(void) { return cur_joy; }   /* $85:84A7: la caja lee el mando crudo ($4218) */
 
 void game_frame(uint16 joy) {
   cur_joy = joy;

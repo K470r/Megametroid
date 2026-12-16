@@ -49,3 +49,7 @@ Con todo eso quedaban 90 cuadros distintos de 221000 (Mother Brain 1 cuadro adel
 ## Pendiente
 - Seguir desde hl 47952. Falta el mismo arreglo de la tecla en `src/core/msgbox.c` (Genesis).
 - hltas se cae (segfault) en algunas corridas hacia el cuadro 40140: revisar si vuelve.
+
+- Dec 16: tras una caja en una sala con lava, el cambio de bytes del RNG se decide con el primer registro del SNES que
+  cambia el RNG (antes se miraba el último antes de la caja). El decomp sigue al SNES hasta hl 68903 (SNES 76878).
+- Dec 16: Genesis `src/core/msgbox.c`: la caja cierra con el mando crudo del cuadro ($85:84A7), como el decomp.

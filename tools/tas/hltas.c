@@ -243,6 +243,8 @@ int main(int argc, char **argv) {
         long j = p - 1; while (j > 0 && sd[j*W+4] == 0xB0C5) j--;
         while (j > 0 && !(REALCH(j) && sd[j*W+4] != 0xB0C5)) j--;
         int swp = sd[j*W+10] == NR(SW(sd[j*W+9])) && sd[j*W+10] != NR(sd[j*W+9]);
+        /* (si el propio registro q muestra el cambio de bytes de la lava, manda q: la lava no lo hace en todos los cuadros) */
+        if (q < ns && q < p + 60 && sd[q*W+10] != NR(sd[q*W+9])) swp = 1;
         if (q < ns && q < p + 60) {
           unsigned want = sd[q*W+10], x = 0;
           for (unsigned v = 0; v < 0x10000; v++) if ((swp ? NR(SW(v)) : NR(v)) == want) { x = v; break; }

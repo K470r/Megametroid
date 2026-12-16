@@ -21,6 +21,7 @@ void QueueSfx3_Max6(uint16 a);
 void HandleSoundEffects(void);
 void HdmaObjectHandler(void);
 void ReadJoypadInputs_Cur(void);   /* game.c: ReadJoypadInputs con el mando de este cuadro */
+uint16 ReadJoypadRaw_Cur(void);    /* game.c: el mando crudo de este cuadro */
 
 #define COROUTINE_BEGIN(state_var, start_pos) uint8 *_state_variable_ = &(state_var); switch (*_state_variable_) { case start_pos:
 #define COROUTINE_AWAIT(position, function) case (position): { uint8 _coret_ = (function); if (_coret_) { *_state_variable_ = (position); return _coret_; } }
@@ -309,10 +310,10 @@ static uint8 HandleMessageBoxInteraction_Async(void) {  // 0x85846D
       HandleMusicQueue();
       HandleSoundEffects();
     } while (--my_counter);
-    do {
+    /* $85:84A7: tras la espera el SNES lee el mando crudo ($4218) cada cuadro y cierra en el primer cuadro
+       en que no es cero (no la tecla nueva: si la tecla ya estaba apretada, cierra en ese mismo cuadro) */
+    while (ReadJoypadRaw_Cur() == 0)
       COROUTINE_AWAIT(3, WaitForNMI_NoUpdate_Async());
-      ReadJoypadInputs_Cur();
-    } while ((bug_fix_counter < 1 ? joypad1_newkeys : joypad1_lastkeys) == 0);
   }
 GETOUT:;
   COROUTINE_END(0);

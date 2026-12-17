@@ -239,6 +239,9 @@ def room_states(rom, room):
 TIMER_KEYS = {("v", "%04X" % (0x9FE8 + 12 * d), "0A00") for d in range(10)} | {("v", "A060", "0A00")}
 # sus tiles: los sube Mother Brain al morir (MotherBrain_Phase3_Death_15_LoadEscapeTimerTiles $A9:B258, la lista
 # $A6:C4CB de ProcessSpriteTilesTransfers): $B0:C000 -> VRAM $7E00 y $B0:C200 -> $7F00 (los tiles 0x1E0-0x1F8)
+# las salas de Tourian de la huida (de Mother Brain al pozo: $DE4D, $DE7A, $DEA7, $DEDE) tienen un solo estado, sin el
+# evento 0x0E: el contador corre en todas (el recorrido del TAS)
+ESCAPE_TIMER_ROOMS = {0xDD58, 0xDE4D, 0xDE7A, 0xDEA7, 0xDEDE}
 TIMER_COPIES = ((0xB0C000, 0x200, 0x7E00), (0xB0C200, 0x120, 0x7F00))
 
 
@@ -327,9 +330,31 @@ def timer_states(rom, room):
         if c == 0xE612 and rom.bytes(q + 2, 1)[0] == 0x0E:
             out.add(rom.w(q + n))
         q += 2 + n
-    if room == 0xDD58:
+    if room in ESCAPE_TIMER_ROOMS:
         out |= set(room_states(rom, room))
     return out
+
+
+# lluvia (FX 0x0A, la sala de aterrizaje): md_engine.c (rain_post) pinta las motas en un lugar libre de la línea 3
+# (15, 14, 8, 7 o 6) y sin ninguno usa el color más parecido (marrón). Con las anclas de lo que sueltan los enemigos
+# (COMMON_ANCHORS) la sala de aterrizaje los llenaba todos: el 8 queda libre en los estados con lluvia (el 8 del HUD,
+# 0x668, es casi el gris de las motas: la primera línea de la sala tiene todavía los colores del HUD)
+RAIN_SLOT = 8
+
+
+def has_rain(rom, st):
+    """el estado tiene la lluvia en alguna de sus entradas de FX ($83, FxDef: el tipo en el byte 9)"""
+    fx = rom.w(0x8F0000 | (st + 6))
+    if not fx or fx == 0xFFFF:
+        return False
+    q = 0x830000 | fx
+    for _ in range(8):
+        if rom.d[rom.off(q + 9)] == 0x0A:
+            return True
+        if rom.w(q) in (0, 0xFFFF):
+            break
+        q += 16
+    return False
 
 
 def tileset_pals(rom, st):
@@ -887,6 +912,17 @@ def line_dots(recs):
     return max(dots.values()) if dots else 0
 
 
+def tbits(tile):
+    """el número de tile en el atributo: 11 bits; por cuadro (base 0, STREAM_ROOMS) el estado entero puede pasar de
+    2047 tiles (cada clave se renumera desde 0 en stream_entries): lo de más arriba va en los bits 16 en adelante"""
+    return (tile & 0x7FF) | ((tile >> 11) << 16)
+
+
+def tnum(attr):
+    """(stream_entries) el número de tile de un atributo con tbits"""
+    return (attr & 0x7FF) | ((attr >> 16) << 11)
+
+
 def compose(bank, pieces, maps, lines):
     """Un spritemap grande con menos sprites: la Genesis muestra 64 sprites (el SNES, 128) y 16 por línea (el SNES,
     32). Las piezas se dibujan en una imagen por prioridad (las primeras del spritemap encima, como en el SNES) y la
@@ -947,7 +983,7 @@ def compose(bank, pieces, maps, lines):
             else:
                 tile, hf = bank.add_exact(run), 0
             size = ((bw - 1) << 2 | (bh - 1)) << 8
-            base = (prio << 15) | (ln << 13) | tile
+            base = (prio << 15) | (ln << 13) | tbits(tile)
             recs.append((by + oy, size, base | hf << 11, bx + ox + x0))
             if sym:                                            # la mitad derecha: la misma caja girada
                 mx = w - (bx + bw * 8)
@@ -1204,6 +1240,9 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
     for i, sl in slot1.items():
         src[15 + sl - 1] = i
 
+    def near1(i):
+        return slot1[min(slot1, key=lambda j: color_dist(vec(i)[0], vec(j)[0]))]
+
     def piece_line(pc):
         if pc[6] == 2:                                    # (ROOM_SPR_LINE)
             return room_line[2]
@@ -1219,7 +1258,9 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         elif ib == 2:                                     # (ROOM_SPR_LINE: los lugares de la línea de la sala)
             f = lambda c: room_line[3][c] if c else 0
         elif piece_line(pc) == BOSS_LINE:
-            f = lambda c: slot1[rep1[128 + p * 16 + c]] if c else 0
+            # (los colores del rayo, 225-229, no se cuentan: en la línea de los objetos van a los lugares fijos 9-13; en
+            # la del jefe, al más parecido: los proyectiles de Mother Brain con la paleta 6)
+            f = lambda c: (slot1[rep1[128 + p * 16 + c]] if 128 + p * 16 + c in rep1 else near1(128 + p * 16 + c)) if c else 0
         else:
             f = lambda c: slot[rep[128 + p * 16 + c]] if c else 0
         return [np.vectorize(f)(px).astype(np.int32) for px in pxs]
@@ -1250,7 +1291,7 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         else:
             tile = bank.add_exact(mp)
         prio = 1 if ((at >> 12) & 3) == 3 or os.environ.get("MM_ZOBJ_ALLHI") else 0
-        attr = (prio << 15) | (piece_line(pc) << 13) | (((at >> 15) & 1) << 12) | (((at >> 14) & 1) << 11) | tile
+        attr = (prio << 15) | (piece_line(pc) << 13) | (((at >> 15) & 1) << 12) | (((at >> 14) & 1) << 11) | tbits(tile)
         dx = x & 0x1FF
         if dx >= 0x100:
             dx -= 0x200
@@ -1287,7 +1328,7 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
             if t_ in cram:
                 cmap.append((tile + i, cram[t_][0], cram[t_][1], cluts.index(lut), k))
         prio = 1 if ((at >> 12) & 3) == 3 else 0
-        attr = (prio << 15) | (piece_line(pc) << 13) | (((at >> 15) & 1) << 12) | (((at >> 14) & 1) << 11) | tile
+        attr = (prio << 15) | (piece_line(pc) << 13) | (((at >> 15) & 1) << 12) | (((at >> 14) & 1) << 11) | tbits(tile)
         dx = x & 0x1FF
         if dx >= 0x100:
             dx -= 0x200
@@ -1370,7 +1411,7 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
     tiles = bank.data()
     # (base 0: objetos por cuadro, STREAM_ROOMS: no van juntos en la VRAM; cada entrada se renumera desde 0 y aquí solo
     # cuenta el número de tile de 11 bits de los registros)
-    lim = 2047 if base == 0 else 1280 - base
+    lim = 0x7FFF if base == 0 else 1280 - base
     if len(tiles) // 32 > lim:
         print(f"  objetos {tilesets_ptr:04X}: {len(tiles) // 32} tiles, más de {lim}: no entran", file=sys.stderr)
         return None
@@ -1380,7 +1421,15 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         print(f"  jefe: paletas del SNES {sorted(s1)} en la línea {BOSS_LINE} ({len(alive1)} colores, {merged1} fusiones), "
               f"las demás en la {OBJ_LINE} ({len(alive)} colores, {merged} fusiones)", file=sys.stderr)
     # (stream 2: tiene spritemaps extendidos enteros; md_zebes.c zebes_ext_draw solo los busca así)
-    return dict(base=base, tiles=tiles, src=src, keys=sorted(index), recs=[v & 0xFFFF for v in recs_all], stream=2 if nx else 0,
+    # (obj_color: índice de palette_buffer de los sprites -> lugar de la línea de los objetos, el que tiene o el más
+    # parecido: las entradas del juego común con los colores de la sala, common_entry)
+    obj_color = {}
+    for i in range(128, 256):
+        if i in rep and rep[i] in slot:
+            obj_color[i] = slot[rep[i]]
+        elif slot:
+            obj_color[i] = slot[min(slot, key=lambda j: color_dist(vec(i)[0], vec(j)[0]))]
+    return dict(base=base, tiles=tiles, src=src, keys=sorted(index), obj_color=obj_color, recs=[v if v > 0xFFFF else v & 0xFFFF for v in recs_all], stream=2 if nx else 0,
                 merged=merged + merged1, ncolors=len(counts) + sum(len(c) for c in bcounts.values()), nspr=nspr,
                 boss_line=bool(boss), line1_of={i: slot1[r] for i, r in rep1.items()}, corpse=(sorted(cmap, key=lambda e: (e[2], e[1], e[0])), cluts, corpse[0]) if cmap else None,
                 patches=[(src, dst, sorted(pt.items())) for (src, size, dst), pt in zip(vops, patches) if pt])
@@ -1441,6 +1490,46 @@ def frozen_entry(rom, vram, k, islot, common):
     return common["index"][content]
 
 
+def common_entry(rom, vram, pieces, color, common):
+    """una clave dibujada desde el juego común (como un congelado, frozen_entry) con los colores de la sala: pieces son
+    (x, y, atributo del SNES) de mkmd.key_pieces; color, índice de palette_buffer -> lugar de la línea de los objetos
+    (convert_state, obj_color). -> su número, o None si no dibuja nada"""
+    tiles, tidx, recs = [], {}, []
+    for (x, y, at) in pieces:
+        T, big, p = at & 0x1FF, bool(x & 0x8000), (at >> 9) & 7
+        n = 2 if big else 1
+        blk = []
+        for dx in range(n):
+            for dy in range(n):
+                px = mkmd.obj_tile_px(vram, T, dx, dy)
+                blk.append(genesis_tile_bytes(np.vectorize(lambda c: color.get(128 + p * 16 + c, 0) if c else 0)(px)
+                                              .astype(np.int32)))
+        if all(not any(b) for b in blk):
+            continue
+        blk = tuple(blk)
+        if blk not in tidx:
+            tidx[blk] = len(tiles)
+            tiles += blk
+        prio = 1 if ((at >> 12) & 3) == 3 else 0
+        attr = (prio << 15) | (OBJ_LINE << 13) | (((at >> 15) & 1) << 12) | (((at >> 14) & 1) << 11) | tidx[blk]
+        dx = x & 0x1FF
+        if dx >= 0x100:
+            dx -= 0x200
+        recs.append((y, 0x0500 if big else 0, attr, dx))
+    if not recs:
+        return None
+    assert len(tiles) <= FRZ_SLOT_TILES, "juego común: la entrada no entra en un lugar del depósito"
+    words = list(struct.unpack(">5h", mkmd.rec_header(recs))) + [v for r in recs for v in r]
+    content = (b"".join(tiles), tuple(words))
+    if content not in common["index"]:
+        common["index"][content] = len(common["list"])
+        common["list"].append((content[0], [v & 0xFFFF for v in words]))
+    return common["index"][content]
+
+
+FRZ_SLOT_TILES = 54        # el depósito fuera de las salas por cuadro: 3 lugares de 18 tiles (md_zebes.c, FRZ_SLOT)
+
+
 # salas con los objetos "por cuadro" (docs/59): sus claves no tienen tiles fijos en la VRAM; cada una es una entrada
 # del juego común (como los congelados: tiles desde 0 y registros) que la Genesis sube cuando se dibuja, a un depósito
 # de lugares en la zona de los objetos (md_zebes.c, frz_*). Kraid: su cuerpo y sus sprites no entran juntos.
@@ -1472,7 +1561,7 @@ def stream_entries(d, common, vbase):
             for i in range(recs[off]):
                 sl, attr = recs[off + 6 + 4 * i], recs[off + 7 + 4 * i]
                 w, h = ((sl >> 10) & 3) + 1, ((sl >> 8) & 3) + 1
-                t0 = (attr & 0x7FF) - base
+                t0 = tnum(attr) - base
                 blk = tuple(tiles[(t0 + j) * 32:(t0 + j + 1) * 32] for j in range(w * h))
                 if blk not in res_idx:
                     res_idx[blk] = len(res_tiles)
@@ -1487,7 +1576,7 @@ def stream_entries(d, common, vbase):
         for i in range(n):
             y, sl, attr, x = recs[off + 5 + 4 * i: off + 9 + 4 * i]
             w, h = ((sl >> 10) & 3) + 1, ((sl >> 8) & 3) + 1
-            t0 = (attr & 0x7FF) - base
+            t0 = tnum(attr) - base
             blk = tuple(tiles[(t0 + j) * 32:(t0 + j + 1) * 32] for j in range(w * h))
             if dyn:
                 blk = (i,) + blk
@@ -1604,6 +1693,7 @@ def build(rom_path, log_paths, states, frozen=None):
             kc = dict(kc or {})
             kc.update({tk: TIMER_COPIES for tk in TIMER_KEYS})
         opt = k & OPT_KEYS.get(room, set())
+        opt_common = set()
         if opt and (phase or room in STREAM_ROOMS):
             # (salas de jefes por cuadro y fases: afuera; en el depósito común correrían los números de las entradas de
             # las salas siguientes y con ellos el caché frz_hc de md_zebes.c: Ridley +0,6 %, Golden Torizo +0,3 %)
@@ -1611,20 +1701,25 @@ def build(rom_path, log_paths, states, frozen=None):
         elif opt:
             sl_ = [x for x in OBJ_SLOT_LIST if x not in CONE_SLOTS] if eye else \
                 [x for x in OBJ_SLOT_LIST if x != RAINBOW_SLOT] if room in RAINBOW_ROOMS else OBJ_SLOT_LIST
+            if has_rain(rom, st):                 # (la lluvia: RAIN_SLOT libre para el color de sus motas)
+                sl_ = [x for x in sl_ if x != RAIN_SLOT]
             fits = any(convert_state(rom, k, ts, None, slots=sl_, extra_pal=ipal, **({"base": b_} if b_ is not None else {}),
                                      boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room),
                                      corpse=cp, room_line=ROOM_SPR_LINE.get(st)) is not None
                        for b_ in ((None, low) if low < ZOBJ_BASE else (None,)))
             if not fits:
-                print(f"  sala {room:04X} estado {st:04X}: sin la explosión por contacto ({len(opt)} claves): no entra",
-                      file=sys.stderr)
+                print(f"  sala {room:04X} estado {st:04X}: la explosión por contacto ({len(opt)} claves) no entra: "
+                      f"al juego común", file=sys.stderr)
                 k = k - opt
-        ck = (frozenset(k), ts, eye, tuple(sorted(ipal.items())), low, repr(boss), tuple(vc), frozenset(fb), repr(an), tuple(vo),
+                opt_common = opt
+        ck = (frozenset(k), frozenset(opt_common), ts, eye, has_rain(rom, st), tuple(sorted(ipal.items())), low, repr(boss), tuple(vc), frozenset(fb), repr(an), tuple(vo),
               room if kc else None, room in RAINBOW_ROOMS, repr(sorted(BG_EXTRA.get(room, {}).items())), repr(cp),
               repr(ROOM_SPR_LINE.get(st)))
         if ck not in cache:                       # (lo mismo: se comparte)
             sl = [x for x in OBJ_SLOT_LIST if x not in CONE_SLOTS] if eye else \
                 [x for x in OBJ_SLOT_LIST if x != RAINBOW_SLOT] if room in RAINBOW_ROOMS else OBJ_SLOT_LIST
+            if has_rain(rom, st):                 # (la lluvia: RAIN_SLOT libre para el color de sus motas)
+                sl = [x for x in sl if x != RAIN_SLOT]
             if room in STREAM_ROOMS:              # por cuadro: los tiles no tienen que entrar juntos (base 0)
                 cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=0, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st))
             else:
@@ -1644,8 +1739,9 @@ def build(rom_path, log_paths, states, frozen=None):
             so = k & static_only.get(room, set())
             if cache[ck] is None and so:
                 print(f"  PENDIENTE sala {room:04X} estado {st:04X}: sin {len(so)} claves del recorrido estático "
-                      f"(no entran con lo demás): {sorted(so)[:6]}", file=sys.stderr)
+                      f"(no entran con lo demás): {sorted(so)[:6]}; los proyectiles, al juego común", file=sys.stderr)
                 k = k - so
+                opt_common = set(opt_common) | {x for x in so if x[0] == "p"}
                 for base_ in (ZOBJ_BASE, low):
                     cache[ck] = convert_state(rom, k, ts, None, slots=sl, extra_pal=ipal, base=base_, boss=boss, vcopies=vc, anim=an, vops=vo, key_copies=kc, bg_extra=BG_EXTRA.get(room), corpse=cp, room_line=ROOM_SPR_LINE.get(st)) \
                         if base_ == ZOBJ_BASE or low < ZOBJ_BASE else None
@@ -1673,6 +1769,22 @@ def build(rom_path, log_paths, states, frozen=None):
                         d["keys"].append(fk + (FROZEN_REF | j,))
                         have.add(fk)
                         nf += 1
+                # la explosión por contacto que no entró (OPT_KEYS): del juego común, con los colores de la sala
+                # (zebes_obj_draw la sube al depósito como un congelado)
+                for x in sorted(opt_common):
+                    pk = zkey(x)
+                    if pk in have:
+                        continue
+                    vram = vram or state_vram(rom, ts, vc)
+                    j = common_entry(rom, vram, mkmd.key_pieces(rom, ("eproj", x[1], x[2])), d["obj_color"], frozen)
+                    if j is not None:
+                        assert j < 0x8000
+                        d["keys"].append(pk + (FROZEN_REF | j,))
+                    else:                         # (no dibuja nada con los tiles del estado: como en convert_state,
+                        off_ = len(d["recs"])      #  la clave sin sprites; p. ej. el polvo del despegue en 91F8)
+                        d["recs"] = list(d["recs"]) + [v & 0xFFFF for v in struct.unpack(">5h", mkmd.rec_header([]))]
+                        d["keys"].append(pk + (off_,))
+                    have.add(pk)
                 d["keys"].sort()
                 assert len(d["recs"]) < FROZEN_REF, "objetos: los registros pasan de 0x8000 palabras"
                 if room in STREAM_ROOMS:          # por cuadro: sin tiles fijos (stream_entries)

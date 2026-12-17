@@ -1798,9 +1798,12 @@ static inline __attribute__((always_inline)) uint8 frz_draw(uint16 n, int16 x, i
 
 /* proyectiles enemigos con una clave por cuadro (md_engine.c, ep_lookup): el número de la entrada (o -1 si es una
    clave fija), y su dibujo en (x, y) con el lugar del depósito sumado, desde la página del depósito */
-int16 zebes_ep_frozen(const uint16 *r) {   /* (-2: congelado en una sala sin depósito por cuadro: no se dibuja) */
+/* proyectil del juego común: por cuadro, o (en las demás salas) la explosión por contacto que no entró en la VRAM de
+   la sala (mkzobj.common_entry), en el depósito de los congelados como ellos. -2: no se dibuja (la caja y el haz usan
+   las filas del Window) */
+int16 zebes_ep_frozen(const uint16 *r) {
   if (!zo || (uint16)(r - zo->recs) < FROZEN_REF) return -1;
-  if (!frz_stream) return -2;
+  if (!frz_stream && (nt_msgbox_active || zg->eye)) return -2;
   return (int16)((uint16)(r - zo->recs) - FROZEN_REF);
 }
 uint16 ep_cur_idx;                                /* el proyectil que se dibuja (md_engine.c: índice x 2) */
@@ -1816,6 +1819,9 @@ static __attribute__((noinline)) void zebes_ep_draw_slow(uint16 n, int16 x, int1
   if (t) {
     put_recs_t(kZebesFrzRecs + kZebesFrz[4 * n + 3], x, y, t);
     if (fb) *fb = n;
+    /* (en el depósito de los congelados, la explosión por contacto: cada cuadro suyo dura 2; su lugar queda libre un
+       cuadro después de dejar de dibujarse, no FRZ_KEEP, o con 3 lugares se perdían cuadros) */
+    if (!frz_stream) frz_last[(uint16)(t - frz_t0) / FRZ_SLOT] = md_frame_count - (FRZ_KEEP - 1);
   } else {
     /* (sus tiles se están subiendo: la última clave que este proyectil dibujó, si sigue puesta) */
     uint16 m = fb ? *fb : 0xFFFF;
@@ -1831,6 +1837,10 @@ static __attribute__((noinline)) void zebes_ep_draw_slow(uint16 n, int16 x, int1
   map_page(lp);
 }
 void zebes_ep_draw(uint16 n, int16 x, int16 y) {   /* (lo común, corto: el lugar ya puesto) */
+  if (!frz_stream) {                              /* (depósito de los congelados: sin frz_hc ni lugares de 8) */
+    if (!(nt_msgbox_active || zg->eye)) zebes_ep_draw_slow(n, x, y);
+    return;
+  }
   uint8 c = frz_hc[n & 127];
   if (c < frz_ns && frz_id[c] == n && !frz_pend[c]) {
     frz_last[c] = frz_lf;
@@ -1855,6 +1865,9 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
   } else {
     map_page(zo->page);
     r = zebes_obj_find(sm, pal, tiles);
+    /* (el juego de la fase, PHASE_SETS, tiene las piezas del esqueleto de Crocomire con la paleta 0; mientras se copia,
+       ~46 cuadros antes de Crocomire_Func_71, el SNES las dibuja con la de Crocomire, 0E00: con la 0, no invisibles) */
+    if (!r && zph_on && pal) r = zebes_obj_find(sm, 0, tiles);
     zc_put(sm, pal, tiles, r);
   }
   uint8 ok = 0;

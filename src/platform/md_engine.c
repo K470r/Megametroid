@@ -3156,7 +3156,9 @@ static __attribute__((noinline, optimize("Os"))) void rain_post(void) {
   if (rain_pal_dirty && (rain_slot_k == 0xFF || !(md_frame_count & 15))) {   /* el color de las motas: si cambió la
                                                    paleta, como mucho cada 16 cuadros (en la sala de aterrizaje cambia casi siempre) */
     rain_pal_dirty = 0;
-    static const uint8 kTry[5] = { 15, 14, 8, 7, 6 };
+    /* primero el 8: la primera línea de la sala (ZH_L0) tiene todavía los colores del HUD, y su 8 (0x668) es casi el
+       gris de las motas (con el 15, negro, salían puntos en esa línea) */
+    static const uint8 kTry[5] = { 8, 15, 14, 7, 6 };
     uint8 sl = 0, fx = 0;
     for (uint16 i = 0; i < 5 && !sl; i++) if (zebes_cone_slot(kTry[i])) sl = kTry[i];
     if (!sl) {                                  /* sin lugar libre: el color más parecido de la línea 3 (las celdas

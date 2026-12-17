@@ -140,7 +140,9 @@ static u16 read_joy(void) {
 #ifndef MD_TEST_GOD
       /* sin MD_TEST_GOD Samus recibe daño como en el SNES (Mother Brain: su rayo tiene que agotarla): fuera el visor,
          que la deja siempre con la energía llena */
+#ifdef MD_VIEWER
       { extern uint8_t nt_viewer; nt_viewer = 0; }
+#endif
 #endif
 #ifdef MD_TEST_ITEMS
       /* lo mismo que HL_ITEMS / HL_POKE (tools/rooms/: objetos, rayos y lo elegido en el HUD) */
@@ -393,7 +395,7 @@ static u16 play_game(u16 mode) {
   md_init(intro);
   { extern uint16_t selected_save_slot; selected_save_slot = g_menu_slot; }
   { extern void StartLoadedGame(uint16_t slot); if (mode == PG_LOAD) StartLoadedGame(g_menu_slot); }
-#if defined(MD_TEST_INPUT) && !defined(MD_TEST_PAGE)   /* (el TAS de gen_cmp.py: sin visor, que rellena la energía) */
+#if defined(MD_TEST_INPUT) && defined(MD_VIEWER) && !defined(MD_TEST_PAGE)   /* (EXPFL=-DMD_VIEWER, viewer.h; el TAS de gen_cmp.py: sin visor, que rellena la energía) */
   { extern uint8_t nt_viewer, nt_viewer_place, nt_viewer_enemies; nt_viewer = 1; nt_viewer_place = 1; nt_viewer_enemies = 1; }   /* ROM de prueba: el visor de salas (src/viewer.c) */
 #endif
   SYS_setHIntCallback(md_hint);

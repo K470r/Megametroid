@@ -191,6 +191,9 @@ for gname, G in GROUPS.items():
             top[x0 + i], bot[x0 + i] = 0x2000 | t0, 0x2000 | t1
         slogan = top + bot
         L["w"] |= set(slogan)
+        # las cifras grandes del porcentaje (CalcItemPercentageCount, $8B:E741: 10 cifras de 2 palabras) y el "%":
+        # el registro de palabras sale de una partida con otro porcentaje (faltaba el "1" del 100%)
+        L["w"] |= {rw(0x8BE741 + 2 * i) for i in range(20)} | {14442, 14458}
     # el español: filas que cambian (sus palabras, a la tabla) y letras con tilde en tiles vacíos de la VRAM
     es_rows, es_words = mkending_es.rows_for(gname, vram, G["bg1_chr"], L["w"] | {v for _, ws in scr_a for v in ws},
                                              ES_CREDITS, ES_SCREEN)

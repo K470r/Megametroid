@@ -205,6 +205,20 @@ corrido) que se igualan en el siguiente. La lógica coincide.
     regresión (intro, Ceres) no hacía nada y en el TAS iba apagado. Al crecer los datos de Zebes el sonido se reparte
     otra vez (make snd, o make full): la página 14 ya no queda libre.
 
+18. **Auditoría de imagen SNES contra Genesis (Dec 17)**: 349 pares del recorrido + 50 del final; 28 hallazgos (14
+    altos). Arreglados:
+    - A12, el final decía "00%": la tabla de celdas del final (mkending.py) salía de una partida que solo mostró el
+      "0" y el "%"; cualquier otra cifra quedaba en blanco (con 40 % se veía "0%"). Ahora lleva las 10 cifras de
+      $8B:E741. El "GENESIS DOES..." queda.
+    - A06, sala de Ridley de Ceres sin bloques ni piso: con la línea 1 de Ridley y el HUD usando 11 colores de la 3,
+      a la sala le quedaban 18 para 47 (29 fundidos, todos los azules en uno). Como en Zebes, la línea 3 cambia debajo
+      del HUD (mkmd.py hud_swap, kSrc3; md_engine.c: un paso más en la cadena del haze, marca 0xFFFF en md_hint, o
+      md_hint_obj sin haze). Al fundir se pesa por los píxeles del color que se pierde.
+      Ojo: más tiles de fondo corren RIDLEY_TILE_FIRST; hay que rehacer mkgetaway.py y md_cine.o (`.incbin`: make no
+      lo sigue; `make full` sí).
+    - A05, Phantoon pegado arriba con la onda: el plano B tomaba el scroll vertical del A (solo para el cielo).
+    Queda de Ceres: todo algo más oscuro y verdoso que el SNES (el haze azul solo va al color de fondo).
+
 ## Pendiente (Genesis contra hl)
 - DA60 y DD58: algunas claves que existen no se dibujan un cuadro suelto (el depósito por cuadro lleno).
 - A0D2: wrecked_ship_robot_palanim_timer distinto (0x35 contra 0x15), cosmético.

@@ -320,19 +320,20 @@ static uint8 zobj_hint;
    (LayerBlendFunc_28/2A). La neblina del Bomb Torizo (LayerBlendFunc 0x2C) va por franjas: lq_prepare */
 static int8 tint_r, tint_g, tint_b;
 uint8 tint_on;                                /* (md_zebes.c lo lee: sin tinte, los colores de los objetos directos) */
-/* el color con el tinte, ya en la CRAM: kCram555 va canal por canal (comprobado en el PC para los 32768), así que al
-   cambiar el tinte se arman tres tablas de 32 (cada canal sumado, recortado y convertido) y cada color son tres
-   lecturas: la bomba de poder cambia el tinte casi en cada cuadro de su explosión (docs/58) */
+/* el color con el tinte: al cambiar el tinte se arman tres tablas de 32 (cada canal sumado y recortado) y cada color
+   son tres lecturas y la de kCram555: la bomba de poder cambia el tinte casi en cada cuadro de su explosión (docs/58) */
 static uint8 tint_lr[32], tint_lg[32], tint_lb[32];   /* (bytes: la RAM es justa) */
 static void tint_tables(void) {
   for (int16 v = 0; v < 32; v++) {
     int16 r = v + tint_r, g = v + tint_g, b = v + tint_b;
     r = r < 0 ? 0 : r > 31 ? 31 : r; g = g < 0 ? 0 : g > 31 ? 31 : g; b = b < 0 ? 0 : b > 31 ? 31 : b;
-    tint_lr[v] = (uint8)kCram555[r]; tint_lg[v] = (uint8)(kCram555[g << 5] >> 4); tint_lb[v] = (uint8)(kCram555[b << 10] >> 8);
+    tint_lr[v] = (uint8)r; tint_lg[v] = (uint8)g; tint_lb[v] = (uint8)b;
   }
 }
+/* (cada canal con el tinte y recortado; el color, el de kCram555: con los oscuros no es canal por canal, convert_rooms
+   snes_to_genesis cuida el matiz) */
 static inline uint16 tint_cram(uint16 c) {
-  return tint_lr[c & 31] | (uint16)tint_lg[(c >> 5) & 31] << 4 | (uint16)tint_lb[(c >> 10) & 31] << 8;
+  return kCram555[tint_lr[c & 31] | (uint16)tint_lg[(c >> 5) & 31] << 5 | (uint16)tint_lb[(c >> 10) & 31] << 10];
 }
 /* el cielo de la superficie (zg->skym, mkzebes.cram_fine_table): sus grises oscuros, que en el SNES van de 8 en 8,
    caen casi todos en el mismo nivel del DAC; kCramFine (página 7) dice cuánto sube o baja cada canal respecto del
@@ -460,7 +461,7 @@ __asm__(
   "9:  rte\n");
 void md_hint_lq(void);
 void zebes_obj_colors_add(int16 ar, int16 ag, int16 ab, uint16 *out);
-/* tablas por canal (5 bits -> el canal de la Genesis, como tint_tables): cada color, tres lecturas */
+/* tablas por canal (5 bits sumados y recortados, como tint_tables): cada color, tres lecturas y la de kCram555 */
 #define lq_tab ((uint8 *)cinematic_text_tilemap + 3648)       /* 2 x 96: el cuerpo y la superficie */
 void zebes_obj_colors_tab(const uint8 *t, uint16 *out);
 static inline int16 lq_clip(int16 a) { return a < -128 ? -128 : a > 96 ? 96 : a; }
@@ -474,7 +475,7 @@ static void lq_palette(const uint8 *t, uint16 *out) {   /* las 64: con el color 
     uint16 o = cram_off[i];
     if (o == 0xFFFE) { out[i] = cram[i]; continue; }
     uint16 c = o == 0xFFFF ? 0 : *(const uint16 *)(pbb + o);
-    out[i] = t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 4 | (uint16)t[64 + ((c >> 10) & 31)] << 8;
+    out[i] = kCram555[t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 5 | (uint16)t[64 + ((c >> 10) & 31)] << 10];
   }
   out[48] = cram[48];
   zebes_obj_colors_tab(t, out + 49);
@@ -510,8 +511,8 @@ static void lq_partial(const uint8 *t, const uint8 *u, uint16 *col, uint16 *cols
         for (uint8 sl = cram_rev[i]; sl != 0xFF; sl = cram_next[sl]) {
           if (sl >= 48) continue;
           uint16 c = *(const uint16 *)(pbb + cram_off[sl]);
-          col[sl] = t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 4 | (uint16)t[64 + ((c >> 10) & 31)] << 8;
-          cols[sl] = u[c & 31] | (uint16)u[32 + ((c >> 5) & 31)] << 4 | (uint16)u[64 + ((c >> 10) & 31)] << 8;
+          col[sl] = kCram555[t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 5 | (uint16)t[64 + ((c >> 10) & 31)] << 10];
+          cols[sl] = kCram555[u[c & 31] | (uint16)u[32 + ((c >> 5) & 31)] << 5 | (uint16)u[64 + ((c >> 10) & 31)] << 10];
         }
       }
     }

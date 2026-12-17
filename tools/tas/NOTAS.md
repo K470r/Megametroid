@@ -218,6 +218,16 @@ corrido) que se igualan en el siguiente. La lógica coincide.
       lo sigue; `make full` sí).
     - A05, Phantoon pegado arriba con la onda: el plano B tomaba el scroll vertical del A (solo para el cielo).
     Queda de Ceres: todo algo más oscuro y verdoso que el SNES (el haze azul solo va al color de fondo).
+    - A01/A02/M01, colores oscuros que salían grises o verde azulado (Norfair, arena de Maridia, el azul marino de
+      Crateria y Brinstar): el nivel más cercano por canal llevaba el marrón (64,40,16) a (1,1,1) y el marino
+      (0,16,48) a (0,1,1). Ahora (convert_rooms.py, `_dac_dark`, solo con el canal mayor < 128) se elige entre los dos
+      niveles vecinos de cada canal el más cercano que guarda el orden de los canales que difieren bastante y la
+      igualdad de los que son casi iguales (los grises quedan grises). Cambian 1443 de los 32768 colores, todos
+      oscuros. El tinte (tint_cram) y los líquidos (lqc, kLqExt) componen en BGR555 y pasan por kCram555, así que
+      usan la misma regla. Al bajar a 2 líneas (mkzebes.py) se pesa por uso en todas las salas (MM_USAGE_ALL), por los
+      fondos BG2 de biblioteca (MM_BG2_WEIGHT) y por los bloques de ítems, con +1 para que lo que no se ve no decida.
+      Los drops (paleta común 128-143) no tienen colores oscuros: no cambian. Queda: D4C2 sin el muro marrón del SNES
+      (capas, no color) y el verde azulado muy oscuro de Maridia (0,16,8) que sale verde.
 
 ## Pendiente (Genesis contra hl)
 - DA60 y DD58: algunas claves que existen no se dibujan un cuadro suelto (el depósito por cuadro lleno).

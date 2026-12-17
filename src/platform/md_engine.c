@@ -1411,8 +1411,21 @@ void DrawSamusSpritemap(uint16 idx, uint16 x, uint16 y) {  // 0x8189AE
   put_recs(kSamusSprRecs + o, (int16)x, (int16)y, 0);
 }
 
+/* Samus de frente con el traje normal ($90:868D): un sprite más de 8x8, el tile 0x21 de los sprites comunes ($9A:D200)
+   con la paleta 4 (la de Samus) y prioridad 3. En Ceres es una clave de la sala; en Zebes va en FRONT_TILE, el último
+   de la mitad de arriba de Samus (en esa pose usa 8 de sus 16), con la línea de Samus (sus colores 1-15 son los
+   192-207, los mismos índices: samus_line_src) y se copia en el vblank mientras Samus está así (md_vblank) */
+#define FRONT_TILE (SAMUS_BASE + 15)
 void DrawSamusFrontExtra(void) {  // 0x90868D: un sprite más con Samus de frente
-  if (!drawkey(5, 0, 0, 0, (int16)(samus_x_pos - 7 - layer1_x_pos), (int16)(samus_y_pos - 17 - layer1_y_pos))) missing(5, 0, 0, 0);
+  int16 x = (int16)(samus_x_pos - 7 - layer1_x_pos), y = (int16)(samus_y_pos - 17 - layer1_y_pos);
+  if (drawkey(5, 0, 0, 0, x, y)) return;
+  if (!md_zebes || samus_vram_n[0] >= 16) { missing(5, 0, 0, 0); return; }
+  if (x < -8 || x >= 256 || y < -8 || y >= 224 || sp_ptr == spr + MAX_SPR) return;
+  GenSpr *s = sp_ptr++;
+  s->y = y + 129;
+  s->size_link = (uint16)(s - spr + 1);
+  s->attr = (uint16)(0x8000 | (SAMUS_PAL << 13) | FRONT_TILE);
+  s->x = x + 128;
 }
 
 void md_put_recs(const uint16 *r, int16 x, int16 y) {   /* md_putrecs (asm, más abajo) */
@@ -3627,6 +3640,9 @@ void md_vblank(uint16_t late) {
       vdp_dma_vram(samus_dma_src[1], (SAMUS_BASE + 16) * 32, samus_dma_tiles[1] * 16);
       samus_vram_src[1] = samus_dma_src[1]; samus_vram_n[1] = samus_dma_tiles[1];
     }
+    /* Samus de frente (DrawSamusFrontExtra): su tile después de los de la mitad de arriba (que no llegan a él) */
+    if (md_zebes && samus_pose == kPose_00_FaceF_Powersuit && samus_vram_n[0] < 16)
+      vdp_dma_vram(kFrontTile, FRONT_TILE * 32, 16);
     samus_dma_src[0] = samus_dma_src[1] = 0;
     if (intro_on || cine_stage) samus_vram_src[0] = samus_vram_src[1] = 0;   /* ahí se usa la VRAM para otras cosas */
   }

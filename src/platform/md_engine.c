@@ -289,24 +289,30 @@ __asm__(
   "    rte\n");
 
 /* Zebes: debajo del HUD, los colores 1-15 de la línea 3 pasan a ser los de los enemigos de la sala y el rayo (en el
-   vblank vuelven los del HUD). Una sola interrupción por cuadro: se apaga a sí misma. */
+   vblank vuelven los del HUD). Una sola interrupción por cuadro: se apaga a sí misma. Escritos de a 4 en el borrado
+   horizontal de las líneas 32-35 (en la consola, escribir la CRAM con la imagen en curso deja puntos: una raya entre
+   el HUD y la sala; ver md_hint_msg) */
 __asm__(
   "    .text\n"
   "    .global md_hint_obj\n"
   "md_hint_obj:\n"
   "    cmpi.b #0xE0,0xC00008\n"           /* aún en el vblank (interrupción pendiente de antes): nada */
-  "    bcc.s 1f\n"
+  "    bcc 1f\n"
   "    cmpi.b #30,0xC00008\n"             /* antes de la línea 30 (la primera es la 31): la que salta al volver a */
-  "    bcs.s 1f\n"                         /* activarlas si el vblank se pasó al HUD; nada (docs/60) */
+  "    bcs 1f\n"                         /* activarlas si el vblank se pasó al HUD; nada (docs/60) */
   "    move.l %a0,-(%sp)\n"
   "    lea zobj_col,%a0\n"
-  "    move.l #0xC0620000,0xC00004\n"
+  "    move.l #0xC0620000,0xC00004\n"      /* (de a 4 en el borrado horizontal: MB_HB_WAIT, más abajo) */
+  "20: btst #2,0xC00005\n" "    bne 20b\n" "30: btst #2,0xC00005\n" "    beq 30b\n"
   "    move.l (%a0)+,0xC00000\n"
   "    move.l (%a0)+,0xC00000\n"
+  "21: btst #2,0xC00005\n" "    bne 21b\n" "31: btst #2,0xC00005\n" "    beq 31b\n"
   "    move.l (%a0)+,0xC00000\n"
   "    move.l (%a0)+,0xC00000\n"
+  "22: btst #2,0xC00005\n" "    bne 22b\n" "32: btst #2,0xC00005\n" "    beq 32b\n"
   "    move.l (%a0)+,0xC00000\n"
   "    move.l (%a0)+,0xC00000\n"
+  "23: btst #2,0xC00005\n" "    bne 23b\n" "33: btst #2,0xC00005\n" "    beq 33b\n"
   "    move.l (%a0)+,0xC00000\n"
   "    move.w (%a0)+,0xC00000\n"
   "    move.w #0x8004,0xC00004\n"
@@ -433,31 +439,43 @@ __asm__(
   "    .global md_hint_lq\n"
   "md_hint_lq:\n"
   "    cmpi.b #0xE0,0xC00008\n"           /* aún en el vblank: nada */
-  "    bcc.s 9f\n"
+  "    bcc 9f\n"
   "    cmpi.b #30,0xC00008\n"             /* antes de la línea 30 (la primera es la 31): la que salta al volver a */
-  "    bcs.s 9f\n"                         /* activarlas si el vblank se pasó al HUD; nada (docs/60) */
-  "    movem.l %d0/%a0-%a1,-(%sp)\n"
+  "    bcs 9f\n"                         /* activarlas si el vblank se pasó al HUD; nada (docs/60) */
+  "    movem.l %d0-%d1/%a0-%a1,-(%sp)\n"
   "    movea.l lq_hp,%a0\n"
   "    cmpi.b #40,0xC00008\n"             /* arriba (la primera del cuadro, línea 31): desde el primer paso */
-  "    bcc.s 3f\n"
+  "    bcc 3f\n"
   "    lea cinematic_text_tilemap+3968,%a0\n"   /* (lq_steps) */
   "3:  move.l (%a0)+,%a1\n"
   "    move.w (%a0)+,%d0\n"
   "    cmpa.w #0,%a1\n"
-  "    beq.s 1f\n"
+  "    beq 1f\n"
   "    move.l (%a0),0xC00004\n"
   "    subq.w #1,%d0\n"
+  "    cmpi.w #15,%d0\n"                  /* hasta 16 colores (la línea 3 debajo del HUD): de a 4 en el borrado */
+  "    bhi 2f\n"                         /* horizontal (los puntos de la CRAM en la consola, ver md_hint_msg) */
+  "6:  moveq #3,%d1\n"
+  "7:  btst #2,0xC00005\n"
+  "    bne 7b\n"
+  "8:  btst #2,0xC00005\n"
+  "    beq 8b\n"
+  "10: move.w (%a1)+,0xC00000\n"
+  "    subq.w #1,%d0\n"
+  "    bcs 5f\n"
+  "    dbra %d1,10b\n"
+  "    bra 6b\n"
   "2:  move.w (%a1)+,0xC00000\n"
   "    dbra %d0,2b\n"
-  "    bra.s 5f\n"
+  "    bra 5f\n"
   "1:  cmpi.w #0xFFFF,%d0\n"              /* paso final (sin colores, n 0xFFFF): se queda en él */
-  "    bne.s 5f\n"
+  "    bne 5f\n"
   "    move.w 4(%a0),0xC00004\n"
-  "    bra.s 4f\n"
+  "    bra 4f\n"
   "5:  addq.l #4,%a0\n"
   "    move.w (%a0)+,0xC00004\n"
   "    move.l %a0,lq_hp\n"
-  "4:  movem.l (%sp)+,%d0/%a0-%a1\n"
+  "4:  movem.l (%sp)+,%d0-%d1/%a0-%a1\n"
   "9:  rte\n");
 void md_hint_lq(void);
 void zebes_obj_colors_add(int16 ar, int16 ag, int16 ab, uint16 *out);
@@ -683,29 +701,42 @@ static void lq_prepare(void) {
 /* caja de mensaje (src/msgbox.c): sprites con los tiles de sus celdas (kMsgTiles, mkmd.py) en la línea 3; en las
    líneas de la caja la línea 3 vuelve a tener los colores del HUD (interrupciones: 31 los de los enemigos, 63 nada,
    arriba de la caja los del HUD, abajo de la caja otra vez los de los enemigos) */
+/* los pasos con colores (la línea 31, arriba y abajo de la caja): en la consola, cada escritura en la CRAM con la imagen en curso
+   deja un punto del color escrito donde está el haz (las 15 seguidas eran una línea punteada debajo de la caja, en la
+   mitad derecha; los emuladores no lo muestran). Se escriben de a 4 en el borrado horizontal de 4 líneas
+   seguidas (MB_PACE: el de arriba salta antes y los colores del HUD ya están al empezar la caja; el de abajo, no: si
+   no, las últimas líneas de la caja quedaban con colores mezclados; la sala debajo los tiene unas líneas después) */
 typedef struct __attribute__((packed)) { const uint16 *col; uint16 reg; } MbStep;
+#define MB_PACE 4
 static MbStep mb_steps[4];
 static const MbStep *volatile mb_hp;
+#define MB_HB_WAIT(n) \
+  "2" #n ": btst #2,0xC00005\n" "    bne.s 2" #n "b\n" \
+  "3" #n ": btst #2,0xC00005\n" "    beq.s 3" #n "b\n"
 __asm__(
   "    .text\n"
   "    .global md_hint_msg\n"
   "md_hint_msg:\n"
   "    cmpi.b #0xE0,0xC00008\n"           /* aún en el vblank: nada */
-  "    bcc.s 9f\n"
+  "    bcc 9f\n"
   "    cmpi.b #30,0xC00008\n"             /* antes de la línea 30 (la primera es la 31): la que salta al volver a */
-  "    bcs.s 9f\n"                         /* activarlas si el vblank se pasó al HUD; nada (docs/60) */
+  "    bcs 9f\n"                         /* activarlas si el vblank se pasó al HUD; nada (docs/60) */
   "    movem.l %a0-%a1,-(%sp)\n"
   "    movea.l mb_hp,%a0\n"
   "    move.l (%a0)+,%a1\n"
   "    cmpa.w #0,%a1\n"
-  "    beq.s 1f\n"
-  "    move.l #0xC0620000,0xC00004\n"
+  "    beq 1f\n"
+  "    move.l #0xC0620000,0xC00004\n"      /* (el bit 2 del estado del VDP: borrado horizontal) */
+  MB_HB_WAIT(0)
   "    move.l (%a1)+,0xC00000\n"
   "    move.l (%a1)+,0xC00000\n"
+  MB_HB_WAIT(1)
   "    move.l (%a1)+,0xC00000\n"
   "    move.l (%a1)+,0xC00000\n"
+  MB_HB_WAIT(2)
   "    move.l (%a1)+,0xC00000\n"
   "    move.l (%a1)+,0xC00000\n"
+  MB_HB_WAIT(3)
   "    move.l (%a1)+,0xC00000\n"
   "    move.w (%a1)+,0xC00000\n"
   "1:  move.w (%a0)+,0xC00004\n"
@@ -3816,8 +3847,11 @@ void md_vblank(uint16_t late) {
     if (cv_active) cv_active = 0;
     uint8 want = mb_bot > mb_top && mb_top >= ZH_L1 + 3 ? 2 : 1;   /* caja de mensaje: más interrupciones */
     if (want == 2) {
-      mb_steps[0].col = zobj_col; mb_steps[0].reg = 0x8A00 | (uint16)(mb_top - 1 - ZH_L1 - 1);
-      mb_steps[1].col = 0;        mb_steps[1].reg = 0x8A00 | (uint16)(mb_bot - mb_top - 1);
+      /* (MB_PACE: el paso 2 salta antes; los colores entran en el borrado de las líneas que siguen) */
+      int16 pc = mb_top - 1 - ZH_L1 - 1;
+      pc = pc > MB_PACE ? MB_PACE : pc;
+      mb_steps[0].col = zobj_col; mb_steps[0].reg = 0x8A00 | (uint16)(mb_top - 1 - ZH_L1 - 1 - pc);
+      mb_steps[1].col = 0;        mb_steps[1].reg = 0x8A00 | (uint16)(mb_bot - mb_top + pc - 1);   /* (abajo, no antes) */
       mb_steps[2].col = mb_col;    mb_steps[2].reg = 0x8AFF;
       mb_steps[3].col = zobj_col; mb_steps[3].reg = 0x8004;
       mb_hp = mb_steps;

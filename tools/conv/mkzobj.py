@@ -394,6 +394,12 @@ BOSS_PALETTES = {
     (0xA6, 0xA0F5): {
         None: [[(0xA6E150, 241, 14)], [(0xA6E46A, 241, 14)], [(0xA6E486, 241, 14)], [(0xA6E4A2, 241, 14)]],
     },
+    # Botwoon (Botwoon_Init $B3:9583): su línea 7 de sprites; al perder vida Botwoon_HealthBasedPalHandling ($B3:982B)
+    # escribe en 7E:C1E0 (240-255) la paleta n de $B3:971B (32 bytes cada una, 8). En la línea de los objetos sus
+    # naranjas y verdes se juntaban con el blanco y el magenta: el cuerpo blanco (auditoría A04)
+    (0xB3, 0x9583): {
+        None: [[(0xB3971B + 32 * n + 2, 241, 15)] for n in range(8)],
+    },
     # Mother Brain (MotherBrainsBody_Init $A9:8687): con los demás objetos de la sala eran 90 colores en una línea (el
     # cerebro salía amarillo); en la línea del jefe sus paletas del SNES. El inicio escribe 15 colores de
     # kMotherBrainPalette_4 ($A9:9514) en 7E:C162 (177) y de kMotherBrainPalette_3 ($A9:94F4) en 7E:C1E2 (241).
@@ -407,6 +413,9 @@ BOSS_PALETTES = {
     },
 }
 BOSS_LINE = 1
+# proyectiles de un jefe con la paleta de sus sprites (van en la línea del jefe, como él): {banco del jefe: paletas}.
+# Botwoon: su cuerpo son proyectiles (EprojInit_BotwoonsBody $86:EA31) con eproj_gfx_idx | 0E00, la paleta 7
+BOSS_EPROJ_PAL = {0xB3: frozenset({7})}
 # índices de un jefe que nada dibuja antes de un momento de BOSS_PALETTES: al juntar colores cuentan con el color de
 # ese momento también en los de antes. Mother Brain: la línea 7 de sprites (241-255) es gris como su línea 1 hasta
 # que llega la bebé (el momento 2), y sólo la usa la bebé: si no, sus verdes y rojos se juntaban por esos grises
@@ -1128,13 +1137,14 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         kp = mkmd.key_pieces(rom, key)
         wgt = SAMUS_PROJ_WEIGHT if k[0] in "jt" else corpse[2] if corpse and (k in corpse[0] or
                                                                           tuple(k[1:3]) in corpse[3]) else 1
-        is_boss = boss is not None and k[0] == "e" and int(k[1], 16) == boss[0]
+        is_boss_k = boss is not None and k[0] == "e" and int(k[1], 16) == boss[0]
         in_room = room_line is not None and k[0] == "e" and int(k[1], 16) == room_line[0]   # (ROOM_SPR_LINE)
         wtrail = k[0] == "t" and (int(k[1], 16) & 0x1FF) in WAVE_TRAIL_TILES and (int(k[1], 16) >> 9) & 7 == WAVE_TRAIL_PAL
         out = []
         for (x, y, at) in kp:
             T, p, big = at & 0x1FF, (at >> 9) & 7, bool(x & 0x8000)
             n = 2 if big else 1
+            is_boss = is_boss_k or (boss is not None and k[0] == "p" and p in BOSS_EPROJ_PAL.get(boss[0], ()))
             if in_room and p == room_line[1]:             # (con la línea de la sala: no cuenta en la de los objetos)
                 pxs = [mkmd.obj_tile_px(vram_k, T, dx, dy) for dx in range(n) for dy in range(n)]
                 out.append((x, y, at, p, big, pxs, 2, False))

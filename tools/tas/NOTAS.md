@@ -228,6 +228,22 @@ corrido) que se igualan en el siguiente. La lógica coincide.
       fondos BG2 de biblioteca (MM_BG2_WEIGHT) y por los bloques de ítems, con +1 para que lo que no se ve no decida.
       Los drops (paleta común 128-143) no tienen colores oscuros: no cambian. Queda: D4C2 sin el muro marrón del SNES
       (capas, no color) y el verde azulado muy oscuro de Maridia (0,16,8) que sale verde.
+    - A03, Crocomire con el brazo, la garra y la bola magenta: sus piezas (paleta 7 de sprites) iban a la línea de
+      los objetos (10 lugares para 39 colores) y sus rojos se juntaban con el magenta de la paleta 5. Ahora van a la
+      línea de su cuerpo del BG2 (ROOM_SPR_PAL, como Kraid; su cuerpo usa la paleta 6 del BG, parecida: cada color
+      al lugar más cercano, modo "near").
+    - A04, Botwoon: el cuerpo blanco de la auditoría era un cuadro de destello, pero el cuerpo salía con franjas
+      magenta y la cabeza magenta. Botwoon va en BOSS_PALETTES (su línea propia, los 8 juegos de
+      Botwoon_HealthBasedPalHandling) y su cuerpo, que son proyectiles con la paleta 7, con él (BOSS_EPROJ_PAL).
+      La sala va en una línea.
+19. **Rayas en la consola (MiSTer) debajo de la caja de mensaje y entre el HUD y la sala (Norfair)**: escribir la
+    CRAM con la imagen en curso deja en la consola un punto del color escrito donde está el haz (Genesis Plus GX no lo
+    muestra); los 15 colores de la línea 3 seguidos eran una línea punteada. md_hint_obj, md_hint_msg y los pasos de
+    hasta 16 colores de md_hint_lq los escriben de a 4 en el borrado horizontal (bit 2 del estado del VDP) de 4
+    líneas seguidas; el paso de arriba de la caja salta 4 líneas antes (MB_PACE). Pendiente: los pasos de 48 y 64
+    colores de la superficie del líquido (no entran en el borrado de sus 8 líneas) y el de Ceres (md_hint, marca
+    0xFFFF). Visto también: al abrir una caja, un cuadro con un rectángulo rojo (15399 de la ROM TAS), y la puerta
+    algo más oscura con la caja abierta.
 
 ## Pendiente (Genesis contra hl)
 - DA60 y DD58: algunas claves que existen no se dibujan un cuadro suelto (el depósito por cuadro lleno).

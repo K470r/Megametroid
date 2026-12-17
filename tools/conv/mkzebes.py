@@ -1427,8 +1427,12 @@ KRAID_WALL_ROOMS = {0xA59F}                        # sala: byte de la VRAM del t
 # puerta (1) entra con el cuerpo y deja lugar a los azules de los bloques
 # piezas de un jefe con una paleta de sprites igual a la de su cuerpo en el fondo (mkzobj.ROOM_SPR_LINE): {sala:
 # (banco, paleta de sprites, paleta del BG, colores de referencia en la ROM)}. Kraid: sprites 7 = BG 7
-# (kKraid_BgPalette7 $A7:B3D3, el paso de la vida entera: + 256)
-ROOM_SPR_PAL = {0xA59F: (0xA7, 7, 7, 0xA7B3D3 + 256)}
+# (kKraid_BgPalette7 $A7:B3D3, el paso de la vida entera: + 256). Crocomire: sprites 7 = BG 7 (el brazo, la garra, la
+# bola del pecho y la lengua, palette_index 0E00; $A4:B89D, la que Crocomire_Func_31 vuelve a poner tras el destello):
+# en la línea de los objetos sus rojos se juntaban con el magenta de la paleta 5 y salían magenta (auditoría A03)
+# Su cuerpo en el BG2 usa la paleta 6 del BG (los mismos tonos, no iguales): con 4 elementos, cada color va al lugar de
+# color más parecido de la línea del cuerpo (los colores de la línea, del tileset de la sala)
+ROOM_SPR_PAL = {0xA59F: (0xA7, 7, 7, 0xA7B3D3 + 256), 0xA98D: (0xA4, 7, 6, 0xA4B89D, "near")}
 KRAID_BODY_LINES = {int(x) for x in os.environ.get("MM_KRAID_BODY_LINES", "7,1").split(",")}
 KRAID_MOUTH = (0xA797C8, 0xA79AC8, 0xA79DC8, 0xA7A0C8)   # 352 palabras cada uno (filas de arriba del mapa)
 
@@ -1767,7 +1771,8 @@ def main():
     for st, ra, ts in obj_states:
         if ra not in ROOM_SPR_PAL or ("st", st) not in gfx_keys:
             continue
-        bank, spal, bgpal, ref = ROOM_SPR_PAL[ra]
+        bank, spal, bgpal, ref = ROOM_SPR_PAL[ra][:4]
+        near = len(ROOM_SPR_PAL[ra]) > 4
         rows = entries[gfx_keys[("st", st)]]["src"]
         want = {bgpal * 16 + c for c in range(1, 16)}
         line = max(range(len(rows)), key=lambda L: sum(1 for i in rows[L] if i in want))
@@ -1775,6 +1780,15 @@ def main():
             continue                                  # (los estados sin el cuerpo: abajo, el de otro estado)
         refc = {bgpal * 16 + c: snes_to_genesis(w16(ref + 2 * c), COLOR_MODE) for c in range(16)}
         lut = [0] * 16
+        if near:                                      # (paleta parecida: el lugar de color más cercano de la línea)
+            tpal = tileset(r(0x8F0000 | st, 26)[3])["pal"]
+            linec = {s_: snes_to_genesis(tpal[rows[line][s_]], COLOR_MODE) for s_ in range(1, 16)
+                     if rows[line][s_] < len(tpal)}
+            for c in range(1, 16):
+                lut[c] = min(linec, key=lambda s_: color_dist(linec[s_], refc[bgpal * 16 + c]))
+            mkzobj.ROOM_SPR_LINE[st] = (bank, spal, line, lut)
+            print(f"  {st:04X}: piezas de {bank:02X} (paleta {spal}) en la línea {line}: {lut}", file=sys.stderr)
+            continue
         for c in range(1, 16):
             i = bgpal * 16 + c
             sl = [s_ for s_ in range(1, 16) if rows[line][s_] == i]

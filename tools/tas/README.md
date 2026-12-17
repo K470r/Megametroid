@@ -4,6 +4,22 @@ El usuario tiene un TAS del SNES (100 %, con glitches; `.smv` de snes9x 1.43, **
 reproducirlo en hlref (el decomp) anclado al SNES, y después en la ROM de prueba de la Genesis, para comparar la
 partida entera y arreglar la Genesis.
 
+## Todo de una vez: `tools/tas/todo.sh`
+
+Con tu ROM en `sm/sm.smc` y lo de `make_inputs.sh` (`work/inputs/env.sh`):
+
+    sh tools/tas/todo.sh            # deja todo en work/tas (~35 min; TAS_SIN_FULL=1: sin make full, ~10)
+
+- `work/tas/megametroid.bin`: la ROM jugable.
+- `work/tas/megametroid_tas.bin`: la ROM que juega sola el TAS desde Ceres hasta los créditos (cualquier emulador
+  de Genesis).
+- `work/tas/r.tr`, `r.in`, `r.log`: el TAS en el decomp (hltas) siguiendo al SNES hasta los créditos.
+- `work/tas/cmp.txt`: la Genesis contra el decomp cuadro a cuadro (Genesis Plus GX).
+
+Además de lo del README principal hace falta `g++` y `zlib1g-dev`. snes9x 1.43 se compila en 64 bits
+(`build_s9x143.sh`, rama snes9x-143-v17). La de 32 bits (`build_s9x143_32.sh`) necesita gcc-multilib, que en Ubuntu
+desinstala gcc-m68k-linux-gnu.
+
 ## Piezas
 
 1. **snes9x-rr 1.43** (se baja y compila aparte, fuera del repo). Cambios:

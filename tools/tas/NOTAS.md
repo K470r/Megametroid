@@ -189,6 +189,10 @@ corrido) que se igualan en el siguiente. La lógica coincide.
     que por la consola (ZH_L0, MiSTer) todavía tiene los colores del HUD en la línea 3 (con el 7 salían verdes; con el
     15, negras). Con el 8 (en el HUD 0x668, casi el gris de las motas) ya no se notan; rain_post prueba primero el 8.
 
+14. **`todo.sh`**: la ROM jugable, el TAS en el decomp y la ROM de la Genesis con el TAS, de una vez (ver README).
+    Probado desde cero: s11.bin 195987 registros, 100 cajas; hl llega a los créditos (paso 219370); la Genesis
+    compara 206687 entradas con 102 distintas (cuadros de lag de hl y sueltos) y llega a los créditos.
+
 ## Pendiente (Genesis contra hl)
 - DCB1 (la bebé con los enemigos secos): 22 claves del recorrido estático no entran (los cadáveres de enemigos, la
   bebé A9 9F00/9F1A); en el TAS faltan 9. Haría falta esa sala por cuadro (STREAM_ROOMS) o el juego común.

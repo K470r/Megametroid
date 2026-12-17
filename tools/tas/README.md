@@ -16,6 +16,13 @@ Con tu ROM en `sm/sm.smc` y lo de `make_inputs.sh` (`work/inputs/env.sh`):
 - `work/tas/r.tr`, `r.in`, `r.log`: el TAS en el decomp (hltas) siguiendo al SNES hasta los créditos.
 - `work/tas/cmp.txt`: la Genesis contra el decomp cuadro a cuadro (Genesis Plus GX).
 
+Para grabarlo en video (1080p, píxeles nítidos, sonido; ~1 h para la partida entera, ~1 GB libre a la vez):
+
+    sh tools/tas/video.sh           # work/tas/megametroid_tas.bin -> work/tas/megametroid_tas.mp4
+    DESDE=20000 CUADROS=3000 sh tools/tas/video.sh   # un trozo, para probar
+
+Hace falta `ffmpeg` y Pillow. Variables: `ESCALA` (4), `CALIDAD` (CRF 16), `TRAMO` (3000 cuadros por tramo).
+
 Además de lo del README principal hace falta `g++` y `zlib1g-dev`. snes9x 1.43 se compila en 64 bits
 (`build_s9x143.sh`, rama snes9x-143-v17). La de 32 bits (`build_s9x143_32.sh`) necesita gcc-multilib, que en Ubuntu
 desinstala gcc-m68k-linux-gnu.

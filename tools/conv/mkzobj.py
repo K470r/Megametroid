@@ -600,43 +600,65 @@ def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozense
         if r != i:
             alive[r] += counts[i]
     merged, cost = 0, 0.0
+    cnt0 = dict(alive)                                    # (píxeles de cada color de partida)
+    members = {i: [i] for i in alive}                     # (los colores de partida que ya van en cada uno)
+    dcache = {}
+
+    def dist(i, j):
+        if (i, j) not in dcache:
+            vi, vj = vec(i), vec(j)
+            d = sum(color_dist(x, y) for x, y in zip(vi, vj))
+            if chroma:                                    # (la saturación: un gris no va con un verde si hay otro gris;
+                # el polvo de la sala de Kraid salía verde oscuro)
+                d += 2 * sum(abs(sat(x) - sat(y)) for x, y in zip(vi, vj))
+            d += HUE_W * sum(hue_cost(x, y) for x, y in zip(vi, vj))
+            dcache[(i, j)] = dcache[(j, i)] = d
+        return dcache[(i, j)]
     while len(alive) > cap:
         best = None
         al = sorted(alive)
         for a_ in range(len(al)):
-            va = vec(al[a_])
             for b_ in range(a_ + 1, len(al)):
-                d = sum(color_dist(x, y) for x, y in zip(va, vec(al[b_])))
-                if chroma:                                # (la saturación: un gris no va con un verde si hay otro gris;
-                    # el polvo de la sala de Kraid salía verde oscuro)
-                    d += 2 * sum(abs(sat(x) - sat(y)) for x, y in zip(va, vec(al[b_])))
-                d += HUE_W * sum(hue_cost(x, y) for x, y in zip(va, vec(al[b_])))
-                # (pesa lo que cambia de color: el más chico, salvo con un ancla, que queda ella y cambia el otro; con el
-                # más chico, los rosados del Geruta de A788, miles de píxeles, iban al magenta de lo que se suelta, que
-                # casi no pesa, y salía magenta)
-                na_, nb_ = alive[al[a_]], alive[al[b_]]
-                m_ = nb_ if al[a_] in pinned else na_ if al[b_] in pinned else min(na_, nb_)
-                w = d * (m_ ** 0.5 if sqrt_w else m_)
-                if al[a_] in solo or al[b_] in solo:     # (BOSS_SOLO: al final)
-                    w = w * 1e6 + 1e6
-                if al[a_] in pinned and al[b_] in pinned:
+                ia, ib = al[a_], al[b_]
+                if ia in pinned and ib in pinned:
                     continue
+                kp, drop = (ia, ib) if alive[ia] >= alive[ib] else (ib, ia)
+                if drop in keep and kp not in keep:
+                    kp, drop = drop, kp
+                if drop in pinned:
+                    kp, drop = drop, kp
+                # pesa lo que cambia de color: cada color de partida del que se va, con sus píxeles, hasta el que queda.
+                # (con la distancia entre los dos que quedaban y el más chico, se armaban cadenas: el azul de las
+                # llamas de Dragon Rock iba a un azul grisáceo, después al gris de las rocas; y con un ancla, que casi
+                # no pesa, los rosados del Geruta de A788 iban al magenta de lo que se suelta)
+                w = sum(dist(m, kp) * (cnt0[m] ** 0.5 if sqrt_w else cnt0[m]) for m in members[drop])
+                if ia in solo or ib in solo:              # (BOSS_SOLO: al final)
+                    w = w * 1e6 + 1e6
                 if best is None or w < best[0]:
-                    best = (w, al[a_], al[b_])
-        w, ia, ib = best
-        kp, drop = (ia, ib) if alive[ia] >= alive[ib] else (ib, ia)
-        if drop in keep and kp not in keep:
-            kp, drop = drop, kp
-        if drop in pinned:
-            kp, drop = drop, kp
+                    best = (w, kp, drop)
+        w, kp, drop = best
         if os.environ.get("MM_MDBG"):
             print("   junta", drop, "->", kp, [vec(drop), vec(kp)], "w %.0f" % w, file=sys.stderr)
         alive[kp] += alive.pop(drop)
+        members[kp] += members.pop(drop)
         for i in rep:
             if rep[i] == drop:
                 rep[i] = kp
         merged += 1
         cost += w
+    # cada grupo queda con el color que menos cambia el total (el de más píxeles no siempre: en Dragon Rock el gris
+    # azulado de las rocas se quedaba con los azules de las llamas y salían grises); las anclas y los que ciclan, ellos
+    for kp in list(alive):
+        ms = members[kp]
+        if len(ms) < 2 or kp in pinned or kp in keep or any(m in pinned or m in keep for m in ms):
+            continue
+        nk = min(ms, key=lambda c: (sum(dist(m, c) * (cnt0[m] ** 0.5 if sqrt_w else cnt0[m]) for m in ms), c != kp))
+        if nk != kp:
+            alive[nk] = alive.pop(kp)
+            members[nk] = members.pop(kp)
+            for i in rep:
+                if rep[i] == kp:
+                    rep[i] = nk
     return rep, alive, merged, cost
 
 
@@ -649,6 +671,9 @@ CONE_SLOTS = (14, 15)  # modo sombra/luz (md_cone.c): en los sprites, el 14 de l
 # la sala (su paleta 5 del SNES, la común, no tiene lugar fijo). Pesan poco al juntar colores: si no alcanzan los 10
 # lugares, ceden ellos y no los enemigos.
 SAMUS_PROJ_WEIGHT = 1 / 64
+# proyectiles de los enemigos: pocos cuadros (pocas claves) y chicos, pero son los ataques que hay que ver; con su
+# peso de píxeles, las llamas azules de las caras de Dragon Rock cedían su lugar y salían del gris de las rocas
+EPROJ_WEIGHT = 12
 # lo que sueltan los enemigos (EprojInit_F337, $86:EF29: eproj_gfx_idx = 0, la paleta 5 del SNES, la común) y los
 # proyectiles de Samus con esos colores: antes se juntaban con los de los enemigos de cada sala y el mismo misil salía
 # de otro color en cada una. Los colores de la paleta 5 que usan (blanco 1, magentas 5-7, verdes 8-10, grises 11-14)
@@ -1140,7 +1165,7 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         key = {"e": ("enemy",), "s": ("enemy", "B4"), "p": ("eproj",), "j": ("proj",), "t": ("trail",),
                "v": ("spr80",)}[k[0]] + k[1:]
         kp = mkmd.key_pieces(rom, key)
-        wgt = SAMUS_PROJ_WEIGHT if k[0] in "jt" else corpse[2] if corpse and (k in corpse[0] or
+        wgt = SAMUS_PROJ_WEIGHT if k[0] in "jt" else EPROJ_WEIGHT if k[0] == "p" else corpse[2] if corpse and (k in corpse[0] or
                                                                           tuple(k[1:3]) in corpse[3]) else 1
         is_boss_k = boss is not None and k[0] == "e" and int(k[1], 16) == boss[0]
         in_room = room_line is not None and k[0] == "e" and int(k[1], 16) == room_line[0]   # (ROOM_SPR_LINE)

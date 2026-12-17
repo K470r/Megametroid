@@ -611,7 +611,12 @@ def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozense
                     # el polvo de la sala de Kraid salía verde oscuro)
                     d += 2 * sum(abs(sat(x) - sat(y)) for x, y in zip(va, vec(al[b_])))
                 d += HUE_W * sum(hue_cost(x, y) for x, y in zip(va, vec(al[b_])))
-                w = d * (min(alive[al[a_]], alive[al[b_]]) ** 0.5 if sqrt_w else min(alive[al[a_]], alive[al[b_]]))
+                # (pesa lo que cambia de color: el más chico, salvo con un ancla, que queda ella y cambia el otro; con el
+                # más chico, los rosados del Geruta de A788, miles de píxeles, iban al magenta de lo que se suelta, que
+                # casi no pesa, y salía magenta)
+                na_, nb_ = alive[al[a_]], alive[al[b_]]
+                m_ = nb_ if al[a_] in pinned else na_ if al[b_] in pinned else min(na_, nb_)
+                w = d * (m_ ** 0.5 if sqrt_w else m_)
                 if al[a_] in solo or al[b_] in solo:     # (BOSS_SOLO: al final)
                     w = w * 1e6 + 1e6
                 if al[a_] in pinned and al[b_] in pinned:

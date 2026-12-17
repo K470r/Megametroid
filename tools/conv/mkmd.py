@@ -617,6 +617,9 @@ def main():
     Hh.append(f"#define ARM_CANNON_TILES {len(ac_src)}")
     Hh.append("extern const uint16 kArmCannonSrc[ARM_CANNON_TILES];   /* origen en $9A de cada tile del cañón */")
     Hh.append("extern const uint8 kArmCannonTiles[];                  /* los mismos tiles, ya de la Genesis */")
+    # Samus de frente con el traje normal ($90:868D): el tile 0x21 de los sprites comunes ($9A:D200), paleta de Samus
+    binfile("kFrontTile", genesis_tile_bytes(snes_tile4(rom.bytes(0x9AD200 + 0x21 * 32, 32))))
+    Hh.append("extern const uint8 kFrontTile[];                       /* Samus de frente: un tile más (DrawSamusFrontExtra) */")
     # rayos (docs/57): juego de claves común a todas las salas de Zebes y los tiles de cada combinación
     btiles, bkeys, bexpl = beam_common(rom)
     binfile("kBeamTiles", btiles)

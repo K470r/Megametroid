@@ -193,11 +193,19 @@ corrido) que se igualan en el siguiente. La lógica coincide.
     Probado desde cero: s11.bin 195987 registros, 100 cajas; hl llega a los créditos (paso 219370); la Genesis
     compara 206687 entradas con 102 distintas (cuadros de lag de hl y sueltos) y llega a los créditos.
 
+15. **Cadáveres de la sala de la bebé (DCB1)**: sus 22 claves (los enemigos secos que se pudren y la bebé) no
+    entraban en la VRAM de la sala; DCB1 pasa a las salas por cuadro (mkzobj.STREAM_ROOMS), que ya llevan cadáveres
+    (el cerebro de DD58). Quedan 2 cuadros sueltos de la bebé con el depósito lleno.
+16. **Clave 5 (Samus de frente, $90:868D)**: el tile 0x21 de los sprites comunes ($9A:D200, kFrontTile de mkmd.py)
+    con la línea de Samus (mismos índices) en FRONT_TILE, el último de la mitad de arriba de Samus, que en esa pose
+    usa 8 de 16 (md_engine.c, DrawSamusFrontExtra y el vblank).
+    Con 15 y 16 los avisos de claves en todo el TAS bajan de 5822 a 591 (40 claves, casi todas cuadros sueltos de
+    DA60 y DD58 con el depósito por cuadro lleno). La Genesis sigue al decomp igual (206882 entradas, 109 distintas).
+17. **Lo común bajo 0x300000 en las ROM de prueba**: el visor de salas solo con EXPFL=-DMD_VIEWER (viewer.h); en la
+    regresión (intro, Ceres) no hacía nada y en el TAS iba apagado. Al crecer los datos de Zebes el sonido se reparte
+    otra vez (make snd, o make full): la página 14 ya no queda libre.
+
 ## Pendiente (Genesis contra hl)
-- DCB1 (la bebé con los enemigos secos): 22 claves del recorrido estático no entran (los cadáveres de enemigos, la
-  bebé A9 9F00/9F1A); en el TAS faltan 9. Haría falta esa sala por cuadro (STREAM_ROOMS) o el juego común.
-- Clave 5 (DrawSamusFrontExtra, el tile 0x21 de Samus de frente con el traje normal): no hay clave en Zebes (91F8,
-  A7DE, A6E2: 4 veces en el TAS).
 - DA60 y DD58: algunas claves que existen no se dibujan un cuadro suelto (el depósito por cuadro lleno).
 - A0D2: wrecked_ship_robot_palanim_timer distinto (0x35 contra 0x15), cosmético.
 - Comparar imágenes en puntos clave (pares SNES|Genesis por sala y jefe) y juntar los avisos nt_unimpl por sala.

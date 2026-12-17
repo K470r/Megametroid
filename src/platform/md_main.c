@@ -491,6 +491,11 @@ static void front_screens(u16 options) {         /* options: B en el mapa de la 
   }
 }
 
+#ifdef MD_TEST_INPUT
+/* (solo las pruebas: con su código, lo común pasaba de 0x300000 por un byte de más antes de las muestras, que van
+   alineadas a 256; la ROM normal no cambia) */
+__attribute__((optimize("Os")))
+#endif
 int main(bool hard) {
   (void)hard;
   /* el DMA de SGDK con lo mínimo (docs/60, paso 5): el juego no usa su cola y el título y el menú hacen su DMA

@@ -1469,7 +1469,7 @@ void zebes_obj_colors_tab(const uint8 *t, uint16 *out) {   /* t: 3 tablas de 32 
   if (!zo || zobj_srcp_of != zo) { for (uint16 i = 0; i < 15; i++) out[i] = zobj_col[i]; return; }
   for (uint16 i = 0; i < 15; i++) {
     uint16 c = *zobj_srcp[i];
-    out[i] = t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 4 | (uint16)t[64 + ((c >> 10) & 31)] << 8;
+    out[i] = kCram555[t[c & 31] | (uint16)t[32 + ((c >> 5) & 31)] << 5 | (uint16)t[64 + ((c >> 10) & 31)] << 10];
   }
 }
 uint8 zebes_cone_slot(uint16 c) {             /* md_cone.c: el color c (1-15) de la línea 3 no es de ningún enemigo */

@@ -20,6 +20,7 @@ import argparse, json, struct, sys
 from pathlib import Path
 from itertools import product
 
+import itertools
 import numpy as np
 from PIL import Image
 
@@ -58,6 +59,43 @@ def _oklab(rgb):
             1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
             0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
 
+def _near2(x):
+    o = sorted(range(8), key=lambda i: abs(DAC_LEVELS[i] - x))
+    return sorted(set(o[:2]))
+
+def _dac_dark(c, r, g, b):
+    """Oscuros (canal mayor < 128): canal por canal (y DARK_MIN) cambiaba el matiz, porque los niveles del DAC ahí son
+    pocos y separados: el café de las rocas de Norfair (64,40,16) salía gris (1,1,1) y el azul marino de Crateria
+    (0,16,48) verde azulado (0,1,1). Aquí: entre los dos niveles más cercanos de cada canal, el color más cercano que
+    guarde el orden de los canales que el SNES separa bien (20 o más y 30 % del mayor; los de 6 o menos, iguales: los
+    grises siguen grises) y que no sea negro si el SNES no lo es. Sin salida, se suelta la relación más chica."""
+    rgb = (snes5_to_8(r), snes5_to_8(g), snes5_to_8(b))
+    m = max(rgb)
+    cons = []
+    for i, j in ((0, 1), (1, 2), (0, 2)):
+        d = rgb[i] - rgb[j]
+        if abs(d) <= 6:
+            cons.append((abs(d), i, j, 0))
+        elif abs(d) >= max(0.3 * m, 20):
+            cons.append((abs(d), i, j, 1 if d > 0 else -1))
+    cons.sort(reverse=True)
+    nonblack = max(r, g, b) >= DARK_MIN
+    allk = [k for k in itertools.product(*[_near2(x) for x in rgb]) if k != (0, 0, 0) or not nonblack]
+
+    def ok(k):
+        for _, i, j, s in cons:
+            if (s == 0 and k[i] != k[j]) or (s == 1 and k[i] <= k[j]) or (s == -1 and k[i] >= k[j]):
+                return False
+        return True
+    while True:
+        cands = [k for k in allk if ok(k)]
+        if cands or not cons:
+            break
+        cons.pop()
+    if not cands:
+        return None
+    return min(cands, key=lambda k: sum((DAC_LEVELS[a] - x) ** 2 for a, x in zip(k, rgb)))
+
 _GEN_ALL = None
 def snes_to_genesis(c, mode):
     """dac   : canal por canal al nivel del DAC más cercano (predeterminado)
@@ -71,6 +109,10 @@ def snes_to_genesis(c, mode):
                         for i in range(8) for j in range(8) for k in range(8)]
         o = _oklab((snes5_to_8(r), snes5_to_8(g), snes5_to_8(b)))
         return min(_GEN_ALL, key=lambda e: sum((e[1][n] - o[n]) ** 2 for n in range(3)))[0]
+    if mode == "dac" and (r or g or b) and max(snes5_to_8(r), snes5_to_8(g), snes5_to_8(b)) < 128:
+        k = _dac_dark(c, r, g, b)
+        if k is not None:
+            return k
     return (quant_channel(r, mode), quant_channel(g, mode), quant_channel(b, mode))
 
 def gen_to_cram(g):

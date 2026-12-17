@@ -80,7 +80,11 @@ def cram_fine_table():
     to8 = lambda v: (v << 3) | (v >> 2)
     dl = np.array(DL)
     near = lambda v: np.abs(dl[None, :] - to8(v)[:, None]).argmin(1)
-    nr, ng, nb = near(r5), near(g5), near(b5)
+    pr, pg, pb_ = near(r5), near(g5), near(b5)
+    # (las diferencias se suman al color de kCram555, que con los oscuros no es el más cercano canal por canal)
+    from convert_rooms import snes_to_genesis
+    base = np.array([snes_to_genesis(int(x), "dac") for x in c])
+    nr, ng, nb = base[:, 0], base[:, 1], base[:, 2]
     # OKLab de los colores del SNES
     def lin(x):
         x = x / 255.0
@@ -132,7 +136,7 @@ def cram_fine_table():
                 best = np.where(better, (dr + 1) | (dg + 1) << 2 | (db + 1) << 4, best).astype(np.uint8)
     # (lo que en la Genesis da negro queda negro: el fondo de las rocas de la cueva de la huida, (0, 8, 8) en el SNES,
     # comparte lugar con el cielo y salía azul marino)
-    best = np.where((nr == 0) & (ng == 0) & (nb == 0), 21, best).astype(np.uint8)
+    best = np.where((pr == 0) & (pg == 0) & (pb_ == 0), 21, best).astype(np.uint8)
     return bytes(best)
 
 
@@ -591,6 +595,10 @@ def plm_blocks(h):
 
 
 GATE_SHOOTBLOCKS = {0xC836: 0xC70A, 0xC73A: 0xC764}
+# al juntar colores, en todas las salas pesan los píxeles que se ven (antes solo jefes, cielo y BG2 de jefe: en el resto
+# se juntaba por distancia y el café de las rocas de Norfair, lo que más se ve, terminaba en el oliva de al lado)
+MM_USAGE_ALL = os.environ.get("MM_USAGE_ALL", "1") == "1"
+MM_BG2_WEIGHT = os.environ.get("MM_BG2_WEIGHT", "1") == "1"
 DOOR_USE = int(os.environ.get("MM_DOOR_USE", "32"))   # veces que cuenta un bloque de tapa o pestillo al juntar colores
 
 
@@ -841,12 +849,16 @@ def convert(gs, blocks, bg2=None, vram=None, anim=None, items=None, max_pals=Non
                     if c:
                         g = gc(p, int(c))
                         cw[g] = cw.get(g, 0) + u * int((a == c).sum())
-        if bg2 and sky:                                   # el cielo de la superficie (se ve siempre: cada celda una vez;
+        if bg2 and (sky or MM_BG2_WEIGHT):               # el cielo de la superficie (se ve siempre: cada celda una vez;
             # sus franjas no se juntan antes que lo que casi no se ve). Con el peso de lo que se ve: detrás de cada
             # pantalla de la sala, ~la mitad de la imagen (los bloques cuentan por sus usos; el cielo se repite)
             sk_f = max(1.0, 2.0 * sum(usage.get(mt, 0) for mt in blocks) / max(1, len(bg2)))
-            for e in bg2:
+            # (y cualquier otro fondo de biblioteca: las rocas de Norfair, media pantalla, pesaban 0 y su café era lo
+            # primero que se juntaba; sin el cuerpo del jefe, que va abajo)
+            for e in (bg2 if nbg2 is None else bg2[:nbg2]):
                 t, p = e & 0x3FF, (e >> 10) & 7
+                if p in boss_pals:
+                    continue
                 a = px(t)
                 for c in np.unique(a):
                     if c:
@@ -950,8 +962,8 @@ def convert(gs, blocks, bg2=None, vram=None, anim=None, items=None, max_pals=Non
                 if allc[i] in keep_set or allc[j] in keep_set:   # (KEEP_COLORS: no se juntan)
                     continue
                 dd = tdist(allc[i], allc[j])
-                if cw is not None:
-                    dd *= min(cw.get(allc[i], 0), cw.get(allc[j], 0))
+                if cw is not None:                # (+1: entre los que no se ven, el más parecido, no el primero)
+                    dd *= min(cw.get(allc[i], 0), cw.get(allc[j], 0)) + 1
                 if best is None or dd < best[0]:
                     best = (dd, allc[i], allc[j])
         if best is None:                          # (solo quedan pares de los dos lados o protegidos: se permiten)
@@ -1565,6 +1577,12 @@ def main():
                 # salía gris, la rosada gris azulada; en el aterrizaje igual)
                 for b_ in door_bl:
                     usage[b_] = max(usage.get(b_, 0), DOOR_USE)
+                # y los objetos (put_items: los 2 bloques de cada ranura), que tampoco están en el nivel: con los pesos
+                # en todas las salas, sus colores (tanques de misiles y de energía) eran los primeros en juntarse
+                for sl_, _, _ in items:
+                    b0_ = w16(0x8487D5 + 2 * sl_) // 8
+                    for b_ in (b0_, b0_ + 1):
+                        usage[b_] = max(usage.get(b_, 0), DOOR_USE)
                 full64 = ra in BOSS_BG2_64 and ra in BOSS_BG2_ROOMS and (l2x & 1) and bg_loads_4000(bg_ptr)
                 bb = BOSS_BG2.get(ra) if (l2x & 1) and (bg_copies_2000(bg_ptr) or full64 or ra in BOSS_BG2_OVER) else None
                 bb_orig = None
@@ -1638,7 +1656,8 @@ def main():
                         wall_over = wall_pal
                 l2only = frozenset({w & 0x3FF for w in l2} - {w & 0x3FF for w in l1}) if l2 else frozenset()
                 res = convert(gs, blocks, (list(bg2 or []) + bb[0]) if bb else bg2, vram, anim, items, own=own, l2only=l2only,
-                              max_pals=1 if boss else None, usage=usage if (boss or bb or sky_tab) else None, sky=bool(sky_tab),
+                              max_pals=1 if boss else None, usage=usage if (boss or bb or sky_tab or MM_USAGE_ALL) else None,
+                              sky=bool(sky_tab),
                               pal_over=bb[1] if bb else (wall_over if ra in KRAID_WALL_ROOMS else None),
                               nbg2=nbg2 if bb else None, vis=usage if ra in VIS_ROOMS else None,
                               pref_lines=PREF_LINES.get(ra), keep_cols=KEEP_COLORS.get(ra),

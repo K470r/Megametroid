@@ -463,21 +463,23 @@ static u16 play_game(u16 mode) {
    con la grabación del SNES) o MD_NO_TITLE se empieza directo en el juego. */
 #define MD_TITLE_PAGE 22                        /* el título va al final de la página 22 (md_ssf2.ld, .bank22) */
 #define MD_MENU_PAGE 23                         /* el código del menú (md_ssf2.ld; mkzebes.py lo cuenta) */
-static void title_page(void) {
+/* la ventana 7 con la página p, también en md_cur_page y md_hw_page: lo que pone y repone en el registro quien cambia
+   de página un momento (cold_on/cold_off de md_zebes.c, vb_enter/vb_exit de md_engine.c). Sin ellas quedaba la 7 al
+   volver y el título leía sus datos de otra página: basura amarilla en el logo, según dónde cayera el código */
+static void front_page(u8 p) {
+  extern u8 md_cur_page; extern volatile u8 md_hw_page;
   __asm__ volatile("" ::: "memory");
-  *(volatile u8 *)0xA130FF = MD_TITLE_PAGE;
+  md_cur_page = p; md_hw_page = p;
+  *(volatile u8 *)0xA130FF = p;
   __asm__ volatile("" ::: "memory");
 }
+static void title_page(void) { front_page(MD_TITLE_PAGE); }
 static u16 menu_at(u16 options) {                 /* el menú con su página en la ventana 7 (no lee la del título) */
-  __asm__ volatile("" ::: "memory");
-  *(volatile u8 *)0xA130FF = MD_MENU_PAGE;
-  __asm__ volatile("" ::: "memory");
+  front_page(MD_MENU_PAGE);
   return menu_run_at(options);
 }
 static void front_screens(u16 options) {         /* options: B en el mapa de la partida (las opciones de esa ranura) */
-  __asm__ volatile("" ::: "memory");
-  *(volatile u8 *)0xA130FF = MD_TITLE_PAGE;       /* la ventana 7 con la página del título (el menú no la lee) */
-  __asm__ volatile("" ::: "memory");
+  front_page(MD_TITLE_PAGE);                      /* la ventana 7 con la página del título (el menú no la lee) */
   VDP_init();                                     /* el juego deja el VDP a su manera: SGDK lo vuelve a armar */
   if (options && menu_at(1) == MENU_START) return;
   for (;;) {

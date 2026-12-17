@@ -160,6 +160,40 @@ Resultado: la Genesis sigue a hl por todo el TAS hasta los créditos (estado $27
 De 206612 entradas comparadas, 120 distintas: 97 son cuadros de lag de hl y 23 cuadros sueltos (pose o x un cuadro
 corrido) que se igualan en el siguiente. La lógica coincide.
 
+10. **Claves de dibujo que faltaban en el recorrido** (avisos de `missing` de md_engine.c por todo el TAS: anillo
+    md_missing_ring, traza con retrorun `trace`): de 37150 avisos y ~720 claves distintas a ~5800 y ~50.
+    - 411 claves que nadie había visto (68 de enemigos, el banco por las referencias del spritemap en los bancos
+      de la población; 227 de proyectiles; 113 de objetos de sprite) en res/snes_ref/zdraw.log.
+    - El contador de la huida también en las salas de Tourian después de Mother Brain (DE4D, DE7A, DEA7, DEDE: un
+      solo estado, sin el evento 0x0E; mkzobj.ESCAPE_TIMER_ROOMS).
+    - La explosión de la muerte por contacto (16 claves) donde no entra en la VRAM de la sala (11 salas del
+      recorrido, 48 estados en total): al juego común (mkzobj.common_entry, con los colores de la sala) y la Genesis
+      la sube al depósito de los congelados (zebes_ep_frozen/zebes_ep_draw fuera de las salas por cuadro; su lugar
+      se suelta un cuadro después, no FRZ_KEEP: cada cuadro suyo dura 2 y hay 3 lugares). Lo mismo con los
+      proyectiles del recorrido estático que no entran (91F8 estado 9261: el polvo del despegue, que con los
+      tiles del estado no dibuja nada; queda la clave vacía, como en los otros estados).
+    - Mother Brain: con sus proyectiles nuevos el estado pasaba de 2047 tiles; en las salas por cuadro el número de
+      tile pasa de 11 bits hasta stream_entries (mkzobj.tbits/tnum). Sus proyectiles con la paleta 6 en la línea
+      del jefe: los colores del rayo (225-229) al más parecido de esa línea.
+    - Crocomire: en la fase del esqueleto, la pieza con la paleta 0E00 (los ~46 cuadros mientras se copia) se dibuja
+      con la de la paleta 0 (md_zebes.c, zebes_obj_draw_slow).
+11. **Basura amarilla en el logo de arranque y en "1994"** (no del TAS: la regresión empieza en la intro y se salta
+    el título): la toma 1 se cargaba en el plano B en el negro de antes del logo y ocupa las 64 columnas, así que el
+    scroll de -256 no la escondía. Su mapa se dibuja ahora en los últimos cuadros antes de verse y nunca con sprites
+    en pantalla (src/front/title.c, prep_job). Además el título y el menú ponen su página también en md_cur_page y
+    md_hw_page (md_main.c, front_page).
+12. **La lluvia salía marrón**: las motas usan un lugar libre de la línea 3 y las anclas del punto 9 llenaban todos
+    en la sala de aterrizaje; en los estados con lluvia (FX 0x0A) el 8 queda libre (mkzobj.RAIN_SLOT) y la caché de
+    conversiones (ck) separa los estados con y sin lluvia.
+13. **Puntos que parpadeaban entre el HUD y la sala (91F8)**: eran motas de la lluvia en la primera línea de la sala,
+    que por la consola (ZH_L0, MiSTer) todavía tiene los colores del HUD en la línea 3 (con el 7 salían verdes; con el
+    15, negras). Con el 8 (en el HUD 0x668, casi el gris de las motas) ya no se notan; rain_post prueba primero el 8.
+
 ## Pendiente (Genesis contra hl)
+- DCB1 (la bebé con los enemigos secos): 22 claves del recorrido estático no entran (los cadáveres de enemigos, la
+  bebé A9 9F00/9F1A); en el TAS faltan 9. Haría falta esa sala por cuadro (STREAM_ROOMS) o el juego común.
+- Clave 5 (DrawSamusFrontExtra, el tile 0x21 de Samus de frente con el traje normal): no hay clave en Zebes (91F8,
+  A7DE, A6E2: 4 veces en el TAS).
+- DA60 y DD58: algunas claves que existen no se dibujan un cuadro suelto (el depósito por cuadro lleno).
 - A0D2: wrecked_ship_robot_palanim_timer distinto (0x35 contra 0x15), cosmético.
 - Comparar imágenes en puntos clave (pares SNES|Genesis por sala y jefe) y juntar los avisos nt_unimpl por sala.

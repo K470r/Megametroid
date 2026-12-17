@@ -335,8 +335,12 @@ static void prep_job(u16 cur)
         return;
     }
     /* tomas: dibujar la ventana visible del primer cuadro (el plano A no se limpia: sus
-       columnas 32-63 siempre están vacías y se oculta con el scroll) */
+       columnas 32-63 siempre están vacías y se oculta con el scroll). La toma ocupa las 64 columnas del plano B y el
+       scroll de -256 no la esconde: dibujada en el negro de antes del logo de arranque, se veía con sus colores bajo
+       el logo y "1994" (basura amarilla). El mapa va en los últimos cuadros antes de verse (3 con 12 columnas por
+       cuadro), en el negro que sigue al logo (LOGO_BLACK_MIN), y nunca con sprites en pantalla; los tiles, antes */
     const TitleFrame *f0 = first_frame_of(job.scene, cur);
+    if (f0 - &tl[cur] > 8 || *(const u16 *) (ttl_spr_sets + g_title_spr_set_off[tl[cur].sprset])) return;
     if (sc->col_major)
     {
         s16 c0 = (f0->hs >> 3) + job.done;

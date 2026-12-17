@@ -509,7 +509,7 @@ const MdRoom *zebes_use(void) {
      registros del SNES (BG2HOFS = bg2_x_scroll + layer2_x_pos, door.c); p. ej. 9804, la sala del Bomb Torizo, con
      bg2_x_scroll = 256 */
   zroom.b_mode = !zg->l2 && !zg->sky && (zg->bg2 || zg->bg2z) ? 1 : 0;
-  zroom.patch = 0; zroom.npatch = 0; zroom.wall = 0; zroom.door_sm = 0; zroom.flash_line = 0;
+  zroom.patch = 0; zroom.npatch = 0; zroom.wall = 0; zroom.door_sm = 0; zroom.flash_line = 0; zroom.src3 = 0;
   memcpy(zsrc, base->src, 64);
   uint8 lp = md_cur_page;
   map_page(zg->page);

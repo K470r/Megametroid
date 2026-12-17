@@ -961,8 +961,11 @@ RIDLEY_BODY_EXT = [0xE983, 0xE9A5, 0xE9C7, 0xE9E9, 0xEA0B, 0xEA2D, 0xEA4F, 0xEA7
 #            en la Genesis con todas sus versiones preparadas
 #   door:    la puerta cerrada que dibuja Ridley_A2F2 (sprite A329 en x=16, y=127) pasa a ser parte del plano A
 #            mientras dura la pelea (celdas alternativas): ahorra 8 sprites
+#   hud_swap: con la línea 1 de Ridley, a la sala le quedaban la 0 y lo que el HUD deja de la 3 (29 colores fundidos:
+#            los bloques y el piso de un solo azul). Como en Zebes, la línea 3 tiene otros 15 colores debajo del HUD
+#            (kSrc3: los cambia la interrupción de la línea 31, md_engine.c)
 ROOM_EXTRA = {
-    0xE0B5: dict(pal="E0B5_pal.bin", black_clear=True, reserve_line=1, reserve_pal=7, flash_base=128,
+    0xE0B5: dict(pal="E0B5_pal.bin", black_clear=True, reserve_line=1, reserve_pal=7, flash_base=128, hud_swap=True,
                  dyn=[dict(tiles=(0x122, 0x132, 0x123, 0x133), rows=(0x7220, 0x7320), n=2),
                       dict(tiles=(0x1AC, 0x1BC, 0x1AD, 0x1BD), rows=(0x7AC0, 0x7BC0), n=2, col=0),
                       dict(tiles=(0x1AE, 0x1BE, 0x1AF, 0x1BF), rows=(0x7AC0, 0x7BC0), n=2, col=2)],
@@ -1419,13 +1422,13 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
                 alias[i] = bycol[k]
             else:
                 bycol[k] = i
-        prefill = {3: set(hud_slots[1:])} if not X.get("no_hud") else {3: set()}
+        prefill = {3: set(hud_slots[1:])} if not X.get("no_hud") and not X.get("hud_swap") else {3: set()}
         lines = [0, 1, 3]
         if X.get("free_line") is not None:     # línea que maneja la Genesis (capa del modo 7 de las cinemáticas)
             lines = [l for l in lines if l != X["free_line"]]
         if X.get("reserve_line") is not None:
             lines = [l for l in lines if l != X["reserve_line"]]
-        caps = {0: 15, 1: 15, 3: 15 - 1 if not X.get("no_hud") else 15}   # en PAL3 el índice 0 (negro del HUD) ocupa un color
+        caps = {0: 15, 1: 15, 3: 15 - 1 if not X.get("no_hud") and not X.get("hud_swap") else 15}   # en PAL3 el índice 0 (negro del HUD) ocupa un color
         import random
         rnd = random.Random(1234)
 
@@ -1470,6 +1473,8 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
                     if grp(ia) != grp(ib):
                         continue
                     d = color_dist(bgr_to_gen(cg[ia]), bgr_to_gen(cg[ib]))
+                    if X.get("hud_swap"):      # (lo que se pierde: la distancia por los píxeles del color que se va)
+                        d *= min(counts[ia], counts[ib])
                     if best is None or d < best[0]:
                         best = (d, ia, ib)
             _, ia, ib = best
@@ -1478,7 +1483,7 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
         res = lambda i: PalPacker._res(alias, i)
         slot_of = {}
         for l in lines:
-            fixed = [] if (l != 3 or X.get("no_hud")) else hud_slots
+            fixed = [] if (l != 3 or X.get("no_hud") or X.get("hud_swap")) else hud_slots
             rest = sorted(bins[l] - set(fixed))
             order = fixed + rest if l == 3 else rest
             for si, i in enumerate(order):
@@ -1735,7 +1740,14 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
                 src[l * 16 + si] = i
         for k in range(1, 16):
             src[SAMUS_PAL * 16 + k] = 192 + k
-        fade = sorted({i for i in src if i != 0xFF} | set(range(192, 208)) | set(range(224, 240)))
+        src3 = None
+        if X.get("hud_swap"):                  # la línea 3: arriba el HUD (kSrc), debajo la sala (kSrc3)
+            src3 = src[48:64][1:]
+            for k in range(1, 16):
+                src[48 + k] = 0xFF
+            for i, si in hud_slot_of.items():
+                src[48 + si] = hud_slots[si - 1]
+        fade = sorted({i for i in src + (src3 or []) if i != 0xFF} | set(range(192, 208)) | set(range(224, 240)))
         carray("uint8", f"kFade_{sym}", fade, fmt="0x%02X")
         # ordenadas por (tipo, a, b, c): la Genesis las busca por bisección
         keys_c.sort(key=lambda k: (k[0] & 0x7F, k[1], k[2], k[3]))
@@ -1759,15 +1771,17 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
         if patches:
             carray("uint16", f"kPatch_{sym}", [v for p in patches for v in p])
         carray("uint8", f"kSrc_{sym}", src, fmt="0x%02X")
+        if src3:
+            carray("uint8", f"kSrc3_{sym}", src3, fmt="0x%02X")
         bmode = 0 if pb is None else (1 if R["lb_lib"] else 2)
         obj_line = 3
         flash_line = X.get("reserve_line", 0) or 0
         door_sm = X["door"]["sm"] if X.get("door") else 0
-        rooms_c.append("  { 0x%04X, 0x%04X, %u, %u, %u, %u, kRoomTiles_%s, kRoomPlaneA_%s, %s, %u, kSrc_%s, kKeys_%s, %u, %s, %u, %u, kFade_%s, %u, %u, %u, 0x%04X, kKeyHash_%s, 0x%X, %s, %u }," % (
+        rooms_c.append("  { 0x%04X, 0x%04X, %u, %u, %u, %u, kRoomTiles_%s, kRoomPlaneA_%s, %s, %u, kSrc_%s, kKeys_%s, %u, %s, %u, %u, kFade_%s, %u, %u, %u, 0x%04X, kKeyHash_%s, 0x%X, %s, %u, %s }," % (
             R["addr"], R["state"], pw, ph, nbg_tiles, total, sym, sym, f"kRoomPlaneB_{sym}" if pb else "0", bmode,
             sym, sym, len(keys_c), f"kPatch_{sym}" if patches else "0", len(patches), obj_line, sym, len(fade),
             flash_line, X.get("flash_base", 0), door_sm, sym, hsize - 1, f"kWall_{sym}" if wall_w else "0",
-            X["free_line"] if X.get("free_line") is not None else 0xFF))
+            X["free_line"] if X.get("free_line") is not None else 0xFF, f"kSrc3_{sym}" if src3 else "0"))
         Hh.append(f"extern const uint8 kRoomTiles_{sym}[];")
         Hh.append(f"extern const uint16 kRoomPlaneA_{sym}[];")
         if pb:
@@ -1800,7 +1814,7 @@ def build_rooms(rom, room_recs, hud_cells, out_dir, binfile, carray, C, Hh):
     Hh.append("typedef struct { uint8 kind; uint16 a, b, c; uint16 rec; } SprKey;   /* kind: 1 enemigo, 2 proy. enemigo, 3 $A6, 4 rayo, 5 Samus de frente, 6 $A6 en pantalla; +0x80: parpadeo de Ridley */")
     Hh.append("typedef struct { uint16 room, state, plane_w, plane_h, bg_tiles, tiles_total; const uint8 *tiles; const uint16 *planeA, *planeB;\n"
               "  uint16 b_mode; const uint8 *src; const SprKey *keys; uint16 nkeys; const uint16 *patch; uint16 npatch, obj_line; const uint8 *fade; uint16 nfade;\n"
-              "  uint16 flash_line, flash_base, door_sm; const uint16 *khash; uint16 khash_mask; const uint16 *wall; uint8 free_line; } MdRoom;   /* flash_line: línea de Ridley en la CRAM (parpadeo: colores desde flash_base); door_sm: puerta que pasa al fondo; wall: pozo de modo 7 (celdas de la pared); free_line: línea de la CRAM que pone la Genesis (0xFF: ninguna) */")
+              "  uint16 flash_line, flash_base, door_sm; const uint16 *khash; uint16 khash_mask; const uint16 *wall; uint8 free_line; const uint8 *src3; } MdRoom;   /* src3: colores 1-15 de la línea 3 debajo del HUD (0: los del HUD); flash_line: línea de Ridley en la CRAM (parpadeo: colores desde flash_base); door_sm: puerta que pasa al fondo; wall: pozo de modo 7 (celdas de la pared); free_line: línea de la CRAM que pone la Genesis (0xFF: ninguna) */")
     Hh.append(f"#define MD_ROOM_COUNT {len(rooms_c)}")
     Hh.append("extern const MdRoom kMdRooms[MD_ROOM_COUNT];")
     C.append(f"const MdRoom kMdRooms[{len(rooms_c)}] = {{")

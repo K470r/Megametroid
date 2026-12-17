@@ -235,6 +235,8 @@ static void hz_build_backdrop(void) {
     else { uint16 b = ((c >> 10) & 31) + L; v = (c & 0x03FF) | ((b > 31 ? 31 : b) << 10); }
     v = kCram555[v & 0x7FFF];
     if (v != prev) { fire[n] = 8 * k + 7; col[n] = v; n++; prev = v; }
+    /* la línea 3 de la sala debajo del HUD (src3): al final de la línea 31, antes de la primera banda (55) */
+    if (k == 3 && g_room && g_room->src3 && !cine_stage) { fire[n] = 31; col[n] = 0xFFFF; n++; }
   }
   if (!n) { hz_cnt[hz_back] = 0; hz_bd_ready = 1; return; }
   uint16 D = (fire[0] - 1) >> 1;
@@ -260,12 +262,31 @@ __asm__(
   "    bcc.s 1f\n"                         /* nada (si no, se comería la primera banda: docs/54) */
   "    move.l %a0,-(%sp)\n"
   "    movea.l hz_bdp,%a0\n"
+  "    cmpi.w #-1,(%a0)\n"                /* 0xFFFF: la línea 3 debajo del HUD (hz_build_backdrop) */
+  "    beq.s 2f\n"
   "    move.l #0xC0000000,0xC00004\n"
   "    move.w (%a0)+,0xC00000\n"
   "    move.w (%a0)+,0xC00004\n"
   "    move.l %a0,hz_bdp\n"
   "    movea.l (%sp)+,%a0\n"
-  "1:  rte\n");
+  "1:  rte\n"
+  "2:  addq.l #2,%a0\n"
+  "    move.l %a1,-(%sp)\n"
+  "    lea zobj_col,%a1\n"
+  "    move.l #0xC0620000,0xC00004\n"
+  "    move.l (%a1)+,0xC00000\n"
+  "    move.l (%a1)+,0xC00000\n"
+  "    move.l (%a1)+,0xC00000\n"
+  "    move.l (%a1)+,0xC00000\n"
+  "    move.l (%a1)+,0xC00000\n"
+  "    move.l (%a1)+,0xC00000\n"
+  "    move.l (%a1)+,0xC00000\n"
+  "    move.w (%a1)+,0xC00000\n"
+  "    movea.l (%sp)+,%a1\n"
+  "    move.w (%a0)+,0xC00004\n"
+  "    move.l %a0,hz_bdp\n"
+  "    movea.l (%sp)+,%a0\n"
+  "    rte\n");
 
 /* Zebes: debajo del HUD, los colores 1-15 de la línea 3 pasan a ser los de los enemigos de la sala y el rayo (en el
    vblank vuelven los del HUD). Una sola interrupción por cuadro: se apaga a sí misma. */
@@ -963,6 +984,11 @@ static void md_vint_top(void) {
     *(volatile uint32_t *)0xC00004 = 0x40020010u;
     *(volatile uint16_t *)0xC00000 = cv_tab[cv_cur][0];
     return;
+  }
+  if (!md_vdp_busy && !md_zebes && g_room && g_room->src3) {   /* Ceres: arriba la línea 3 del HUD (src3) */
+    const uint16 *h = md_bright == 15 ? cram : cram_out;
+    VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
+    for (uint16 i = 0; i < 15; i++) VDP_DATA = h[49 + i];
   }
   if (md_vdp_busy || hz_state == HZ_OFF || md_bright != 15) return;
   *(volatile uint32_t *)0xC00004 = 0xC0000000u;
@@ -3531,6 +3557,18 @@ void md_post(void) {
     cram_dirty = 1;
   }
   if (cram_dirty && md_bright != 15) cram_bright();
+  /* la línea 3 de la sala debajo del HUD (src3, Ceres): sus colores con el rojo de la huida y el brillo, para la
+     interrupción de la línea 31 (md_hint / md_hint_obj) */
+  if (!md_zebes && g_room && g_room->src3) {
+    const uint8 *bt = kBright[md_bright & 15];
+    for (uint16 i = 0; i < 15; i++) {
+      uint8 sx = g_room->src3[i];
+      uint16 c = sx == 0xFF ? 0 : kCram555[palette_buffer[sx] & 0x7FFF];
+      if (md_tint && c) { uint16 r = ((c >> 1) & 7) + md_tint; c = (c & ~0xE) | ((r > 7 ? 7 : r) << 1); }
+      if (md_bright != 15) c = (uint16)(bt[(c >> 1) & 7] << 1 | bt[(c >> 5) & 7] << 5 | bt[(c >> 9) & 7] << 9);
+      zobj_col[i] = c;
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ vblank */
@@ -3744,7 +3782,8 @@ void md_vblank(uint16_t late) {
     if (dg_on && (rot_hf & RH_DG)) rot_hf |= RH_SHOWN;
     vdp_set_vsram_write(0);
     VDP_DATA = scroll_ay;
-    VDP_DATA = dg_on ? scroll_by : scroll_ay;   /* (Draygon: el plano B con su scroll; el cielo y Phantoon, el de A) */
+    VDP_DATA = pw_on ? scroll_by : scroll_ay;   /* (la onda de Phantoon y Draygon: el plano B con su scroll; el cielo,
+                                                   el de A. Phantoon con el de A subía a la parte de arriba) */
   } else if (rot_on) {
     vdp_dma_vram(rot_h, MD_VRAM_HSCROLL, 224 * 2);
     vdp_set_vsram_write(0);
@@ -3808,10 +3847,29 @@ void md_vblank(uint16_t late) {
     }
   } else {
     if (cv_active) { SYS_setHIntCallback(md_hint); cv_active = 0; }
-    if (zobj_hint) { SYS_setHIntCallback(md_hint); zobj_hint = 0; vdp_reg(0x00, 0x04); }
-    if (hz_state != HZ_OFF && hz_cnt[hz_back ^ 1] && md_bright == 15) {
-      vdp_reg(0x0A, hz_first[hz_back ^ 1]);     /* primera interrupción; las demás las programa el manejador */
+    uint8 hz = hz_state != HZ_OFF && hz_cnt[hz_back ^ 1] && md_bright == 15;
+    uint8 sw = !cine_stage && g_room && g_room->src3;    /* Ceres: la línea 3 de la sala debajo del HUD (src3) */
+    if (sw) {                                  /* arriba, la del HUD (la interrupción la cambió en el cuadro anterior) */
+      const uint16 *h = md_bright == 15 ? cram : cram_out;
+      VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
+      for (uint16 i = 0; i < 15; i++) VDP_DATA = h[49 + i];
+    }
+    if (sw && !hz) {                           /* sin el degradado: una sola interrupción, la de Zebes */
+      if (zobj_hint != 1) { SYS_setHIntCallback(md_hint_obj); zobj_hint = 1; }
+      vdp_reg(0x0A, ZH_L0);
       vdp_reg(0x00, 0x14);
+      uint8 vc = VDP_VCOUNT >> 8;              /* (vblank pasado de la línea 30: los colores ya, como en Zebes) */
+      if (vc >= ZH_L0 - 1 && vc < 0xE0) {
+        vdp_reg(0x00, 0x04);
+        VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
+        for (uint16 i = 0; i < 15; i++) VDP_DATA = zobj_col[i];
+      }
+    } else {
+      if (zobj_hint) { SYS_setHIntCallback(md_hint); zobj_hint = 0; vdp_reg(0x00, 0x04); }
+      if (hz) {
+        vdp_reg(0x0A, hz_first[hz_back ^ 1]);   /* primera interrupción; las demás las programa el manejador */
+        vdp_reg(0x00, 0x14);
+      }
     }
   }
   if (vb_display_pend) {                      /* (se enciende al empezar el vblank del cuadro siguiente: md_vblank_run.

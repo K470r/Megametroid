@@ -11,8 +11,8 @@
 #   4. la comprobación      la ROM del TAS corrida en Genesis Plus GX y comparada cuadro a cuadro con el decomp
 #                           (gen_cmp.py run/cmp; con TAS_SIN_CMP=1 no)
 # Al final out/ queda con la ROM jugable (make rom). Todo lo que sale va a la carpeta (fuera del repositorio: sale de
-# la ROM de Nintendo). Hace falta g++ con -m32 (gcc-multilib / g++-multilib) para snes9x 1.43 como la build de Windows;
-# sin eso lo compila en 64 bits. Tiempo: ~25 min con make full, ~10 sin él. Detalles: tools/tas/NOTAS.md.
+# la ROM de Nintendo). Además de lo del README hace falta g++ y zlib1g-dev (snes9x 1.43 en 64 bits: build_s9x143.sh).
+# Tiempo: ~35 min con make full, ~10 sin él. Detalles: tools/tas/NOTAS.md.
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$R"

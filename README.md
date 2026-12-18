@@ -28,9 +28,9 @@ En Linux, o en Windows con WSL (Ubuntu). La primera vez tarda un rato (las herra
 
 1. Instalar lo necesario (una vez), en consola:
    
-       sudo apt update && sudo apt install git build-essential gcc-m68k-linux-gnu python3 python3-numpy python3-pil util-linux default-jre-headless
+       sudo apt update && sudo apt install git build-essential g++ zlib1g-dev gcc-m68k-linux-gnu python3 python3-numpy python3-pil util-linux default-jre-headless ffmpeg
 
-   (Java lo usan rescomp, lz4w y xgm2tool de SGDK.)
+   (Java lo usan rescomp, lz4w y xgm2tool de SGDK; g++ y zlib1g-dev, el snes9x del TAS; ffmpeg, los videos.)
    
 2. Bajar el proyecto y entrar en la carpeta:
 

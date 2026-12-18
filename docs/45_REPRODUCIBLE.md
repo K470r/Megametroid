@@ -7,7 +7,7 @@ crateria7) y la regresión da 0 diferencias.
 
 ## Pasos
 
-    sudo apt install git build-essential gcc-m68k-linux-gnu python3 python3-numpy python3-pil util-linux
+    sudo apt install git build-essential g++ zlib1g-dev gcc-m68k-linux-gnu python3 python3-numpy python3-pil util-linux default-jre-headless ffmpeg
     sh tools/setup/setup_tools.sh                 # decomp (sm/), SGDK, Genesis Plus GX, snes9x, retrorun
     python3 tools/check_rom.py ~/super_metroid.smc   # comprueba el hash y la deja en sm/sm.smc
     sh tools/inputs/make_inputs.sh                # ~2 min y ~4 GB en work/: extracción, grabaciones, capturas

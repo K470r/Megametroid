@@ -9,8 +9,8 @@
 #   tools/bin/snes9x_libretro.so            snes9x fae2fea (capturas del título y el menú)
 #   tools/bin/retrorun                      tools/emu_harness/retrorun.c (corre núcleos libretro sin pantalla)
 #
-# Requisitos del sistema (Debian/Ubuntu): sudo apt install git build-essential gcc-m68k-linux-gnu python3 \
-#   python3-numpy python3-pil util-linux default-jre-headless
+# Requisitos del sistema (Debian/Ubuntu): sudo apt install git build-essential g++ zlib1g-dev gcc-m68k-linux-gnu \
+#   python3 python3-numpy python3-pil util-linux default-jre-headless ffmpeg
 # Uso: sh tools/setup/setup_tools.sh [--prof]
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

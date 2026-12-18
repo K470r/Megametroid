@@ -30,7 +30,7 @@ En Linux, o en Windows con WSL (Ubuntu). La primera vez tarda un rato (las herra
    
        sudo apt update && sudo apt install git build-essential g++ zlib1g-dev gcc-m68k-linux-gnu python3 python3-numpy python3-pil util-linux default-jre-headless ffmpeg
 
-   (Java lo usan rescomp, lz4w y xgm2tool de SGDK; g++ y zlib1g-dev, el snes9x del TAS; ffmpeg, los videos.)
+   (Java lo usan rescomp, lz4w y xgm2tool de SGDK; g++ y zlib1g-dev, el snes9x del TAS.)
    
 2. Bajar el proyecto y entrar en la carpeta:
 
@@ -58,12 +58,18 @@ En Linux, o en Windows con WSL (Ubuntu). La primera vez tarda un rato (las herra
    (`hlref`) y `env.sh`; en `res/snes_ref/` las capturas (salas, cinemáticas, título, menú y el final). No hay que
    borrar nada de eso: `make full` lo usa.
 
-6. Compilar:
+6. Compilar la ROM jugable y la ROM del TAS (~35 minutos):
     En consola:
+
+       sh tools/tas/todo.sh
+
+   Deja la ROM jugable (`work/tas/megametroid.bin`) y la ROM del TAS (`work/tas/megametroid_tas.bin`, juega sola la
+   partida desde Ceres hasta los créditos, en cualquier emulador de Genesis o en MiSTer). Si solo quieres la ROM
+   jugable, en vez de `todo.sh`:
 
        . work/inputs/env.sh && make full
 
-La ROM queda en **`Megametroid/out/`** con su versión en el nombre, por ejemplo **`out/Megametroid_beta_062.bin`**
+La ROM jugable queda en **`Megametroid/out/`** con su versión en el nombre, por ejemplo **`out/Megametroid_beta_062.bin`**
 (12,5 MB de los 16 que permite el mapeador SSF2), y también como `out/rom.bin` (la misma, la que usan las pruebas). Se
 carga en MiSTer, en la Mega EverDrive o en un emulador con SSF2 (Genesis Plus GX, BlastEm). Sale igual byte a byte para
 cualquiera que use la misma ROM (ver [docs/45](docs/45_REPRODUCIBLE.md)): con `md5sum out/rom.bin` se puede comparar con
@@ -82,14 +88,16 @@ Siempre desde la carpeta del proyecto, en consola:
     git checkout main
     git fetch origin
     git reset --hard origin/main
-    . work/inputs/env.sh && make full
+    sh tools/tas/todo.sh
 
-Con eso tu copia queda **igual a la de GitHub** y la ROM nueva sale en `out/` con su versión. `git reset --hard` descarta
+Con eso tu copia queda **igual a la de GitHub** y salen la ROM jugable nueva (en `out/` con su versión y en
+`work/tas/megametroid.bin`) y la ROM del TAS nueva (`work/tas/megametroid_tas.bin`). Si solo quieres la ROM jugable,
+en vez de la última línea: `. work/inputs/env.sh && make full`. `git reset --hard` descarta
 lo que hayas cambiado a mano en los archivos del proyecto (tu ROM `sm/sm.smc`, `work/` y `out/` no se tocan: no son
 parte de git).
 
-Solo si el cambio lo pide (lo dice la nota del cambio), o si `make full` se queja de que falta una herramienta o
-`work/inputs/`, hace falta además rehacer las herramientas y las grabaciones antes de `make full` (tarda):
+Solo si el cambio lo pide (lo dice la nota del cambio), o si `todo.sh` o `make full` se quejan de que falta una herramienta o
+`work/inputs/`, hace falta además rehacer las herramientas y las grabaciones antes de compilar (tarda):
 
     sh tools/setup/setup_tools.sh
     rm -f work/inputs/hlref

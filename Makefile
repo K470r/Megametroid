@@ -21,6 +21,7 @@
 #   GDK (SGDK: third_party/SGDK)  CROSS (m68k-linux-gnu-)  OPT (optimización del motor)
 #   TEST=1 (entrada grabada)  TEST_INTRO=1  NOHAZE=1  LAGLOG=1 [LAG_BASE=n]  LATE_MAX=n  STOP_AT=n  EXPFL="..."
 
+export PYTHONHASHSEED := 0   # datos iguales en todo equipo (tools/conv/make_data.sh)
 ROOT    := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 GDK     ?= $(ROOT)/third_party/SGDK
 CROSS   ?= m68k-linux-gnu-

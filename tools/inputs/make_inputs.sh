@@ -17,6 +17,7 @@
 #            SNES9X (tools/bin/snes9x_libretro.so), WORK (carpeta temporal: ~4 GB), KEEP_REFS=1 (no borrar las
 #            grabaciones: las piden algunas pruebas y herramientas de medición)
 set -e
+export PYTHONHASHSEED=0   # grabaciones y capturas iguales en todo equipo (ver tools/conv/make_data.sh)
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SMROM=${SMROM:-$ROOT/sm/sm.smc}
 SMSRC=${SMSRC:-$ROOT/sm/src}

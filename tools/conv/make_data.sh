@@ -6,6 +6,9 @@
 # Variables: SMROM, REF (grabación hlref de Ceres), REF_INTRO (la de la intro), SNAP (capturas del SNES: res/snes_ref),
 #            TEST_FRAMES, SKIP_FRONT=1 (no rehacer título y menú), ONLY_SND=1 (solo el sonido, si falta)
 set -e
+# el orden de los conjuntos de Python (mkzebes.py y otros) cambia en cada corrida si no se fija: así los datos
+# salen iguales byte a byte en todo equipo y en cada corrida
+export PYTHONHASHSEED=0
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SMROM=${SMROM:-$ROOT/sm/sm.smc}
 SNAP=${SNAP:-$ROOT/res/snes_ref}

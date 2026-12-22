@@ -169,10 +169,13 @@ void EprojRunAll(void);
 void HandleHudTilemap(void);
 void RunRoomMainCode(void);
 
+/* la Genesis (md_engine.c): los mismos, con lugar para el jefe en la lista de sprites */
+void md_cap_DrawSpriteObjects(void);
+void md_cap_DrawLowPriorityEprojs(void);
 void DrawSamusEnemiesAndProjectiles(void) {  // 0xA0884D
-  DrawSpriteObjects();
+  md_cap_DrawSpriteObjects();
   DrawBombAndProjectileExplosions();
-  DrawLowPriorityEprojs();
+  md_cap_DrawLowPriorityEprojs();
   for (uint16 phase = 0; phase != 8; ++phase) {
     if (phase == 3)
       DrawSamusAndProjectiles();

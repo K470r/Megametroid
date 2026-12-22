@@ -440,7 +440,10 @@ BOSS_SOLO = {0xAA: frozenset({156, 157, 158}), 0xA9: frozenset({213, 214})}
 # índices de un jefe que cambian en la pelea y que, al juntarse con otros, quedan como el color del lugar
 # (merge_colors, keep): Mother Brain, su paleta 1 de sprites (145-159: patas, cuello y cerebro), que la bebé pone gris
 # (MotherBrain_FadeToGray_Drained). Si quedaba otro (247, rojo que no cambia), las patas y la cara seguían rojas
-BOSS_KEEP = {0xA9: frozenset(range(145, 160))}
+# Ridley de Norfair (banco $A6): su paleta 7 (241-255) empieza en negro y se enciende al empezar la pelea; en la línea
+# del jefe se juntaba con la 1 (145-159: los pedazos de su explosión al morir, EC5B..., que no cambia) y antes de la
+# pelea Ridley se veía a medias con esos colores
+BOSS_KEEP = {0xA9: frozenset(range(145, 160)), 0xA6: frozenset(range(241, 256))}
 # salas de jefes cuyos objetos no entran en la VRAM con las copias del destello (el jefe dibujado con la paleta 0000,
 # la línea 0 de sprites, blanca, cuando recibe daño): sin ellas, el destello no se ve (Crocomire: 796 tiles -> 592)
 FLASH_DROP = {0xA98D}

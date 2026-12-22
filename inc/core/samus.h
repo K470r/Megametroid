@@ -162,6 +162,7 @@ void QueueSfx3_Max15(uint16 v);
 /* ---- otros */
 uint8 CheckEventHappened(uint16 a);
 void DrawPlayerExplosions2(void);
+void md_cap_DrawPlayerExplosions2(void);   /* la Genesis (md_engine.c): DrawPlayerExplosions2 con lugar para el jefe */
 void ClearFlareAnimationState(void);
 void Samus_HandleHudSpecificBehaviorAndProjs(void);
 void HandleSwitchingHudSelection(void);

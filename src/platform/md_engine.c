@@ -2029,6 +2029,36 @@ static const uint16 *beam_find(uint16 sm) {
   return 0;
 }
 
+/* lugar para el jefe: el SNES tiene 128 sprites y la Genesis 64. El orden del SNES (DrawSamusEnemiesAndProjectiles)
+   pone los objetos, las explosiones y los disparos de Samus antes que los enemigos de las capas 4-7; con los Torizos
+   (boss_id 2), Ridley (5), Botwoon (9) y Mother Brain (10) los disparos llenaban la lista y lo último del jefe no
+   salía (la cabeza y el cuello de Mother Brain, parte del torso del Golden Torizo). Ahí los disparos de Samus
+   (DrawPlayerExplosions2, con las estelas) dejan 40 lugares libres (Mother Brain y el Golden Torizo: 26-40 sprites)
+   y lo de antes de Samus (objetos, explosiones, proyectiles de abajo; no con Botwoon: su cuerpo son proyectiles), 12
+   más (Samus, 10): pierden sprites ellos, el jefe no. Los llaman game.c y samus_move.c en lugar de los originales: así lo de antes
+   no cambia de tamaño y lo nuevo queda al final de lo fijo (NT_LATE: las direcciones de lo que se copia por DMA no
+   se corren, y con ellas los tiempos) */
+void DrawSpriteObjects(void);
+void DrawLowPriorityEprojs(void);
+NT_LATE __attribute__((optimize("Os"))) static void boss_cap(uint16 mask, uint8 keep) {   /* (solo con boss_id: fuera de los jefes, una comparación) */
+  if (boss_id >= 16 || !((mask >> boss_id) & 1)) return;   /* (2, 5, 9 y 10 solo en Zebes) */
+  GenSpr *lim = spr + MAX_SPR - keep;
+  spr_end = sp_ptr > lim ? sp_ptr : lim;
+}
+NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawSpriteObjects(void) {
+  if (boss_id) boss_cap(0x0424, 52);
+  DrawSpriteObjects();
+}
+NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawLowPriorityEprojs(void) {
+  DrawLowPriorityEprojs();
+  spr_end = spr + MAX_SPR;
+}
+NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawPlayerExplosions2(void) {
+  if (boss_id) boss_cap(0x0624, 40);
+  DrawPlayerExplosions2();
+  spr_end = spr + MAX_SPR;
+}
+
 /* un spritemap de $93 (proyectiles de Samus y el destello de la carga, DrawBeamGrappleSpritemap $81:8A37) */
 void DrawGrappleOrProjectileSpritemap(uint16 sm, uint16 x, uint16 y) {  // 0x818A5F
   if (intro_on) { it_draw(INTRO_KIND_PROJ, sm, 0, (int16)x, (int16)y); return; }

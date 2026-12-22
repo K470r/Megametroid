@@ -515,7 +515,18 @@ void title_run(void)
         build_cram(&ff, shown, src3, src2);
         schedule(cur, shown);
         if (shown && shown <= 3) stream_shot(shown, f->hs, f->vs);
-        if (job.scene >= 0) prep_job(cur);
+        /* Textos sin fondo ("1994", "PRESENTS", "METROID 3"...: sprites con las paletas 2 y 3). Los planos se esconden
+           con el scroll de -256, pero la toma que se acaba de ver (o la que se está cargando) ocupa sus 64 columnas y se
+           veía con los colores de los textos (basura amarilla y roja). Mientras tanto no se escriben mapas y se
+           limpia el plano que tenga algo (uno por cuadro; resident -1 puede ser un mapa viejo con los tiles de la escena
+           que se está cargando, -2 es limpio); lo que se borró se vuelve a cargar después. En el cuadro que limpia no
+           se carga nada más: el relleno (4 KB) y las cargas no caben juntos en el vblank y se perdían cuadros. */
+        u16 hide = !shown && *(const u16 *) (ttl_spr_sets + g_title_spr_set_off[f->sprset]);
+        s16 clr = -1;
+        if (hide)
+            for (u16 b = 0; b < 2 && clr < 0; b++)
+                if (resident[b] != -2 || (job.scene >= 0 && job.bank == b && job.phase == 1 && job.done)) clr = b;
+        if (job.scene >= 0 && clr < 0 && !(hide && job.phase == 1)) prep_job(cur);
 
         /* Espera propia del vblank: SYS_doVBlankProcess() lee los mandos y vacía su cola dentro del
            vblank y se come ~10 líneas; así las transferencias empiezan en la línea 224. */
@@ -549,6 +560,12 @@ void title_run(void)
             u16 n = g_title_baby_ntiles;
             dma_add(ttl_baby + f->baby * n * 32, (tile_base(shown) + g_title_baby_tile) * 32, n * 16, 2);
             baby_cur = f->baby;
+        }
+        if (clr >= 0)
+        {
+            VDP_clearPlane(plane_of(clr), TRUE);
+            resident[clr] = -2;                                    /* (-2: limpio) */
+            if (job.scene >= 0 && job.bank == clr && job.phase == 1) job.done = 0;
         }
         run_dl();
         mm_title_vc_end = (*(vu16 *) 0xC00008) >> 8;

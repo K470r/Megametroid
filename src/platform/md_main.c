@@ -507,8 +507,8 @@ int main(bool hard) {
   JOY_setSupport(PORT_2, JOY_SUPPORT_OFF);
   menu_load_options();                            /* el idioma y las opciones guardados */
   { extern void VerifySRAM(void); VerifySRAM(); }   /* (la firma del SNES al encender: save.c) */
-#if !defined(MD_TEST_INPUT) && !defined(MD_NO_TITLE)
-  front_screens(0);
+#if (!defined(MD_TEST_INPUT) && !defined(MD_NO_TITLE)) || defined(MD_TEST_FRONT)
+  front_screens(0);                               /* (MD_TEST_FRONT: la prueba pasa antes por el título y el menú) */
 #endif
 #if (!defined(MD_TEST_INPUT) && !defined(MD_NO_TITLE)) || defined(MD_TEST_INTRO)
   u16 mode = PG_INTRO;                            /* partida nueva: la intro y después Ceres */

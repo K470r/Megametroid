@@ -32,14 +32,19 @@ assert old in s, 'no encuentro el dibujo del modo 7 (camino rápido)'
 s = s.replace(old, '    if (!g_hl_nom7) PpuDrawBackground_mode7(ppu, y, sub, 0x5000);')
 p.write_text('int g_hl_nom7;\n' + s)
 # Ridley_Func_104..107 con el acarreo encadenado del SNES (tools/port/ridley_carry.py; la Genesis lleva lo mismo)
+# y $A9:F46B / $A9:F4E6 (el bebé metroide, tools/port/shitroid_carry.py). Con HL_SIN_ACARREOS=1 no van: las entradas
+# del bot de Ceres (ceres_completo_in.txt, in_timeup.txt) se grabaron antes y con el acarreo Ridley vuela distinto, la
+# huida se atrasa y las capturas de cuadros fijos de make_inputs.sh (las escenas de la huida y la llegada a Zebes)
+# salían de otro momento: la ROM de un equipo nuevo salía rota en Ceres (make_inputs.sh arma hlref_ceres así).
+import os
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'port'))
-import ridley_carry
-p = dst / 'sm_a6.c'
-p.write_text(ridley_carry.replace_funcs(p.read_text(), 'decomp'))
-# $A9:F46B y $A9:F4E6 (el bebé metroide) con el acarreo del SNES (tools/port/shitroid_carry.py; la Genesis lleva lo mismo)
-import shitroid_carry
-p = dst / 'sm_a9.c'
-p.write_text(shitroid_carry.replace_funcs(p.read_text(), 'decomp'))
+if not os.environ.get('HL_SIN_ACARREOS'):
+    import ridley_carry
+    p = dst / 'sm_a6.c'
+    p.write_text(ridley_carry.replace_funcs(p.read_text(), 'decomp'))
+    import shitroid_carry
+    p = dst / 'sm_a9.c'
+    p.write_text(shitroid_carry.replace_funcs(p.read_text(), 'decomp'))
 # RestorePpuForMessageBox ($85:861A) termina en el SNES con JSL $8884B9 (objetos HDMA) y JSL $8289EF (efectos de
 # sonido): el decomp no los tiene (la lava de Norfair y su RNG quedan un paso atrás después de cada caja; la Genesis,
 # src/core/msgbox.c, lleva lo mismo)

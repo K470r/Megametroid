@@ -103,7 +103,7 @@ Solo si el cambio lo pide (lo dice la nota del cambio), o si `todo.sh` o `make f
 `work/inputs/`, hace falta además rehacer las herramientas y las grabaciones antes de compilar (tarda):
 
     sh tools/setup/setup_tools.sh
-    rm -f work/inputs/hlref
+    rm -f work/inputs/hlref work/inputs/hlref_ceres
     sh tools/inputs/make_inputs.sh
 
 #### Probar una rama antes de que pase a `main`
@@ -190,8 +190,8 @@ normal (`out/rom.bin`) en un emulador.
 1. (Hecho) El visor de pruebas ya no está en la ROM normal (solo en las de prueba y en el PC); con él Samus no perdía
    energía. Y al cargar una partida Samus ya recibe el control después de la fanfarria (`Samus_Func16`).
 
-2. Jugar el juego entero de principio a fin, con las salidas secretas y los atajos: hasta ahora se probó por partes
-   (sala por sala contra el SNES, cada jefe, la huida con saltos de sala).
+2. (Hecho) Jugar el juego entero de principio a fin, con las salidas secretas y los atajos: la ROM del TAS
+   (`tools/tas/todo.sh`) juega sola la partida al 100 % de Ceres a los créditos, también en el MiSTer.
 
 3. (Hecho) El destello de cristal (crystal flash, [docs/69](docs/69_DESTELLO_CRISTAL.md)): igual al SNES en la lógica;
    Samus dentro de la burbuja sale con otros colores (el SNES la mezcla). Con 6 botones: abajo + C + Z + Y; con 3
@@ -294,10 +294,10 @@ ya estaban):
     sala de aterrizaje la nave usa los 15 colores: la flecha y el NO de la caja salen con colores parecidos (el NO
     verde azulado en vez de azul).
 
-27. (En pausa, a la espera de capturas) HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD
+27. (Hecho) HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD
     y la sala. En español no aparece.
 
-28. (En pausa, a la espera de capturas) Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de
+28. (Hecho) Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de
     contorno.
 
 29. (Hecho) La lluvia de Crateria al salir de la nave se veía como rayas azules. Sus tiles convertidos estaban en la
@@ -401,6 +401,30 @@ ya estaban):
       la cola de md_scratch) y mb_map una vez por caja: se abre a 60.
     - Tardan en cerrarse: es como el SNES (HandleMessageBoxInteraction: 360 cuadros, 6 segundos, en las cajas de los
       objetos, mientras suena la música del objeto).
+
+**Pendiente (2026-12-22):**
+
+43. Jefes, vistos al jugar:
+    - Mother Brain: a la izquierda, detrás de todo, se mueven sprites que parecen de ella; a veces le desaparece una
+      parte (sobre todo el cuello, al dispararle por debajo y a la cabeza); una pierna sale gris; sus disparos salen
+      rotos.
+    - Golden Torizo: le desaparece una parte del torso mientras se le dispara.
+    - Ridley: se ve un poco dibujado antes de empezar la pelea (no debería verse).
+44. Colores rosados que quedan: salas con agua o lava (el tinte del líquido: D408 y otras), grises que pasan a
+    magenta (D5A7, 96BA), la luz roja de la huida de Tourian y el vidrio del tanque de Mother Brain.
+45. De la auditoría cuadro a cuadro contra el SNES (con el TAS):
+    - Estatuas de Tourian (A66A): siguen doradas en vez de volverse grises.
+    - Pantalla de pausa: otros colores y una letra cambiada.
+    - Caja de mensaje en AC5A: letras sueltas como sprite.
+    - Wasteland (B5D5): amarillo pálido durante la caja de la bomba de poder.
+    - Huida (DE4D): rayas verdes y magenta bajo los caños; faltan partículas de la explosión.
+    - West Ocean (93FE): el cielo con franjas granate.
+    - Muerte de Draygon: falta la mitad de abajo de Samus y hay un cuadrado negro.
+    - De gravedad media: colores sueltos de enemigos y fondos, sprites en el borde izquierdo que no se dibujan,
+      enemigos congelados sin el color de hielo, el tubo de una puerta verde (A011), la nave del final, la fase
+      oscura de Mother Brain y el núcleo de la bebé metroide.
+46. Compilación reproducible: confirmar que la ROM que sale en otro equipo es igual byte a byte a la de referencia
+    (`md5sum out/rom.bin`, [docs/45](docs/45_REPRODUCIBLE.md)).
 
 ## Las escenas en modo 7
 

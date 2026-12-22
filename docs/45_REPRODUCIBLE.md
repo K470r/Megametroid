@@ -42,6 +42,16 @@ ROM: `tools/snd/mksnd.py`, docs/55 (usa `gcc` y `java` para `xgm2tool`). No hace
 Los cuadros de las capturas se ubicaron con `HL_VDUMP` (VRAM de cada cuadro) y `tools/inputs/find_frames.py`.
 `HL_NOM7` está en `tools/snes_ref/viewer_check/patch_decomp.py` (apaga BG1 en el modo 7 al dibujar).
 
+## El decomp de las grabaciones (hlref_ceres)
+
+Las entradas del bot (`ceres_completo_in.txt`, `in_timeup.txt`, `in_z2.txt`) se grabaron con el decomp de antes de
+los acarreos del TAS (Ridley_Func_104..107 y el bebé metroide, `tools/port/ridley_carry.py` y `shitroid_carry.py`,
+2026-12-16). Con ellos Ridley vuela distinto desde el cuadro 13493, la huida de Ceres se atrasa y las capturas de
+cuadros fijos (las escenas de la huida y la llegada a Zebes) salían de otro momento: en un equipo nuevo la ROM salía
+rota en Ceres (2026-12-22). `make_inputs.sh` hace sus grabaciones con `work/inputs/hlref_ceres`
+(`HL_SIN_ACARREOS=1`, sin esos acarreos) y deja `work/inputs/hlref` completo para las demás herramientas; así
+`ref_full.bin`, `ref_tu.bin` y todas las capturas salen iguales byte a byte a las de referencia.
+
 ## Las entradas de prueba
 
 `tests/regress/inputs/*.s` son datos nuestros (el mando grabado, sin nada de la ROM): no se rehacen. `full.s` sale

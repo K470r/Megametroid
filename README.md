@@ -190,8 +190,8 @@ normal (`out/rom.bin`) en un emulador.
 1. (Hecho) El visor de pruebas ya no está en la ROM normal (solo en las de prueba y en el PC); con él Samus no perdía
    energía. Y al cargar una partida Samus ya recibe el control después de la fanfarria (`Samus_Func16`).
 
-2. Jugar el juego entero de principio a fin, con las salidas secretas y los atajos: hasta ahora se probó por partes
-   (sala por sala contra el SNES, cada jefe, la huida con saltos de sala).
+2. (Hecho) Jugar el juego entero de principio a fin, con las salidas secretas y los atajos: la ROM del TAS
+   (`tools/tas/todo.sh`) juega sola la partida al 100 % de Ceres a los créditos, también en el MiSTer.
 
 3. (Hecho) El destello de cristal (crystal flash, [docs/69](docs/69_DESTELLO_CRISTAL.md)): igual al SNES en la lógica;
    Samus dentro de la burbuja sale con otros colores (el SNES la mezcla). Con 6 botones: abajo + C + Z + Y; con 3
@@ -294,10 +294,10 @@ ya estaban):
     sala de aterrizaje la nave usa los 15 colores: la flecha y el NO de la caja salen con colores parecidos (el NO
     verde azulado en vez de azul).
 
-27. (En pausa, a la espera de capturas) HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD
+27. (Hecho) HUD: en algunas salas aparece una raya blanca justo en el borde entre el HUD
     y la sala. En español no aparece.
 
-28. (En pausa, a la espera de capturas) Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de
+28. (Hecho) Las cajas de mensaje al agarrar un objeto: salen rayas blancas como de
     contorno.
 
 29. (Hecho) La lluvia de Crateria al salir de la nave se veía como rayas azules. Sus tiles convertidos estaban en la

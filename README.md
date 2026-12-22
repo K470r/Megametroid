@@ -58,16 +58,20 @@ En Linux, o en Windows con WSL (Ubuntu). La primera vez tarda un rato (las herra
    (`hlref`) y `env.sh`; en `res/snes_ref/` las capturas (salas, cinemáticas, título, menú y el final). No hay que
    borrar nada de eso: `make full` lo usa.
 
-6. Compilar la ROM jugable y la ROM del TAS (~35 minutos):
+6. Compilar la ROM (~30 minutos):
     En consola:
+
+       . work/inputs/env.sh && make full
+
+   Deja la ROM jugable en `out/` (ver abajo).
+
+   Si quieres además la ROM del TAS (juega sola la partida desde Ceres hasta los créditos, en cualquier emulador de
+   Genesis o en MiSTer), en vez del comando anterior (~35 minutos):
 
        sh tools/tas/todo.sh
 
-   Deja la ROM jugable (`work/tas/megametroid.bin`) y la ROM del TAS (`work/tas/megametroid_tas.bin`, juega sola la
-   partida desde Ceres hasta los créditos, en cualquier emulador de Genesis o en MiSTer). Si solo quieres la ROM
-   jugable, en vez de `todo.sh`:
-
-       . work/inputs/env.sh && make full
+   Deja la ROM jugable en `out/` como `make full` (y una copia en `work/tas/megametroid.bin`) y la ROM del TAS en
+   `work/tas/megametroid_tas.bin`.
 
 La ROM jugable queda en **`Megametroid/out/`** con su versión en el nombre, por ejemplo **`out/Megametroid_beta_062.bin`**
 (12,5 MB de los 16 que permite el mapeador SSF2), y también como `out/rom.bin` (la misma, la que usan las pruebas). Se
@@ -88,11 +92,10 @@ Siempre desde la carpeta del proyecto, en consola:
     git checkout main
     git fetch origin
     git reset --hard origin/main
-    sh tools/tas/todo.sh
+    . work/inputs/env.sh && make full
 
-Con eso tu copia queda **igual a la de GitHub** y salen la ROM jugable nueva (en `out/` con su versión y en
-`work/tas/megametroid.bin`) y la ROM del TAS nueva (`work/tas/megametroid_tas.bin`). Si solo quieres la ROM jugable,
-en vez de la última línea: `. work/inputs/env.sh && make full`. `git reset --hard` descarta
+Con eso tu copia queda **igual a la de GitHub** y la ROM jugable nueva sale en `out/` con su versión. Si quieres además
+la ROM del TAS nueva, en vez de la última línea: `sh tools/tas/todo.sh`. `git reset --hard` descarta
 lo que hayas cambiado a mano en los archivos del proyecto (tu ROM `sm/sm.smc`, `work/` y `out/` no se tocan: no son
 parte de git).
 

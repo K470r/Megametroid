@@ -177,3 +177,8 @@ void FileMapGfx(uint16_t what) { (void)what; }
 /* el pudrirse de los cadáveres (bosses.c): en la Genesis rehace los tiles de sus sprites (md_corpse.c); aquí nada */
 void md_corpse_dirty(uint16_t snes_addr, uint16_t bytes) { (void)snes_addr; (void)bytes; }
 void md_corpse_upload(uint16_t table) { (void)table; }
+/* lugar para el jefe en la lista de sprites (md_engine.c): aquí, los originales */
+void DrawSpriteObjects(void); void DrawLowPriorityEprojs(void);
+void md_cap_DrawSpriteObjects(void) { DrawSpriteObjects(); }
+void md_cap_DrawLowPriorityEprojs(void) { DrawLowPriorityEprojs(); }
+void md_cap_DrawPlayerExplosions2(void) { DrawPlayerExplosions2(); }

@@ -2741,7 +2741,7 @@ void DrawSamusAndProjectiles(void) {  // 0x90EB35
     break;
   default: nt_unimpl_v("CallSamusDrawHandler", samus_draw_handler); break;
   }
-  DrawPlayerExplosions2();
+  md_cap_DrawPlayerExplosions2();   /* (la Genesis, md_engine.c: con lugar para el jefe en la lista de sprites) */
   Samus_JumpCheck();
   Samus_ShootCheck();
 }

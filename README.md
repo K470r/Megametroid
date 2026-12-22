@@ -405,11 +405,14 @@ ya estaban):
 **Pendiente (2026-12-22):**
 
 43. Jefes, vistos al jugar:
-    - Mother Brain: a la izquierda, detrás de todo, se mueven sprites que parecen de ella; a veces le desaparece una
-      parte (sobre todo el cuello, al dispararle por debajo y a la cabeza); una pierna sale gris; sus disparos salen
-      rotos.
-    - Golden Torizo: le desaparece una parte del torso mientras se le dispara.
-    - Ridley: se ve un poco dibujado antes de empezar la pelea (no debería verse).
+    - (Hecho) Mother Brain y el Golden Torizo perdían partes (la cabeza y el cuello; el torso): la Genesis tiene 64
+      sprites y los disparos de Samus y las explosiones, que el SNES pone antes que el jefe, llenaban la lista. Con
+      los Torizos, Ridley, Botwoon y Mother Brain ahora dejan 40 lugares para el jefe (md_engine.c, boss_cap).
+    - (Hecho) Ridley se veía a medias antes de la pelea: su paleta 7, negra hasta que empieza, se juntaba con la de
+      los pedazos de su explosión (mkzobj.py, BOSS_KEEP).
+    - Mother Brain: la pierna de atrás sale casi negra (en el SNES, hueso gris) y los demás colores de la sala
+      andan cerca: 132 colores de sprites para dos líneas (la 1 del jefe y la 3, compartida). Probablemente es la
+      "pierna gris" y los "sprites detrás, a la izquierda". Falta ver sus disparos.
 44. Colores rosados que quedan: salas con agua o lava (el tinte del líquido: D408 y otras), grises que pasan a
     magenta (D5A7, 96BA), la luz roja de la huida de Tourian y el vidrio del tanque de Mother Brain.
 45. De la auditoría cuadro a cuadro contra el SNES (con el TAS):

@@ -103,7 +103,7 @@ Solo si el cambio lo pide (lo dice la nota del cambio), o si `todo.sh` o `make f
 `work/inputs/`, hace falta además rehacer las herramientas y las grabaciones antes de compilar (tarda):
 
     sh tools/setup/setup_tools.sh
-    rm -f work/inputs/hlref
+    rm -f work/inputs/hlref work/inputs/hlref_ceres
     sh tools/inputs/make_inputs.sh
 
 #### Probar una rama antes de que pase a `main`

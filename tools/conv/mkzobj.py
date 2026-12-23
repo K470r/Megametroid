@@ -423,7 +423,9 @@ BOSS_LINE = 1
 # fase con el indicador de Mother Brain); obj: claves del banco del jefe que van en la línea de los objetos (la bebé,
 # ShitroidInCutscene: spritemaps F9A8/FA40/FAD8 con los tiles desde A0); m1: momentos de BOSS_PALETTES de la fase 1;
 # none: claves sin fase (A9:F821: un dibujo del registro con un puntero de basura, 64 "piezas" de otros spritemaps con
-# todas las paletas); w2: el peso de la fase 2 (dura mucho más que la 1; con 1 la bebé perdía el rojo y el verde);
+# todas las paletas); own: índices con un lugar propio: los 1-3 de la paleta 2 de sprites son claros en la fase 1 (los
+# caños de las torretas, C17E) y celestes en la 2 (los anillos, CB4B): el lugar sigue a palette_buffer y sirve en las
+# dos; juntos con el verde fijo (216), los anillos salían verdes; w2: el peso de la fase 2 (dura mucho más que la 1; con 1 la bebé perdía el rojo y el verde);
 # s1: las paletas de la línea del jefe (las de antes: el reparto por costo no ve las fases y sin la bebé dejaba la 4 y
 # la 7 en la de los objetos)
 def _sms(*rs):
@@ -436,18 +438,19 @@ COLOR_PHASES = {0xDD58: dict(
     or (k[0] == "p" and k[1] in _P2_EPROJ),
     obj=lambda k: k[0] == "e" and k[1] == "A9" and k[4] in ("00A0", "10A0"),
     none=lambda k: k[0] == "e" and k[1] == "A9" and k[2] == "F821",
-    m1=1, s1=frozenset({0, 1, 4, 6, 7}), w2=3.0)}
-# (torretas C17E y sus balas C18C, el vidrio CEFC/CF0A, la puerta CB21, los caños CC5B-CC85)
-_P1_EPROJ = frozenset({"9372", "9379", "9380", "9387", "93AA", "93B1", "93BF", "969B", "96A2", "96A9", "96B0", "96B7",
+    m1=1, s1=frozenset({0, 1, 4, 6, 7}), w2=3.0, own=(frozenset({161, 162, 163}),))}
+# (torretas C17E y sus balas C18C, el vidrio CEFC/CF0A, los caños CC5B-CC85)
+_P1_EPROJ = frozenset({"9372", "9379", "9380", "9387", "93AA", "93B1", "93BF",
                        "838E", "83A4", "83BA", "83DF", "9909", "9910", "9917", "991E"}) | _sms((0x9781, 0x97B2, 7),
                                                                                              (0x9861, 0x9892, 7),
                                                                                              (0x98D1, 0x9902, 7))
-# (anillos CB4B, rayo de la muerte CB67/CB75, aliento CB2F/CB3D, bombas CB83, arco iris CB91/CB9F, CBAD)
+# (anillos CB4B, rayo de la muerte CB67/CB75, aliento CB2F/CB3D, bombas CB83, arco iris CB91/CB9F, CBAD; y los restos
+# de la puerta que explota en la huida, CB21: la Genesis sigue con los colores de la fase 2 hasta salir de la sala)
 _P2_EPROJ = frozenset({"8276", "827D", "8284", "829A", "82B0", "82C6", "835D", "8364", "836B", "8372", "8379", "8380",
                        "8387", "93DB", "9414", "9439", "945E", "9483", "94B7", "94FF", "9506", "950D", "9514", "951B",
                        "9522", "9529", "9530", "9537", "9543", "954F", "955B", "9571", "9596", "95C0", "95E5", "9605",
                        "961B", "9627", "962E", "963A", "9650", "9666", "9677", "9688", "9694", "B098", "B0AE", "B0C4",
-                       "B0DA", "B0F0"})
+                       "B0DA", "B0F0", "969B", "96A2", "96A9", "96B0", "96B7"})
 _phase_cols = None                                       # (build: el de la sala que se convierte, o None)
 # proyectiles de un jefe con la paleta de sus sprites (van en la línea del jefe, como él): {banco del jefe: paletas}.
 # Botwoon: su cuerpo son proyectiles (EprojInit_BotwoonsBody $86:EA31) con eproj_gfx_idx | 0E00, la paleta 7
@@ -705,10 +708,11 @@ def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozense
 
 
 def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(), solo=frozenset(), pinned=frozenset(),
-                    phw=(1.0, 1.0)):
+                    phw=(1.0, 1.0), own=()):
     """merge_colors con dos fases (COLOR_PHASES): cada grupo tiene un color por fase, el de sus índices que se dibujan
     en ella (pmask: bit 1 la fase 1, bit 2 la 2); dos índices de fases distintas juntos no cuestan nada. moms: los
-    momentos (de vec) de cada fase; phw: el peso de cada una. Devuelve (grupo de cada índice, píxeles por grupo, fusiones, costo,
+    momentos (de vec) de cada fase; phw: el peso de cada una; own: juegos de índices que van juntos en un grupo propio
+    (sin los fijos de pinned). Devuelve (grupo de cada índice, píxeles por grupo, fusiones, costo,
     {grupo: (índice de la fase 1, índice de la fase 2)}, 0xFFFF si no se dibuja en ella)"""
     w = (lambda i: counts[i] ** 0.5) if sqrt_w else (lambda i: counts[i])
     dc = {}
@@ -735,9 +739,14 @@ def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(
         return tot, reps
     groups = {}                                           # (los de igual color en todos los momentos, juntos)
     byv = {}
+    ownof = {i: min(o_) for o_ in own for i in o_ if i in counts}
     for i in sorted(counts, key=lambda i: (i not in pinned, -counts[i])):
-        g = byv.setdefault(vec(i), i)
+        g = ownof[i] if i in ownof else byv.setdefault(vec(i), i)
         groups.setdefault(g, []).append(i)
+    owng = set(ownof.values())
+
+    def bad(ms):                                          # (un grupo propio con un fijo)
+        return any(m in ownof for m in ms) and any(m in pinned for m in ms)
     ginfo = {g: info(ms) for g, ms in groups.items()}
     pc = {}
     merged, cost = 0, 0.0
@@ -749,7 +758,7 @@ def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(
                 ga, gb = gl[a_], gl[b_]
                 if (ga, gb) not in pc:
                     ma, mb = groups[ga], groups[gb]
-                    if any(m in pinned for m in ma) and any(m in pinned for m in mb):
+                    if any(m in pinned for m in ma) and any(m in pinned for m in mb) or bad(ma + mb):
                         pc[(ga, gb)] = None
                     else:
                         d = info(ma + mb)[0] - ginfo[ga][0] - ginfo[gb][0]
@@ -774,7 +783,7 @@ def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(
         moved = False
         for a_ in range(len(gl)):
             for m in list(gl[a_]):
-                if m in pinned or m not in gl[a_] or len(gl[a_]) == 1:
+                if m in pinned or m in ownof or m not in gl[a_] or len(gl[a_]) == 1:
                     continue
                 rest = [x for x in gl[a_] if x != m]
                 ca = info(rest)[0]
@@ -783,6 +792,8 @@ def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(
                     if b_ == a_:
                         continue
                     nb = (gl[b_] if b_ < len(gl) else []) + [m]
+                    if bad(nb):
+                        continue
                     if any(x in solo for x in nb) and len(nb) > 1 and m not in solo and b_ < len(gl):
                         continue
                     cb = info(nb)[0]
@@ -919,18 +930,23 @@ PHASE_SETS = {0xA99F: (0x1A99F, 0xADA600)}
 # de (tamaño, origen largo, destino en palabras) terminadas en 0). Mother Brain: al empezar la huida
 # (MotherBrain_Phase3_Death_16_StartEscape) sube $AB:F400 a los tiles 0x100-0x11F, los de los restos de la puerta que
 # explota ($8D:969B-96CC); sin la copia salían con los tiles del cuerpo de la carga (anillos grandes)
-EPROJ_VRAM_COPIES = {0xDD58: (0xA9902F, 0xA98F8F)}
+# La segunda tabla ($A9:8F8F) son los tiles de las piernas (MotherBrainBody_FakeDeath_Ascent_10_LoadLegTiles $A9:8DB4):
+# los sube al terminar la falsa muerte; los proyectiles de la fase 1 que tocan esos tiles (los caños que caen, las
+# torretas y sus balas: COLOR_PHASES p1) se dibujan antes, con los de la sala. Con la copia, los caños salían como
+# bloques oscuros con motas. {sala: ((tabla, solo para las claves que no son de la fase 1), ...)}
+EPROJ_VRAM_COPIES = {0xDD58: ((0xA9902F, False), (0xA98F8F, True))}
 
 
 def eproj_vram_copies(rom, room, keys):
     tabs = []
-    for a in EPROJ_VRAM_COPIES[room]:
+    phc = COLOR_PHASES.get(room)
+    for a, late in EPROJ_VRAM_COPIES[room]:
         cps = []
         while rom.w(a):
             cps.append((rom.w(a + 2) | rom.d[rom.off(a + 4)] << 16, rom.w(a), rom.w(a + 5)))
             a += 7
         cps = tuple(cps)
-        tabs.append((cps, {(dst - SNES_OBJ_BASE) // 16 + j for (_, size, dst) in cps for j in range(size // 32)}))
+        tabs.append((cps, {(dst - SNES_OBJ_BASE) // 16 + j for (_, size, dst) in cps for j in range(size // 32)}, late))
     out = {}
     for k_ in keys:
         if k_[0] != "p":
@@ -944,7 +960,9 @@ def eproj_vram_copies(rom, room, keys):
             b = rom.bytes(sm + 2 + 5 * i, 5)
             t = b[3] | (b[4] & 1) << 8
             ts |= {t, t + 1, t + 16, t + 17} if b[1] & 0x80 else {t}
-        for cps, hit in tabs:                 # (la primera tabla que toca sus tiles)
+        for cps, hit, late in tabs:           # (la primera tabla que toca sus tiles)
+            if late and phc and phc["p1"](k_):
+                continue
             if ts & hit:
                 out[k_] = cps
                 print(f"  sala {room:04X}: proyectil {k_} con la copia de {cps[0][0]:06X}", file=sys.stderr)
@@ -1449,7 +1467,8 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
             pm[a] |= pmask[i]
         moms = (tuple(range(phc["m1"])), tuple(range(phc["m1"], len(moments))))
         rep, alive, merged, _, gsrc = merge_colors_ph(c3, pm, vec, len(slots), moms, sqrt_w=True, keep=akeep,
-                                                      solo=solo, pinned=pinned, phw=(1.0, float(os.environ.get("MM_PHW", phc["w2"]))))
+                                                      solo=solo, pinned=pinned, phw=(1.0, float(os.environ.get("MM_PHW", phc["w2"]))),
+                                                      own=phc.get("own", ()))
     for i, a in pin_fold.items():                         # (COMMON_ANCHORS: cada índice, con su ancla)
         if a in rep:
             rep[i] = rep[a]

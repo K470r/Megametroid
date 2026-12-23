@@ -1539,12 +1539,24 @@ NT_LATE __attribute__((optimize("Os"))) static void boss_flash_cols(uint8 p) {
     if (cram[c] != v) { cram[c] = v; cram_dirty = 1; }
   }
 }
+/* la línea 1 con sus colores ya en este cuadro (como el volcado de la paleta, de cram_off): con nt_pal_all solo, volvían
+   en el cuadro siguiente, y si el jefe destellaba de nuevo (el SNES alterna cada cuadro) el destello los pisaba antes:
+   Mother Brain se veía blanca todo el rato en vez de parpadear */
+NT_LATE __attribute__((noinline, optimize("Os"))) static void boss_flash_restore(void) {
+  for (uint16 c = 16; c < 32; c++) {
+    uint16 o = cram_off[c];
+    if (o == 0xFFFE) continue;
+    uint16 v = o == 0xFFFF ? 0 : tint_on ? tint_cram(palette_buffer[o >> 1]) : kCram555[palette_buffer[o >> 1] & 0x7FFF];
+    if (v != cram[c]) { cram[c] = v; cram_dirty = 1; }
+  }
+}
 static void boss_flash_post(void) {              /* (después de zebes_obj_colors) */
   if (boss_flash_req) {
     boss_flash_cols(boss_flash_req & 7);
     boss_flash_was = 1;
   } else if (boss_flash_was) {                   /* la línea 1 vuelve a sus colores */
     boss_flash_was = 0;
+    if (zebes_boss_line()) boss_flash_restore();
     nt_pal_all();
   }
   boss_flash_req = 0;

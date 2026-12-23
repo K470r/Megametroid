@@ -428,7 +428,21 @@ ya estaban):
       cada lugar de esa línea tiene un color de la fase 1 (Rinkas, zebetites, torretas, el vidrio) y otro de la fase 2
       (la pierna, la bebé, los ataques); md_zebes.c cambia de uno a otro cuando Mother Brain sube los gráficos de la
       fase 2 (mbn_var_02 del cerebro). La bebé sale verde con el rojo adentro y la pierna gris oscuro con sus brillos.
-      La pierna es también los "sprites detrás, a la izquierda".
+      Falta: la pierna no sigue los cambios de color de Mother Brain (en la última etapa se pone roja) y siguen los
+      pedazos que se mueven detrás del fondo, a la izquierda (no eran la pierna).
+    - (Hecho) Los caños que caen entre la fase 1 y la 2 de Mother Brain salían con tiles rotos (y los caños de las
+      torretas, como bloques naranjas): el conversor les ponía los tiles de las piernas, que Mother Brain sube después
+      (MotherBrainBody_FakeDeath_Ascent_10_LoadLegTiles, $A9:8DB4). Ahora esa copia solo vale para la fase 2
+      (mkzobj.py, EPROJ_VRAM_COPIES).
+    - (Hecho) Los anillos láser de la fase 2 salían verdes en vez de celestes: sus colores (paleta 2) compartían lugar
+      con un verde fijo; ahora tienen un lugar propio, claro en la fase 1 (torretas) y celeste en la 2 (mkzobj.py,
+      COLOR_PHASES, own).
+    - (Hecho) El cerebro de Mother Brain se veía blanco casi todo el tiempo al recibir daño: el SNES lo hace parpadear
+      cuadro por medio; aquí los colores volvían un cuadro tarde y el destello siguiente los pisaba. Ahora vuelven en
+      el mismo cuadro (md_engine.c, boss_flash_restore).
+    - Límites de colores de la transición: las explosiones moradas en anillo salen gris oscuro (ese morado se junta
+      con un gris común) y en los destellos amarillos el fondo conserva su dibujo (en el SNES queda de un color). En
+      la fase 2 el destello pone blanco todo el cuerpo y no solo el cerebro (comparten la línea de colores).
 44. Colores rosados que quedan: salas con agua o lava (el tinte del líquido: D408 y otras), grises que pasan a
     magenta (D5A7, 96BA), la luz roja de la huida de Tourian y el vidrio del tanque de Mother Brain.
 45. De la auditoría cuadro a cuadro contra el SNES (con el TAS):

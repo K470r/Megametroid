@@ -1143,7 +1143,7 @@ static inline uint16 bb_tile(uint16 w, uint8 mph) {   /* el tile de la palabra (
   }
   return t;
 }
-static void bb_convert(uint16 n, uint32 rows) {   /* rows: filas (de 32) que cambiaron */
+__attribute__((noinline)) static void bb_convert(uint16 n, uint32 rows) {   /* rows: filas (de 32) que cambiaron */
   uint8 mph = melt_phase();
   uint8 lp = md_cur_page;
   map_page(ZEBES_BOSS_PAGE);
@@ -1263,12 +1263,25 @@ void nt_enemy_bg2_transfer(void) {
 }
 
 extern uint32 md_bb_rows_done;                    /* md_rbeam.c: filas que el cuerpo reescribió en este vblank */
+/* El BG2 del jefe es de 32x32 y el SNES lo repite a lo ancho; el plano B tiene 64 columnas. Con Mother Brain
+   (reg_BG2HOFS = 34 - x, negativo al avanzar) la franja izquierda de la pantalla muestra las últimas columnas del
+   mapa repetidas (vacías: negro, detrás de los caños); en la Genesis eran las columnas 48-63 del plano B, con restos
+   de otros fondos. Las columnas 16-31 de cada fila van también a las 48-63 (hasta 128 píxeles de corrimiento; solo
+   en su sala: los demás jefes no cambian). */
+NT_LATE __attribute__((noinline, optimize("Os"))) static void bb_wrap(uint16 r) {
+  for (uint16 k = 0; k < 2; k++) {
+    const uint16 *b = bb_buf + r * 32 + 16;
+    vdp_set_vram_write(MD_VRAM_PLANE_B + (r + 32 * k) * 128 + 96);
+    for (uint16 i = 0; i < 16; i++) VDP_DATA = b[i];
+  }
+}
 static void bb_vblank(void) {
   for (uint16 r = 0; r < bb_n >> 5; r++) {
     if (!(bb_rows & (1UL << r))) continue;
     md_bb_rows_done |= 1UL << r;
     vdp_dma_vram(bb_buf + r * 32, MD_VRAM_PLANE_B + r * 128, 32);
     vdp_dma_vram(bb_buf + r * 32, MD_VRAM_PLANE_B + (r + 32) * 128, 32);
+    if (room_ptr == 0xDD58) bb_wrap(r);
   }
   if (zbb && zbb->cache) memcpy(bc_shown, bc_next, BC_B);   /* ahora se ve este mapa */
   bb_n = 0; bb_rows = 0;

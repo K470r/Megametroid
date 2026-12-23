@@ -412,6 +412,10 @@ ya estaban):
     - (Hecho) La cabeza de Mother Brain faltaba varios cuadros al dispararle: cada cuadro de la cabeza (y su destello)
       era una clave de 40 tiles que tardaba en subirse, y mientras tanto no se dibujaba la anterior. Ahora la cabeza
       tiene su propio respaldo en el depósito y el destello es el de los jefes (bosses.c, md_zebes.c).
+    - (Hecho) El destello de los jefes era una mancha blanca (Mother Brain en el vidrio): ahora usa los colores de
+      la paleta 0, como el SNES (md_engine.c, boss_flash_post). Los Rinkas, que comparten la paleta de Mother Brain,
+      también cambian en esos cuadros (en el SNES no).
+    - (Hecho) El tiempo del final ("CLEAR TIME") solo mostraba las cifras 0 y 2: las diez van en mkending.py.
     - (Hecho) Los anillos láser de Mother Brain salían con otros tiles: se convierten con los que ella sube al
       levantarse (mkzobj.py, EPROJ_VRAM_COPIES).
     - (Hecho) Ridley se veía a medias antes de la pelea: su paleta 7, negra hasta que empieza, se juntaba con la de

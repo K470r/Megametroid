@@ -1508,7 +1508,9 @@ static uint8 flash_line(void) {
 }
 
 /* destello de los jefes (docs/59): el SNES los dibuja con la paleta 0 en los cuadros alternos de flash_timer
-   ($A0:9929); aquí se dibujan con su paleta y ese cuadro los colores de los objetos van a blanco (boss_flash_post) */
+   ($A0:9929); aquí se dibujan con su paleta y ese cuadro sus colores son los de la paleta 0 (boss_flash_post): toda
+   la línea 1 si el jefe la tiene; en la línea 3, solo los de su paleta (los Rinkas no). Antes iban a blanco: Mother
+   Brain era una mancha blanca sin sombras y los Rinkas también destellaban. boss_flash_req: 0x80 | paleta del jefe */
 static uint8 boss_flash_req, boss_flash_was;
 static uint8 room_is_boss(void) {
   switch (room_ptr) {
@@ -1517,14 +1519,20 @@ static uint8 room_is_boss(void) {
   }
   return 0;
 }
-NT_LATE void md_boss_flash(void) { boss_flash_req = 1; }   /* (bosses.c: la cabeza de Mother Brain) */
+NT_LATE void md_boss_flash(void) { boss_flash_req = 0x81; }   /* (bosses.c: la cabeza de Mother Brain, paleta 1) */
+void zebes_obj_flash(uint8 p);
 uint8 zebes_boss_line(void);
+/* (al final de lo fijo y chico: el bucle desenrollado dentro de boss_flash_post corría la ROM) */
+NT_LATE __attribute__((optimize("Os"))) static void boss_flash_cols(uint8 p) {
+  if (!zebes_boss_line()) { zebes_obj_flash(p); return; }
+  for (uint16 c = 17; c < 32; c++) {
+    uint16 v = kCram555[palette_buffer[128 + c - 16] & 0x7FFF];
+    if (cram[c] != v) { cram[c] = v; cram_dirty = 1; }
+  }
+}
 static void boss_flash_post(void) {              /* (después de zebes_obj_colors) */
   if (boss_flash_req) {
-    static const uint8 kSlots[10] = { 0, 1, 2, 3, 4, 5, 6, 7, 13, 14 };   /* colores 1-8, 14, 15 (9-13: el rayo) */
-    for (uint16 i = 0; i < 10; i++) zobj_col[kSlots[i]] = 0x0EEE;
-    if (zebes_boss_line())
-      for (uint16 c = 17; c < 32; c++) if (cram[c] != 0x0EEE) { cram[c] = 0x0EEE; cram_dirty = 1; }
+    boss_flash_cols(boss_flash_req & 7);
     boss_flash_was = 1;
   } else if (boss_flash_was) {                   /* la línea 1 vuelve a sus colores */
     boss_flash_was = 0;
@@ -1537,7 +1545,7 @@ void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, u
   (void)bank;
   if (md_zebes && !pal && room_is_boss()) {
     uint16 base = gEnemyData(cur_enemy_index)->palette_index;
-    if (base && zebes_obj_draw(sm, base, tiles, (int16)x, (int16)y)) { boss_flash_req = 1; return; }
+    if (base && zebes_obj_draw(sm, base, tiles, (int16)x, (int16)y)) { boss_flash_req = 0x80 | (base >> 9); return; }
   }
   if (md_zebes && !pal) {
     uint16 base = gEnemyData(cur_enemy_index)->palette_index;
@@ -1938,8 +1946,8 @@ void md_draw_eprojs(uint16 prio, uint16 bx, uint16 by) {
 void DrawA6Spritemap(uint16 sm, uint16 x, uint16 y, uint16 a) {  // 0xA6DC13: posición en la sala
   /* Zebes (Ridley de Norfair): las claves de los objetos de la sala (mkzkeys.py: enemy A6 sm paleta 0000) */
   if (md_zebes && zebes_obj_draw(sm, a, 0, (int16)(x - layer1_x_pos), (int16)(y - layer1_y_pos))) return;
-  if (md_zebes && !a && room_is_boss() &&                       /* destello: con su paleta (la 7: 0x0E00) y en blanco */
-      zebes_obj_draw(sm, 0x0E00, 0, (int16)(x - layer1_x_pos), (int16)(y - layer1_y_pos))) { boss_flash_req = 1; return; }
+  if (md_zebes && !a && room_is_boss() &&                       /* destello: con su paleta (la 7: 0x0E00) y la 0 */
+      zebes_obj_draw(sm, 0x0E00, 0, (int16)(x - layer1_x_pos), (int16)(y - layer1_y_pos))) { boss_flash_req = 0x87; return; }
   if (!drawkey(3, sm, a, 0, (int16)(x - layer1_x_pos), (int16)(y - layer1_y_pos))) missing(3, sm, a, 0);
 }
 

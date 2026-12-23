@@ -1479,6 +1479,15 @@ uint8 zebes_line3_free(uint16 c) {            /* la caja de mensaje (md_engine.c
                                                 c = 0, si la sala no tiene enemigos */
   return c ? zebes_cone_slot(c) : !zo;
 }
+/* destello de un jefe en la línea 3 (md_engine.c, boss_flash_post): los colores de la paleta p del SNES pasan a los
+   mismos de la paleta 0, como el SNES, que lo dibuja con ella; los de los demás objetos quedan */
+NT_LATE __attribute__((optimize("Os"))) void zebes_obj_flash(uint8 p) {
+  if (!zo || zobj_srcp_of != zo) return;
+  for (uint16 i = 0; i < 15; i++) {
+    uint16 s = (uint16)(zobj_srcp[i] - palette_buffer);
+    if (zobj_srcp[i] != &kZero && (uint16)(s - 128) >> 4 == p) zobj_col[i] = kCram555[palette_buffer[128 + (s & 15)] & 0x7FFF];
+  }
+}
 uint16 md_tint_cram(uint16 c);   /* md_engine.c: con el tinte de la matemática de color */
 void zebes_obj_colors(void) {
   if (!zo) {                                 /* sala sin enemigos: solo el rayo */

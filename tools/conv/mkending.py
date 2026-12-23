@@ -72,6 +72,12 @@ for l in (SNAP / "ending_draw.log").read_text().splitlines():
         g["w"].add(int(p[2], 16))
     else:
         g["s"].add((p[2], int(p[3], 16)))
+# las cifras del tiempo de juego ("CLEAR TIME", la nave): el registro solo tiene las que salieron en esa partida (0 y
+# 2); el tiempo de otra partida no se veía (00:). Las diez, de su lista ($8B:EC81, 8 bytes por cifra: la de las horas
+# de CinematicSprInstr_Func192, la misma de las demás cifras), con la paleta 0 como en el registro
+for _d in range(10):                      # (cada cifra: tiempo y spritemap, luego un goto a sí misma)
+    log.setdefault("D0T", dict(w=set(), s=set()))["s"].add(
+        ("%04X" % rw(0x8B0000 | (rw(0x8BEF03 + 4) + 8 * _d + 2)), 0))
 
 
 def tile4(vram, wbase, t):

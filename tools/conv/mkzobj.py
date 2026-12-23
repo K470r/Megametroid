@@ -415,7 +415,10 @@ BOSS_PALETTES = {
 BOSS_LINE = 1
 # proyectiles de un jefe con la paleta de sus sprites (van en la línea del jefe, como él): {banco del jefe: paletas}.
 # Botwoon: su cuerpo son proyectiles (EprojInit_BotwoonsBody $86:EA31) con eproj_gfx_idx | 0E00, la paleta 7
-BOSS_EPROJ_PAL = {0xB3: frozenset({7})}
+# Mother Brain: los caños que caen en la falsa muerte (EprojInit_MotherBrainTubeFalling $86:CBC9, 838E/83A4/83BA/83DF)
+# usan la paleta 7, que en la fase 1 es la gris de kMotherBrainPalette_3 ($A9:94F4); en la línea de los objetos esos
+# índices iban con los colores de la bebé (BOSS_LATE) y los caños salían rojos y blancos
+BOSS_EPROJ_PAL = {0xB3: frozenset({7}), 0xA9: frozenset({7})}
 # índices de un jefe que nada dibuja antes de un momento de BOSS_PALETTES: al juntar colores cuentan con el color de
 # ese momento también en los de antes. Mother Brain: la línea 7 de sprites (241-255) es gris como su línea 1 hasta
 # que llega la bebé (el momento 2), y sólo la usa la bebé: si no, sus verdes y rojos se juntaban por esos grises
@@ -1264,6 +1267,9 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         if best is None or cost < best[0]:
             best = (cost, s1, r3, r1)
     _, s1, (rep, alive, merged, _), (rep1, alive1, merged1, _) = best
+    if os.environ.get("MM_ZOBJ_FINAL"):                   # depuración: el reparto elegido de una lista de índices
+        for i in (int(x) for x in os.environ["MM_ZOBJ_FINAL"].split(",")):
+            print("  final", i, "pal", (i - 128) >> 4, "-> l1", rep1.get(i), "l3", rep.get(i), "color", vec(i), file=sys.stderr)
     if pinned:                                            # (COMMON_ANCHORS: el reparto de las líneas se elige sin
         c3 = Counter(counts_pin)                          #  ellas, como antes; los colores, con ellas)
         for p, c in bcounts.items():

@@ -420,9 +420,13 @@ ya estaban):
       levantarse (mkzobj.py, EPROJ_VRAM_COPIES).
     - (Hecho) Ridley se veía a medias antes de la pelea: su paleta 7, negra hasta que empieza, se juntaba con la de
       los pedazos de su explosión (mkzobj.py, BOSS_KEEP).
-    - Mother Brain: la pierna de atrás sale casi negra (en el SNES, hueso gris) y los demás colores de la sala
-      andan cerca: 132 colores de sprites para dos líneas (la 1 del jefe y la 3, compartida). Probablemente es la
-      "pierna gris" y los "sprites detrás, a la izquierda".
+    - (Hecho) Los caños que caen en la falsa muerte de Mother Brain salían como bloques rojos y blancos: usan la
+      paleta 7, gris en la fase 1, y se convertían con los colores de la bebé (mkzobj.py, BOSS_EPROJ_PAL).
+    - Mother Brain, fase 2: la pierna de atrás (su paleta 3, kMotherBrain_HealthBasedPalettes_BackLeg: cuatro grises
+      oscuros) sale de un solo gris, y la bebé comparte lugares con los colores de Mother Brain (se pone gris o
+      morada con ella). La sala tiene 167 colores de sprites para 24 lugares (la línea 1 del jefe, 15, y la 3, 9).
+      Falta un reparto propio de la fase 2: ahí ya no hay Rinkas ni zebetites y sus lugares quedan libres. La pierna
+      es también los "sprites detrás, a la izquierda".
 44. Colores rosados que quedan: salas con agua o lava (el tinte del líquido: D408 y otras), grises que pasan a
     magenta (D5A7, 96BA), la luz roja de la huida de Tourian y el vidrio del tanque de Mother Brain.
 45. De la auditoría cuadro a cuadro contra el SNES (con el TAS):

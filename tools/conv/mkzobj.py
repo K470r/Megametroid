@@ -767,16 +767,18 @@ PHASE_SETS = {0xA99F: (0x1A99F, 0xADA600)}
 # de (tamaño, origen largo, destino en palabras) terminadas en 0). Mother Brain: al empezar la huida
 # (MotherBrain_Phase3_Death_16_StartEscape) sube $AB:F400 a los tiles 0x100-0x11F, los de los restos de la puerta que
 # explota ($8D:969B-96CC); sin la copia salían con los tiles del cuerpo de la carga (anillos grandes)
-EPROJ_VRAM_COPIES = {0xDD58: 0xA9902F}
+EPROJ_VRAM_COPIES = {0xDD58: (0xA9902F, 0xA98F8F)}
 
 
 def eproj_vram_copies(rom, room, keys):
-    a, cps = EPROJ_VRAM_COPIES[room], []
-    while rom.w(a):
-        cps.append((rom.w(a + 2) | rom.d[rom.off(a + 4)] << 16, rom.w(a), rom.w(a + 5)))
-        a += 7
-    cps = tuple(cps)
-    hit = {(dst - SNES_OBJ_BASE) // 16 + j for (_, size, dst) in cps for j in range(size // 32)}
+    tabs = []
+    for a in EPROJ_VRAM_COPIES[room]:
+        cps = []
+        while rom.w(a):
+            cps.append((rom.w(a + 2) | rom.d[rom.off(a + 4)] << 16, rom.w(a), rom.w(a + 5)))
+            a += 7
+        cps = tuple(cps)
+        tabs.append((cps, {(dst - SNES_OBJ_BASE) // 16 + j for (_, size, dst) in cps for j in range(size // 32)}))
     out = {}
     for k_ in keys:
         if k_[0] != "p":
@@ -790,8 +792,11 @@ def eproj_vram_copies(rom, room, keys):
             b = rom.bytes(sm + 2 + 5 * i, 5)
             t = b[3] | (b[4] & 1) << 8
             ts |= {t, t + 1, t + 16, t + 17} if b[1] & 0x80 else {t}
-        if ts & hit:
-            out[k_] = cps
+        for cps, hit in tabs:                 # (la primera tabla que toca sus tiles)
+            if ts & hit:
+                out[k_] = cps
+                print(f"  sala {room:04X}: proyectil {k_} con la copia de {cps[0][0]:06X}", file=sys.stderr)
+                break
     return out
 
 

@@ -1389,6 +1389,13 @@ PREF_INDEX = {0xDD58: (58,)}
 # del final). Mother Brain: MotherBrain_WriteDefaultPalette ($A9:BCCE) pone kMotherBrainsBrain_Palette ($A9:9474) en
 # 7E:C082 (65-79, el cuerpo) y en 7E:C122 (145-159, el cerebro): (dirección, primer índice, cuántos)
 BOSS_BG2_PAL = {0xDD58: (0xA99474, 65, 15)}
+# palabras del cuerpo que el registro (zbg2.log) no vio: Mother Brain abriéndose para el rayo arco iris (tiles 0x175,
+# 0x176, 0x17D, 0x17E y 0x18A-0x1B6 de la línea 4). Sin ellas esas celdas salían vacías: el cuerpo quedaba a pedazos,
+# con el fondo de tubos por los huecos, desde que dispara el rayo hasta que muere
+BOSS_BG2_EXTRA = {0xDD58: tuple(0x1000 | t for t in (0x175, 0x176, 0x17D, 0x17E, *range(0x18A, 0x1B7)))}
+# tiles del cuerpo en 0xF000 como mucho (BOSS_HI_N): Mother Brain deja el resto para el rayo arco iris (md_rbeam.c:
+# RB_FULL = 1920 + 87); los demás van con los de la sala
+BOSS_HI_CAP = {0xDD58: 87}
 # cuerpos de jefes en el BG2 con los colores de la línea del jefe (mkzobj.BOSS_LINE), no los de la sala: {sala: {línea
 # del BG del SNES: paleta de sprites del SNES con los mismos colores}}. Mother Brain: MotherBrain_WritePalette
 # ($A9:BD1D) escribe siempre lo mismo en la línea 4 del BG (el cuerpo) y en la 1 de los sprites (el cerebro, el cuello,
@@ -1471,6 +1478,9 @@ BOSS_BG2_ROOMS = {int(x, 16) for x in os.environ.get("MM_BOSS_BG2_ROOMS", "CD13,
 def main():
     global BOSS_BG2
     BOSS_BG2 = boss_bg2_logs()
+    for ra_, ws_ in BOSS_BG2_EXTRA.items():
+        if ra_ in BOSS_BG2:
+            BOSS_BG2[ra_] = (sorted(set(BOSS_BG2[ra_][0]) | set(ws_)), BOSS_BG2[ra_][1])
     for ra_, (a_, i0_, n_) in BOSS_BG2_PAL.items():   # (los colores de la pelea, no los del registro)
         if ra_ in BOSS_BG2:
             BOSS_BG2[ra_] = (BOSS_BG2[ra_][0], {**BOSS_BG2[ra_][1], **{i0_ + c: w16(a_ + 2 * c) for c in range(n_)}})
@@ -1681,6 +1691,7 @@ def main():
                     mouth_x = kraid_mouth_split(res, cells_b, bb_orig, mouth_f) if full64 else None
                     nt_ = res["ntiles"]
                     hi_n = BOSS_HI_N + (BOSS_WIN_N if full64 else 0)   # (Kraid: también las filas libres de la Window)
+                    hi_n = min(hi_n, BOSS_HI_CAP.get(ra, hi_n))
                     hi = nt_ - res["n_before_extra"] if cache else min(nt_ - res["n_before_extra"], hi_n)
                     keep = nt_ - hi
                     hi_tiles = res["tiles"][keep * 32:]

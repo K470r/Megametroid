@@ -425,7 +425,12 @@ BOSS_LINE = 1
 # none: claves sin fase (A9:F821: un dibujo del registro con un puntero de basura, 64 "piezas" de otros spritemaps con
 # todas las paletas); own: índices con un lugar propio: los 1-3 de la paleta 2 de sprites son claros en la fase 1 (los
 # caños de las torretas, C17E) y celestes en la 2 (los anillos, CB4B): el lugar sigue a palette_buffer y sirve en las
-# dos; juntos con el verde fijo (216), los anillos salían verdes; w2: el peso de la fase 2 (dura mucho más que la 1; con 1 la bebé perdía el rojo y el verde);
+# dos; juntos con el verde fijo (216), los anillos salían verdes; follow2: en la fase 2 el grupo toma el color de estos
+# índices aunque tenga un fijo: la paleta 3 (177-191) es la pierna de atrás, que MotherBrain_HealthBasedPaletteHandling
+# ($AD:E3D5) cambia según la vida (se pone roja al final); con el gris fijo (221) de representante no cambiaba. Sin
+# 181 y 190 (sus brillos): el lugar que les queda es el de colores de la bebé, que no deben cambiar con la pierna;
+# sep2: la bebé (paleta 7) no va en un grupo con los de follow2 (con su verde junto al brillo, el caparazón salía
+# amarillo); w2: el peso de la fase 2 (dura mucho más que la 1; con 1 la bebé perdía el rojo y el verde);
 # s1: las paletas de la línea del jefe (las de antes: el reparto por costo no ve las fases y sin la bebé dejaba la 4 y
 # la 7 en la de los objetos)
 def _sms(*rs):
@@ -438,7 +443,8 @@ COLOR_PHASES = {0xDD58: dict(
     or (k[0] == "p" and k[1] in _P2_EPROJ),
     obj=lambda k: k[0] == "e" and k[1] == "A9" and k[4] in ("00A0", "10A0"),
     none=lambda k: k[0] == "e" and k[1] == "A9" and k[2] == "F821",
-    m1=1, s1=frozenset({0, 1, 4, 6, 7}), w2=3.0, own=(frozenset({161, 162, 163}),))}
+    m1=1, s1=frozenset({0, 1, 4, 6, 7}), w2=3.0, own=(frozenset({161, 162, 163}),),
+    follow2=frozenset(range(177, 192)) - {181, 190}, sep2=frozenset(range(240, 256)))}
 # (torretas C17E y sus balas C18C, el vidrio CEFC/CF0A, los caños CC5B-CC85)
 _P1_EPROJ = frozenset({"9372", "9379", "9380", "9387", "93AA", "93B1", "93BF",
                        "838E", "83A4", "83BA", "83DF", "9909", "9910", "9917", "991E"}) | _sms((0x9781, 0x97B2, 7),
@@ -708,11 +714,13 @@ def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozense
 
 
 def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(), solo=frozenset(), pinned=frozenset(),
-                    phw=(1.0, 1.0), own=()):
+                    phw=(1.0, 1.0), own=(), follow2=frozenset(), sep2=frozenset()):
     """merge_colors con dos fases (COLOR_PHASES): cada grupo tiene un color por fase, el de sus índices que se dibujan
     en ella (pmask: bit 1 la fase 1, bit 2 la 2); dos índices de fases distintas juntos no cuestan nada. moms: los
     momentos (de vec) de cada fase; phw: el peso de cada una; own: juegos de índices que van juntos en un grupo propio
-    (sin los fijos de pinned). Devuelve (grupo de cada índice, píxeles por grupo, fusiones, costo,
+    (sin los fijos de pinned); follow2: índices que, si están en un grupo, le dan su color en la fase 2 (antes que los
+    fijos: colores que el juego cambia en esa fase); sep2: índices de la fase 2 que no van con los de follow2 (no deben
+    cambiar con ellos). Devuelve (grupo de cada índice, píxeles por grupo, fusiones, costo,
     {grupo: (índice de la fase 1, índice de la fase 2)}, 0xFFFF si no se dibuja en ella)"""
     w = (lambda i: counts[i] ** 0.5) if sqrt_w else (lambda i: counts[i])
     dc = {}
@@ -732,7 +740,8 @@ def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(
             act = [m for m in ms if pmask[m] >> ph & 1]
             if not act:
                 continue
-            pref = [m for m in act if m in pinned] or [m for m in act if m in keep]
+            pref = (sorted((m for m in act if m in follow2), key=lambda m: -counts[m]) if ph else []) or \
+                [m for m in act if m in pinned] or [m for m in act if m in keep]
             r = pref[0] if pref else min(act, key=lambda c: (sum(dist(m, c, ph) * w(m) for m in act), -counts[c], c))
             reps[ph] = r
             tot += sum(dist(m, r, ph) * w(m) for m in act)
@@ -745,8 +754,9 @@ def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(
         groups.setdefault(g, []).append(i)
     owng = set(ownof.values())
 
-    def bad(ms):                                          # (un grupo propio con un fijo)
-        return any(m in ownof for m in ms) and any(m in pinned for m in ms)
+    def bad(ms):                                          # (un grupo propio con un fijo; los de sep2 con los de follow2)
+        return any(m in ownof for m in ms) and any(m in pinned for m in ms) or \
+            any(m in follow2 and pmask[m] & 2 for m in ms) and any(m in sep2 and pmask[m] & 2 for m in ms)
     ginfo = {g: info(ms) for g, ms in groups.items()}
     pc = {}
     merged, cost = 0, 0.0
@@ -1468,7 +1478,8 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         moms = (tuple(range(phc["m1"])), tuple(range(phc["m1"], len(moments))))
         rep, alive, merged, _, gsrc = merge_colors_ph(c3, pm, vec, len(slots), moms, sqrt_w=True, keep=akeep,
                                                       solo=solo, pinned=pinned, phw=(1.0, float(os.environ.get("MM_PHW", phc["w2"]))),
-                                                      own=phc.get("own", ()))
+                                                      own=phc.get("own", ()), follow2=phc.get("follow2", frozenset()),
+                                                      sep2=phc.get("sep2", frozenset()))
     for i, a in pin_fold.items():                         # (COMMON_ANCHORS: cada índice, con su ancla)
         if a in rep:
             rep[i] = rep[a]

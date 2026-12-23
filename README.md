@@ -428,8 +428,15 @@ ya estaban):
       cada lugar de esa línea tiene un color de la fase 1 (Rinkas, zebetites, torretas, el vidrio) y otro de la fase 2
       (la pierna, la bebé, los ataques); md_zebes.c cambia de uno a otro cuando Mother Brain sube los gráficos de la
       fase 2 (mbn_var_02 del cerebro). La bebé sale verde con el rojo adentro y la pierna gris oscuro con sus brillos.
-      Falta: la pierna no sigue los cambios de color de Mother Brain (en la última etapa se pone roja) y siguen los
-      pedazos que se mueven detrás del fondo, a la izquierda (no eran la pierna).
+    - (Hecho) La pierna de atrás no seguía los cambios de color de Mother Brain (en la última etapa se pone roja):
+      MotherBrain_HealthBasedPaletteHandling ($AD:E3D5) cambia su paleta 3 según la vida y su lugar de color leía un
+      gris fijo. Ahora su tono oscuro sigue a la paleta 3 en la fase 2 (mkzobj.py, COLOR_PHASES, follow2); el brillo
+      queda gris (su lugar es también de colores de la bebé, que no cambian con ella).
+    - (Hecho) Los "pedazos detrás del fondo, a la izquierda" en la fase 2: desde que Mother Brain se abre para el
+      rayo arco iris su cuerpo (el BG2) usa 49 tiles que el registro zbg2.log no tenía (0x175, 0x176, 0x17D, 0x17E y
+      0x18A-0x1B6): esas celdas salían vacías y el cuerpo quedaba a pedazos con el fondo de tubos por los huecos hasta
+      que moría. Se agregan en mkzebes.py (BOSS_BG2_EXTRA); los que no entran en 0xF000 (allí el rayo usa lo que
+      sigue a los 87 del cuerpo: BOSS_HI_CAP) van con los tiles de la sala.
     - (Hecho) Los caños que caen entre la fase 1 y la 2 de Mother Brain salían con tiles rotos (y los caños de las
       torretas, como bloques naranjas): el conversor les ponía los tiles de las piernas, que Mother Brain sube después
       (MotherBrainBody_FakeDeath_Ascent_10_LoadLegTiles, $A9:8DB4). Ahora esa copia solo vale para la fase 2

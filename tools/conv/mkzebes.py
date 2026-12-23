@@ -1869,6 +1869,7 @@ def main():
          '                 const uint16 *recs; uint16 base; uint8 stream; const uint16 *vcp; const uint16 *corpse; } ZebesObj;   /* corpse: cadáveres que se pudren (mkzobj.CORPSE, md_zebes.c) o NULL: [n, nluts, nluts x 16 colores (lugar de la línea por color del SNES), n x (tile de la Genesis, dirección de la RAM del SNES, tabla de subida, lut)]; con 0x8000 en n (salas por cuadro): n x (entrada del juego común, tile en ella, RAM, tabla, lut); base: primer tile en la VRAM (ZOBJ_BASE o justo después de la sala); stream: objetos por cuadro desde base (mkzobj.STREAM_ROOMS); vcp: copias de tiles (EnemyInstr_CopyToVram, mkzobj.vram_copy_ops) o NULL: [n, por copia: origen bajo, banco, destino, ntiles, por tile: tile y sus 16 palabras] */',
          '/* objetos: tiles desde ZOBJ_BASE; src: 30 índices de palette_buffer, colores 1-15 de la línea 3 debajo del HUD (9-13 el rayo)',
          '   y 1-15 de la línea 1 (solo con un jefe de colores propios, la sala en una línea: mkzobj.BOSS_LINE), 0xFFFF sin uso;',
+         '   con colores por fase (mkzobj.COLOR_PHASES), 15 más: los de la línea 3 en la fase 2 (md_zebes.c, zobj_phase);',
          '   keys: (spritemap, paleta, tiles, desplazamiento en recs) ordenadas; recs: como los de md_data */',
          '#define ZOBJ_BASE %d' % __import__('mkzobj').ZOBJ_BASE,
          '/* congelados (docs/58): las claves de objetos con desplazamiento 0x8000 | n son el congelado n del juego común:',
@@ -2452,7 +2453,7 @@ def main():
         page = obj_pages[i]
         C.append(f'NT_BANK({page}) static const uint16 kZO{i}_ops[{len(d["ops"])}] = {{' +
                  ','.join(str(x) for x in d["ops"]) + '};')
-        C.append(f'NT_BANK({page}) static const uint16 kZO{i}_src[30] = {{' + ','.join(str(x) for x in d["src"]) + '};')
+        C.append(f'NT_BANK({page}) static const uint16 kZO{i}_src[{len(d["src"])}] = {{' + ','.join(str(x) for x in d["src"]) + '};')
         C.append(f'NT_BANK({page}) static const uint16 kZO{i}_keys[{4 * len(d["keys"])}] = {{' +
                  ','.join('0x%X' % v for k in d["keys"] for v in k) + '};')
         if rgroups[d["rgroup"]]["sets"][0] == i:   # (el depósito, con el primer juego del grupo)

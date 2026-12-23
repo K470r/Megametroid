@@ -1453,12 +1453,23 @@ uint8 zebes_boss_line(void) { return md_zebes && zo && zg && zg->npal == 1; }
 static const uint16 *zobj_srcp[15];            /* de dónde sale cada color (zobj_src_prepare) */
 static const uint16 kZero;
 static const void *zobj_srcp_of;
-static void zobj_src_prepare(void) {           /* una vez por sala: los índices de la ROM (página de los objetos) a la RAM */
+/* colores por fase (mkzobj.COLOR_PHASES): en la sala de Mother Brain, desde que sube los gráficos de la fase 2
+   (MotherBrainBody_FakeDeath_Ascent_6_SetupPhase2Gfx $A9:8D11: mbn_var_02 del cerebro, 7E:7844, a 1) los colores de la
+   línea 3 salen de los 15 índices del final de src. Queda puesto hasta salir de la sala: el SNES lo vuelve a 0 cuando
+   el cuerpo muere y la huida sigue en la fase 2 */
+static uint8 zobj_ph2, zobj_srcp_ph;
+NT_LATE __attribute__((optimize("Os"))) static uint8 zobj_phase(void) {
+  if (room_ptr != 0xDD58) return zobj_ph2 = 0;
+  if (!zobj_ph2 && ERAM(0x7844) && zebes_boss_line()) zobj_ph2 = 1;
+  return zobj_ph2;
+}
+NT_LATE __attribute__((noinline, optimize("Os"))) static void zobj_src_prepare(void) {   /* una vez por sala (y fase): los índices de la ROM a la RAM */
   zobj_srcp_of = zo;
+  zobj_srcp_ph = zobj_ph2;
   uint8 lp = md_cur_page;
   map_page(zo->page);
   for (uint16 i = 0; i < 15; i++) {
-    uint16 s = zo->src[i];
+    uint16 s = zo->src[i + (zobj_ph2 ? 30 : 0)];
     zobj_srcp[i] = s == 0xFFFF ? &kZero : &palette_buffer[s];
   }
   map_page(lp);
@@ -1490,11 +1501,12 @@ NT_LATE __attribute__((optimize("Os"))) void zebes_obj_flash(uint8 p) {
 }
 uint16 md_tint_cram(uint16 c);   /* md_engine.c: con el tinte de la matemática de color */
 void zebes_obj_colors(void) {
+  zobj_phase();
   if (!zo) {                                 /* sala sin enemigos: solo el rayo */
     for (uint16 i = 0; i < 5; i++) zobj_col[8 + i] = md_tint_cram(palette_buffer[0xE1 + i]);
     return;
   }
-  if (zobj_srcp_of != zo) zobj_src_prepare();
+  if (zobj_srcp_of != zo || zobj_srcp_ph != zobj_ph2) zobj_src_prepare();
   const uint16 **p = zobj_srcp;
   uint16 *o = zobj_col;
   extern uint8 tint_on;

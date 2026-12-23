@@ -422,11 +422,13 @@ ya estaban):
       los pedazos de su explosión (mkzobj.py, BOSS_KEEP).
     - (Hecho) Los caños que caen en la falsa muerte de Mother Brain salían como bloques rojos y blancos: usan la
       paleta 7, gris en la fase 1, y se convertían con los colores de la bebé (mkzobj.py, BOSS_EPROJ_PAL).
-    - Mother Brain, fase 2: la pierna de atrás (su paleta 3, kMotherBrain_HealthBasedPalettes_BackLeg: cuatro grises
-      oscuros) sale de un solo gris, y la bebé comparte lugares con los colores de Mother Brain (se pone gris o
-      morada con ella). La sala tiene 167 colores de sprites para 24 lugares (la línea 1 del jefe, 15, y la 3, 9).
-      Falta un reparto propio de la fase 2: ahí ya no hay Rinkas ni zebetites y sus lugares quedan libres. La pierna
-      es también los "sprites detrás, a la izquierda".
+    - (Hecho) Mother Brain, fase 2: la bebé se ponía gris o morada con Mother Brain (iba en la línea del jefe) y la
+      pierna de atrás (su paleta 3, kMotherBrain_HealthBasedPalettes_BackLeg: cuatro grises oscuros) salía de un solo
+      color. Ahora la sala tiene colores por fase (mkzobj.py, COLOR_PHASES): la bebé va en la línea de los objetos y
+      cada lugar de esa línea tiene un color de la fase 1 (Rinkas, zebetites, torretas, el vidrio) y otro de la fase 2
+      (la pierna, la bebé, los ataques); md_zebes.c cambia de uno a otro cuando Mother Brain sube los gráficos de la
+      fase 2 (mbn_var_02 del cerebro). La bebé sale verde con el rojo adentro y la pierna gris oscuro con sus brillos.
+      La pierna es también los "sprites detrás, a la izquierda".
 44. Colores rosados que quedan: salas con agua o lava (el tinte del líquido: D408 y otras), grises que pasan a
     magenta (D5A7, 96BA), la luz roja de la huida de Tourian y el vidrio del tanque de Mother Brain.
 45. De la auditoría cuadro a cuadro contra el SNES (con el TAS):

@@ -413,9 +413,57 @@ BOSS_PALETTES = {
     },
 }
 BOSS_LINE = 1
+# colores por fase (md_zebes.c, zebes_mb_ph2): en la sala de Mother Brain la fase 1 (Rinkas, zebetites, torretas, el
+# vidrio) y la fase 2 (la pierna de atrás, la bebé, los ataques de Mother Brain) no se dibujan juntas; en la línea de
+# los objetos un color de una fase y uno de la otra comparten lugar y el lugar toma su color de palette_buffer según la
+# fase (src: 15 índices más al final, los de la fase 2). Con un solo reparto eran 167 colores para 24 lugares: la
+# pierna de atrás (kMotherBrain_HealthBasedPalettes_BackLeg, cuatro grises) salía de un gris y la bebé, en la línea
+# del jefe, iba con los colores de Mother Brain (gris o morada con ella).
+# p1/p2: claves de una sola fase (enemigos por banco o por spritemap; proyectiles por spritemap: los del TAS, cada
+# fase con el indicador de Mother Brain); obj: claves del banco del jefe que van en la línea de los objetos (la bebé,
+# ShitroidInCutscene: spritemaps F9A8/FA40/FAD8 con los tiles desde A0); m1: momentos de BOSS_PALETTES de la fase 1;
+# none: claves sin fase (A9:F821: un dibujo del registro con un puntero de basura, 64 "piezas" de otros spritemaps con
+# todas las paletas); own: índices con un lugar propio: los 1-3 de la paleta 2 de sprites son claros en la fase 1 (los
+# caños de las torretas, C17E) y celestes en la 2 (los anillos, CB4B): el lugar sigue a palette_buffer y sirve en las
+# dos; juntos con el verde fijo (216), los anillos salían verdes; follow2: en la fase 2 el grupo toma el color de estos
+# índices aunque tenga un fijo: la paleta 3 (177-191) es la pierna de atrás, que MotherBrain_HealthBasedPaletteHandling
+# ($AD:E3D5) cambia según la vida (se pone roja al final); con el gris fijo (221) de representante no cambiaba. Sin
+# 181 y 190 (sus brillos): el lugar que les queda es el de colores de la bebé, que no deben cambiar con la pierna;
+# sep2: la bebé (paleta 7) no va en un grupo con los de follow2 (con su verde junto al brillo, el caparazón salía
+# amarillo); w2: el peso de la fase 2 (dura mucho más que la 1; con 1 la bebé perdía el rojo y el verde);
+# s1: las paletas de la línea del jefe (las de antes: el reparto por costo no ve las fases y sin la bebé dejaba la 4 y
+# la 7 en la de los objetos)
+def _sms(*rs):
+    return frozenset("%04X" % x for a, b, st in rs for x in range(a, b + 1, st))
+
+
+COLOR_PHASES = {0xDD58: dict(
+    p1=lambda k: (k[0] == "e" and k[1] in ("A2", "A6")) or (k[0] == "p" and k[1] in _P1_EPROJ),
+    p2=lambda k: (k[0] == "e" and k[1] == "A9" and (k[2] in ("A8A6", "A93F", "A95E", "A974") or k[4] in ("00A0", "10A0")))
+    or (k[0] == "p" and k[1] in _P2_EPROJ),
+    obj=lambda k: k[0] == "e" and k[1] == "A9" and k[4] in ("00A0", "10A0"),
+    none=lambda k: k[0] == "e" and k[1] == "A9" and k[2] == "F821",
+    m1=1, s1=frozenset({0, 1, 4, 6, 7}), w2=3.0, own=(frozenset({161, 162, 163}),),
+    follow2=frozenset(range(177, 192)) - {181, 190}, sep2=frozenset(range(240, 256)))}
+# (torretas C17E y sus balas C18C, el vidrio CEFC/CF0A, los caños CC5B-CC85)
+_P1_EPROJ = frozenset({"9372", "9379", "9380", "9387", "93AA", "93B1", "93BF",
+                       "838E", "83A4", "83BA", "83DF", "9909", "9910", "9917", "991E"}) | _sms((0x9781, 0x97B2, 7),
+                                                                                             (0x9861, 0x9892, 7),
+                                                                                             (0x98D1, 0x9902, 7))
+# (anillos CB4B, rayo de la muerte CB67/CB75, aliento CB2F/CB3D, bombas CB83, arco iris CB91/CB9F, CBAD; y los restos
+# de la puerta que explota en la huida, CB21: la Genesis sigue con los colores de la fase 2 hasta salir de la sala)
+_P2_EPROJ = frozenset({"8276", "827D", "8284", "829A", "82B0", "82C6", "835D", "8364", "836B", "8372", "8379", "8380",
+                       "8387", "93DB", "9414", "9439", "945E", "9483", "94B7", "94FF", "9506", "950D", "9514", "951B",
+                       "9522", "9529", "9530", "9537", "9543", "954F", "955B", "9571", "9596", "95C0", "95E5", "9605",
+                       "961B", "9627", "962E", "963A", "9650", "9666", "9677", "9688", "9694", "B098", "B0AE", "B0C4",
+                       "B0DA", "B0F0", "969B", "96A2", "96A9", "96B0", "96B7"})
+_phase_cols = None                                       # (build: el de la sala que se convierte, o None)
 # proyectiles de un jefe con la paleta de sus sprites (van en la línea del jefe, como él): {banco del jefe: paletas}.
 # Botwoon: su cuerpo son proyectiles (EprojInit_BotwoonsBody $86:EA31) con eproj_gfx_idx | 0E00, la paleta 7
-BOSS_EPROJ_PAL = {0xB3: frozenset({7})}
+# Mother Brain: los caños que caen en la falsa muerte (EprojInit_MotherBrainTubeFalling $86:CBC9, 838E/83A4/83BA/83DF)
+# usan la paleta 7, que en la fase 1 es la gris de kMotherBrainPalette_3 ($A9:94F4); en la línea de los objetos esos
+# índices iban con los colores de la bebé (BOSS_LATE) y los caños salían rojos y blancos
+BOSS_EPROJ_PAL = {0xB3: frozenset({7}), 0xA9: frozenset({7})}
 # índices de un jefe que nada dibuja antes de un momento de BOSS_PALETTES: al juntar colores cuentan con el color de
 # ese momento también en los de antes. Mother Brain: la línea 7 de sprites (241-255) es gris como su línea 1 hasta
 # que llega la bebé (el momento 2), y sólo la usa la bebé: si no, sus verdes y rojos se juntaban por esos grises
@@ -665,6 +713,131 @@ def merge_colors(counts, vec, cap, sqrt_w=False, keep=frozenset(), solo=frozense
     return rep, alive, merged, cost
 
 
+def merge_colors_ph(counts, pmask, vec, cap, moms, sqrt_w=False, keep=frozenset(), solo=frozenset(), pinned=frozenset(),
+                    phw=(1.0, 1.0), own=(), follow2=frozenset(), sep2=frozenset()):
+    """merge_colors con dos fases (COLOR_PHASES): cada grupo tiene un color por fase, el de sus índices que se dibujan
+    en ella (pmask: bit 1 la fase 1, bit 2 la 2); dos índices de fases distintas juntos no cuestan nada. moms: los
+    momentos (de vec) de cada fase; phw: el peso de cada una; own: juegos de índices que van juntos en un grupo propio
+    (sin los fijos de pinned); follow2: índices que, si están en un grupo, le dan su color en la fase 2 (antes que los
+    fijos: colores que el juego cambia en esa fase); sep2: índices de la fase 2 que no van con los de follow2 (no deben
+    cambiar con ellos). Devuelve (grupo de cada índice, píxeles por grupo, fusiones, costo,
+    {grupo: (índice de la fase 1, índice de la fase 2)}, 0xFFFF si no se dibuja en ella)"""
+    w = (lambda i: counts[i] ** 0.5) if sqrt_w else (lambda i: counts[i])
+    dc = {}
+
+    def dist(i, j, ph):
+        if i == j:
+            return 0.0
+        k = (i, j, ph) if i < j else (j, i, ph)
+        if k not in dc:
+            vi, vj = vec(i), vec(j)
+            dc[k] = phw[ph] * sum(color_dist(vi[t], vj[t]) + HUE_W * hue_cost(vi[t], vj[t]) for t in moms[ph])
+        return dc[k]
+
+    def info(ms):                                         # (costo, representante por fase)
+        tot, reps = 0.0, [None, None]
+        for ph in (0, 1):
+            act = [m for m in ms if pmask[m] >> ph & 1]
+            if not act:
+                continue
+            pref = (sorted((m for m in act if m in follow2), key=lambda m: -counts[m]) if ph else []) or \
+                [m for m in act if m in pinned] or [m for m in act if m in keep]
+            r = pref[0] if pref else min(act, key=lambda c: (sum(dist(m, c, ph) * w(m) for m in act), -counts[c], c))
+            reps[ph] = r
+            tot += sum(dist(m, r, ph) * w(m) for m in act)
+        return tot, reps
+    groups = {}                                           # (los de igual color en todos los momentos, juntos)
+    byv = {}
+    ownof = {i: min(o_) for o_ in own for i in o_ if i in counts}
+    for i in sorted(counts, key=lambda i: (i not in pinned, -counts[i])):
+        g = ownof[i] if i in ownof else byv.setdefault(vec(i), i)
+        groups.setdefault(g, []).append(i)
+    owng = set(ownof.values())
+
+    def bad(ms):                                          # (un grupo propio con un fijo; los de sep2 con los de follow2)
+        return any(m in ownof for m in ms) and any(m in pinned for m in ms) or \
+            any(m in follow2 and pmask[m] & 2 for m in ms) and any(m in sep2 and pmask[m] & 2 for m in ms)
+    ginfo = {g: info(ms) for g, ms in groups.items()}
+    pc = {}
+    merged, cost = 0, 0.0
+    while len(groups) > cap:
+        best = None
+        gl = sorted(groups)
+        for a_ in range(len(gl)):
+            for b_ in range(a_ + 1, len(gl)):
+                ga, gb = gl[a_], gl[b_]
+                if (ga, gb) not in pc:
+                    ma, mb = groups[ga], groups[gb]
+                    if any(m in pinned for m in ma) and any(m in pinned for m in mb) or bad(ma + mb):
+                        pc[(ga, gb)] = None
+                    else:
+                        d = info(ma + mb)[0] - ginfo[ga][0] - ginfo[gb][0]
+                        if any(m in solo for m in ma + mb):
+                            d = d * 1e6 + 1e6
+                        pc[(ga, gb)] = d
+                d = pc[(ga, gb)]
+                if d is not None and (best is None or d < best[0]):
+                    best = (d, ga, gb)
+        d, ga, gb = best
+        groups[ga] += groups.pop(gb)
+        ginfo[ga] = info(groups[ga])
+        del ginfo[gb]
+        pc = {k: v for k, v in pc.items() if ga not in k and gb not in k}
+        merged += 1
+        cost += d
+    # (después, de a uno: cada índice al grupo, o a un lugar libre, que baje el costo; la fusión de a pares deja grupos
+    # con el mismo color en una fase, dos blancos, y la bebé y la pierna juntas)
+    gl = [list(ms) for ms in groups.values()]
+    gc = [info(ms)[0] for ms in gl]
+    for _ in range(int(os.environ.get("MM_PH_ITERS", "20"))):
+        moved = False
+        for a_ in range(len(gl)):
+            for m in list(gl[a_]):
+                if m in pinned or m in ownof or m not in gl[a_] or len(gl[a_]) == 1:
+                    continue
+                rest = [x for x in gl[a_] if x != m]
+                ca = info(rest)[0]
+                best = (0.0, None, None)
+                for b_ in range(len(gl) + (len(gl) < cap)):
+                    if b_ == a_:
+                        continue
+                    nb = (gl[b_] if b_ < len(gl) else []) + [m]
+                    if bad(nb):
+                        continue
+                    if any(x in solo for x in nb) and len(nb) > 1 and m not in solo and b_ < len(gl):
+                        continue
+                    cb = info(nb)[0]
+                    d = ca + cb - gc[a_] - (gc[b_] if b_ < len(gl) else 0.0)
+                    if d < best[0] - 1e-9:
+                        best = (d, b_, (ca, cb))
+                if best[1] is not None:
+                    b_ = best[1]
+                    if b_ == len(gl):
+                        gl.append([])
+                        gc.append(0.0)
+                    gl[a_] = rest
+                    gl[b_] = gl[b_] + [m]
+                    gc[a_], gc[b_] = best[2]
+                    cost += best[0]
+                    moved = True
+        if not moved:
+            break
+    groups = {min(ms): ms for ms in gl if ms}
+    ginfo = {g: info(ms) for g, ms in groups.items()}
+    if os.environ.get("MM_PH_DBG"):
+        for g, ms in groups.items():
+            print("  grupo", ginfo[g][1], [(m, pmask[m], round(counts[m], 1)) for m in sorted(ms)], file=sys.stderr)
+    rep, alive, srcs = {}, {}, {}
+    for g, ms in groups.items():
+        r = ginfo[g][1]
+        gid = r[0] if r[0] is not None else r[1]
+        srcs[gid] = tuple(0xFFFF if x is None else x for x in r)
+        alive[gid] = sum(counts[m] for m in ms)
+        for m in ms:
+            rep[m] = gid
+    return rep, alive, merged, cost, srcs
+
+
 # el rayo arco iris de Mother Brain (md_rbeam.c): sus sprites van con el color 14 de la línea 3, que en su sala no
 # usa ningún enemigo (cada cuadro lleva el COLDATA del SNES)
 RAINBOW_ROOMS = {0xDD58}
@@ -767,16 +940,23 @@ PHASE_SETS = {0xA99F: (0x1A99F, 0xADA600)}
 # de (tamaño, origen largo, destino en palabras) terminadas en 0). Mother Brain: al empezar la huida
 # (MotherBrain_Phase3_Death_16_StartEscape) sube $AB:F400 a los tiles 0x100-0x11F, los de los restos de la puerta que
 # explota ($8D:969B-96CC); sin la copia salían con los tiles del cuerpo de la carga (anillos grandes)
-EPROJ_VRAM_COPIES = {0xDD58: 0xA9902F}
+# La segunda tabla ($A9:8F8F) son los tiles de las piernas (MotherBrainBody_FakeDeath_Ascent_10_LoadLegTiles $A9:8DB4):
+# los sube al terminar la falsa muerte; los proyectiles de la fase 1 que tocan esos tiles (los caños que caen, las
+# torretas y sus balas: COLOR_PHASES p1) se dibujan antes, con los de la sala. Con la copia, los caños salían como
+# bloques oscuros con motas. {sala: ((tabla, solo para las claves que no son de la fase 1), ...)}
+EPROJ_VRAM_COPIES = {0xDD58: ((0xA9902F, False), (0xA98F8F, True))}
 
 
 def eproj_vram_copies(rom, room, keys):
-    a, cps = EPROJ_VRAM_COPIES[room], []
-    while rom.w(a):
-        cps.append((rom.w(a + 2) | rom.d[rom.off(a + 4)] << 16, rom.w(a), rom.w(a + 5)))
-        a += 7
-    cps = tuple(cps)
-    hit = {(dst - SNES_OBJ_BASE) // 16 + j for (_, size, dst) in cps for j in range(size // 32)}
+    tabs = []
+    phc = COLOR_PHASES.get(room)
+    for a, late in EPROJ_VRAM_COPIES[room]:
+        cps = []
+        while rom.w(a):
+            cps.append((rom.w(a + 2) | rom.d[rom.off(a + 4)] << 16, rom.w(a), rom.w(a + 5)))
+            a += 7
+        cps = tuple(cps)
+        tabs.append((cps, {(dst - SNES_OBJ_BASE) // 16 + j for (_, size, dst) in cps for j in range(size // 32)}, late))
     out = {}
     for k_ in keys:
         if k_[0] != "p":
@@ -790,8 +970,13 @@ def eproj_vram_copies(rom, room, keys):
             b = rom.bytes(sm + 2 + 5 * i, 5)
             t = b[3] | (b[4] & 1) << 8
             ts |= {t, t + 1, t + 16, t + 17} if b[1] & 0x80 else {t}
-        if ts & hit:
-            out[k_] = cps
+        for cps, hit, late in tabs:           # (la primera tabla que toca sus tiles)
+            if late and phc and phc["p1"](k_):
+                continue
+            if ts & hit:
+                out[k_] = cps
+                print(f"  sala {room:04X}: proyectil {k_} con la copia de {cps[0][0]:06X}", file=sys.stderr)
+                break
     return out
 
 
@@ -1136,6 +1321,9 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
     # piezas de cada clave y colores que usan (por paleta del SNES de las piezas del jefe, para repartir las líneas)
     pieces = {}
     counts = Counter()
+    phc = _phase_cols if boss else None                   # (COLOR_PHASES)
+    pmask = Counter()                                     # índice -> fases en que se dibuja (1, 2: bits)
+    bpmask = {}                                           # (las piezas del jefe, por paleta: según vayan a la línea)
     bcounts = {}                                          # paleta del SNES del jefe -> Counter de sus píxeles
     # copias de tiles en juego (vops): tile del SNES -> [(origen, desplazamiento en bytes)]; la VRAM de cada copia
     aff = {}
@@ -1170,7 +1358,8 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         kp = mkmd.key_pieces(rom, key)
         wgt = SAMUS_PROJ_WEIGHT if k[0] in "jt" else EPROJ_WEIGHT if k[0] == "p" else corpse[2] if corpse and (k in corpse[0] or
                                                                           tuple(k[1:3]) in corpse[3]) else 1
-        is_boss_k = boss is not None and k[0] == "e" and int(k[1], 16) == boss[0]
+        is_boss_k = boss is not None and k[0] == "e" and int(k[1], 16) == boss[0] and not (phc and phc["obj"](k))
+        kph = (0 if phc["none"](k) else 1 if phc["p1"](k) else 2 if phc["p2"](k) else 3) if phc else 3
         in_room = room_line is not None and k[0] == "e" and int(k[1], 16) == room_line[0]   # (ROOM_SPR_LINE)
         wtrail = k[0] == "t" and (int(k[1], 16) & 0x1FF) in WAVE_TRAIL_TILES and (int(k[1], 16) >> 9) & 7 == WAVE_TRAIL_PAL
         out = []
@@ -1187,6 +1376,7 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
                     px = mkmd.snes_tile4(vram_op[oi][0xC000 + 32 * t_:0xC000 + 32 * t_ + 32])
                     for c in np.unique(px):
                         if c and 128 + p * 16 + int(c) not in BEAM_IDX and not wtrail:
+                            (bpmask.setdefault(p, Counter()) if is_boss else pmask)[128 + p * 16 + int(c)] |= kph
                             if is_boss:
                                 bcounts.setdefault(p, Counter())[128 + p * 16 + int(c)] += 1
                             else:
@@ -1199,6 +1389,7 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
                     for c in np.unique(px):
                         if c and 128 + p * 16 + int(c) not in BEAM_IDX and not wtrail:   # el rayo: lugares fijos 9-13
                             nn = int((px == c).sum()) * wgt
+                            (bpmask.setdefault(p, Counter()) if is_boss else pmask)[128 + p * 16 + int(c)] |= kph
                             if is_boss:
                                 bcounts.setdefault(p, Counter())[128 + p * 16 + int(c)] += nn
                             else:
@@ -1241,6 +1432,8 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
             (c1 if p in s1 else c3).update(c)
         if bp and not s1:
             continue
+        if phc and s1 != phc["s1"] & set(bp):           # (COLOR_PHASES)
+            continue
         if boss and bg_extra and not {(i - 128) >> 4 for i in bg_extra} <= s1:   # (BG_EXTRA: esas paletas en la línea)
             continue
         # (con jefe o ciclos de color, la fusión pesa con la raíz de los píxeles: un color chico y llamativo, como el
@@ -1259,6 +1452,9 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         if best is None or cost < best[0]:
             best = (cost, s1, r3, r1)
     _, s1, (rep, alive, merged, _), (rep1, alive1, merged1, _) = best
+    if os.environ.get("MM_ZOBJ_FINAL"):                   # depuración: el reparto elegido de una lista de índices
+        for i in (int(x) for x in os.environ["MM_ZOBJ_FINAL"].split(",")):
+            print("  final", i, "pal", (i - 128) >> 4, "-> l1", rep1.get(i), "l3", rep.get(i), "color", vec(i), file=sys.stderr)
     if pinned:                                            # (COMMON_ANCHORS: el reparto de las líneas se elige sin
         c3 = Counter(counts_pin)                          #  ellas, como antes; los colores, con ellas)
         for p, c in bcounts.items():
@@ -1266,6 +1462,24 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
                 c3.update(c)
         rep, alive, merged, _ = merge_colors(c3, vec, len(slots), sqrt_w=bool(boss or anim or room_line), keep=akeep,
                                              solo=solo, chroma=bool(room_line), pinned=pinned)
+    gsrc = None
+    if phc:                                               # (COLOR_PHASES: la línea de los objetos con dos fases)
+        c3 = Counter(counts_pin)
+        for p_, c in bcounts.items():
+            if p_ not in s1:
+                c3.update(c)
+        pm = Counter(pmask)
+        for p_, c in bpmask.items():
+            if p_ not in s1:
+                for i, v in c.items():
+                    pm[i] |= v
+        for i, a in pin_fold.items():
+            pm[a] |= pmask[i]
+        moms = (tuple(range(phc["m1"])), tuple(range(phc["m1"], len(moments))))
+        rep, alive, merged, _, gsrc = merge_colors_ph(c3, pm, vec, len(slots), moms, sqrt_w=True, keep=akeep,
+                                                      solo=solo, pinned=pinned, phw=(1.0, float(os.environ.get("MM_PHW", phc["w2"]))),
+                                                      own=phc.get("own", ()), follow2=phc.get("follow2", frozenset()),
+                                                      sep2=phc.get("sep2", frozenset()))
     for i, a in pin_fold.items():                         # (COMMON_ANCHORS: cada índice, con su ancla)
         if a in rep:
             rep[i] = rep[a]
@@ -1275,13 +1489,20 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         slot[i] = sl
         rep[i] = i
     src = [0xFFFF] * 30                                   # índice de palette_buffer de los colores 1-15 de la línea
+    src2 = [0xFFFF] * 15 if gsrc else None                # (COLOR_PHASES: los de la fase 2, al final)
     for i, sl in slot.items():                            # de los objetos y, en los estados con jefe, de BOSS_LINE
-        src[sl - 1] = i
+        src[sl - 1] = gsrc[i][0] if gsrc and i in gsrc else i
+        if src2 is not None:
+            src2[sl - 1] = gsrc[i][1] if i in gsrc else i
     for sl, i in BEAM_SRC.items():
         src[sl - 1] = i
+        if src2 is not None:
+            src2[sl - 1] = i
     slot1 = {i: s + 1 for s, i in enumerate(sorted(alive1, key=lambda i: -alive1[i]))}
     for i, sl in slot1.items():
         src[15 + sl - 1] = i
+    if src2 is not None:
+        src += src2
 
     def near1(i):
         return slot1[min(slot1, key=lambda j: color_dist(vec(i)[0], vec(j)[0]))]
@@ -1674,6 +1895,8 @@ def build(rom_path, log_paths, states, frozen=None):
     tstates = {}
     for st, room, ts, room_tiles in states:
         st_out, phase = st, st >> 16              # (fase: un juego de objetos del mismo estado, PHASE_SETS)
+        global _phase_cols
+        _phase_cols = COLOR_PHASES.get(room)      # (colores por fase de la línea de los objetos)
         st &= 0xFFFF
         if room not in tstates:
             tstates[room] = timer_states(rom, room)

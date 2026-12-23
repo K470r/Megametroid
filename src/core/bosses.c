@@ -506,6 +506,25 @@ NT_BOSS void ProcessCorpseRottingVramTransfers(uint16 k) {
 
 /* MotherBrain_AddSpritemapToOam ($A9:93EE): un spritemap de $A9 en (x, y) de la sala con r22 (paleta y tiles) */
 void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, uint16 tiles);
+/* (la cabeza, de MotherBrain_DrawBrain, se dibuja después de todos los enemigos con el cur_enemy_index del último. Su
+   respaldo en el depósito por cuadro (md_zebes.c, frz_fb: por enemigo, 2 piezas) quedaba en el del cuerpo, que ya
+   gastó los suyos, o en el del cerebro, que pisan otras piezas; y el dibujo rápido de lo que ya tiene su lugar no lo
+   pone. Sin respaldo, mientras se subía la cabeza nueva no se dibujaba ninguna y la vieja se soltaba: varios cuadros
+   sin cabeza al dispararle. Va como el enemigo 31, que en esa sala no existe (su respaldo es solo de la cabeza), por
+   zebes_obj_draw_fb, que lo pone en cada cuadro. El destello (paleta 0), como el de los jefes en DrawEnemySpritemap
+   (docs/59): con la paleta del cerebro y los colores a blanco (md_boss_flash), sin otra clave que subir por cuadro.
+   En el PC (host/pc_stubs.c), por DrawEnemySpritemap */
+uint8 zebes_obj_draw_fb(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y);
+void md_boss_flash(void);
 NT_BOSS void MotherBrain_AddSpritemapToOam(uint16 j, uint16 r18, uint16 r20, uint16 r22) {
-  DrawEnemySpritemap(0xA9, j, r18 - layer1_x_pos, r20 - layer1_y_pos, r22 & 0x0E00, r22 & 0x01FF);
+  uint16 x = r18 - layer1_x_pos, y = r20 - layer1_y_pos, pal = r22 & 0x0E00, tiles = r22 & 0x01FF;
+  if (j == addr_kMotherBrain_Sprmap_A694 || j == addr_kDeadTorizo_Sprmap_D761) {
+    DrawEnemySpritemap(0xA9, j, x, y, pal, tiles);
+    return;
+  }
+  uint16 c = cur_enemy_index;
+  cur_enemy_index = 31 << 6;
+  if (zebes_obj_draw_fb(j, pal ? pal : gEnemyData(0x40)->palette_index, tiles, (int16)x, (int16)y) && !pal)
+    md_boss_flash();
+  cur_enemy_index = c;
 }

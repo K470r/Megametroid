@@ -407,12 +407,49 @@ ya estaban):
 43. Jefes, vistos al jugar:
     - (Hecho) Mother Brain y el Golden Torizo perdían partes (la cabeza y el cuello; el torso): la Genesis tiene 64
       sprites y los disparos de Samus y las explosiones, que el SNES pone antes que el jefe, llenaban la lista. Con
-      los Torizos, Ridley, Botwoon y Mother Brain ahora dejan 40 lugares para el jefe (md_engine.c, boss_cap).
+      los Torizos, Ridley, Botwoon y Mother Brain ahora dejan para el jefe los lugares que usó en el cuadro anterior
+      (md_engine.c, boss_cap; con 40 fijos el rayo de Samus salía a trozos aunque sobraran).
+    - (Hecho) La cabeza de Mother Brain faltaba varios cuadros al dispararle: cada cuadro de la cabeza (y su destello)
+      era una clave de 40 tiles que tardaba en subirse, y mientras tanto no se dibujaba la anterior. Ahora la cabeza
+      tiene su propio respaldo en el depósito y el destello es el de los jefes (bosses.c, md_zebes.c).
+    - (Hecho) El destello de los jefes era una mancha blanca (Mother Brain en el vidrio): ahora usa los colores de
+      la paleta 0, como el SNES (md_engine.c, boss_flash_post). Los Rinkas, que comparten la paleta de Mother Brain,
+      también cambian en esos cuadros (en el SNES no).
+    - (Hecho) El tiempo del final ("CLEAR TIME") solo mostraba las cifras 0 y 2: las diez van en mkending.py.
+    - (Hecho) Los anillos láser de Mother Brain salían con otros tiles: se convierten con los que ella sube al
+      levantarse (mkzobj.py, EPROJ_VRAM_COPIES).
     - (Hecho) Ridley se veía a medias antes de la pelea: su paleta 7, negra hasta que empieza, se juntaba con la de
       los pedazos de su explosión (mkzobj.py, BOSS_KEEP).
-    - Mother Brain: la pierna de atrás sale casi negra (en el SNES, hueso gris) y los demás colores de la sala
-      andan cerca: 132 colores de sprites para dos líneas (la 1 del jefe y la 3, compartida). Probablemente es la
-      "pierna gris" y los "sprites detrás, a la izquierda". Falta ver sus disparos.
+    - (Hecho) Los caños que caen en la falsa muerte de Mother Brain salían como bloques rojos y blancos: usan la
+      paleta 7, gris en la fase 1, y se convertían con los colores de la bebé (mkzobj.py, BOSS_EPROJ_PAL).
+    - (Hecho) Mother Brain, fase 2: la bebé se ponía gris o morada con Mother Brain (iba en la línea del jefe) y la
+      pierna de atrás (su paleta 3, kMotherBrain_HealthBasedPalettes_BackLeg: cuatro grises oscuros) salía de un solo
+      color. Ahora la sala tiene colores por fase (mkzobj.py, COLOR_PHASES): la bebé va en la línea de los objetos y
+      cada lugar de esa línea tiene un color de la fase 1 (Rinkas, zebetites, torretas, el vidrio) y otro de la fase 2
+      (la pierna, la bebé, los ataques); md_zebes.c cambia de uno a otro cuando Mother Brain sube los gráficos de la
+      fase 2 (mbn_var_02 del cerebro). La bebé sale verde con el rojo adentro y la pierna gris oscuro con sus brillos.
+    - (Hecho) La pierna de atrás no seguía los cambios de color de Mother Brain (en la última etapa se pone roja):
+      MotherBrain_HealthBasedPaletteHandling ($AD:E3D5) cambia su paleta 3 según la vida y su lugar de color leía un
+      gris fijo. Ahora su tono oscuro sigue a la paleta 3 en la fase 2 (mkzobj.py, COLOR_PHASES, follow2); el brillo
+      queda gris (su lugar es también de colores de la bebé, que no cambian con ella).
+    - (Hecho) Los "pedazos detrás del fondo, a la izquierda" en la fase 2: desde que Mother Brain se abre para el
+      rayo arco iris su cuerpo (el BG2) usa 49 tiles que el registro zbg2.log no tenía (0x175, 0x176, 0x17D, 0x17E y
+      0x18A-0x1B6): esas celdas salían vacías y el cuerpo quedaba a pedazos con el fondo de tubos por los huecos hasta
+      que moría. Se agregan en mkzebes.py (BOSS_BG2_EXTRA); los que no entran en 0xF000 (allí el rayo usa lo que
+      sigue a los 87 del cuerpo: BOSS_HI_CAP) van con los tiles de la sala.
+    - (Hecho) Los caños que caen entre la fase 1 y la 2 de Mother Brain salían con tiles rotos (y los caños de las
+      torretas, como bloques naranjas): el conversor les ponía los tiles de las piernas, que Mother Brain sube después
+      (MotherBrainBody_FakeDeath_Ascent_10_LoadLegTiles, $A9:8DB4). Ahora esa copia solo vale para la fase 2
+      (mkzobj.py, EPROJ_VRAM_COPIES).
+    - (Hecho) Los anillos láser de la fase 2 salían verdes en vez de celestes: sus colores (paleta 2) compartían lugar
+      con un verde fijo; ahora tienen un lugar propio, claro en la fase 1 (torretas) y celeste en la 2 (mkzobj.py,
+      COLOR_PHASES, own).
+    - (Hecho) El cerebro de Mother Brain se veía blanco casi todo el tiempo al recibir daño: el SNES lo hace parpadear
+      cuadro por medio; aquí los colores volvían un cuadro tarde y el destello siguiente los pisaba. Ahora vuelven en
+      el mismo cuadro (md_engine.c, boss_flash_restore).
+    - Límites de colores de la transición: las explosiones moradas en anillo salen gris oscuro (ese morado se junta
+      con un gris común) y en los destellos amarillos el fondo conserva su dibujo (en el SNES queda de un color). En
+      la fase 2 el destello pone blanco todo el cuerpo y no solo el cerebro (comparten la línea de colores).
 44. Colores rosados que quedan: salas con agua o lava (el tinte del líquido: D408 y otras), grises que pasan a
     magenta (D5A7, 96BA), la luz roja de la huida de Tourian y el vidrio del tanque de Mother Brain.
 45. De la auditoría cuadro a cuadro contra el SNES (con el TAS):

@@ -1494,21 +1494,32 @@ void md_put_recs(const uint16 *r, int16 x, int16 y) {   /* md_putrecs (asm, más
 }
 
 /* destello de un enemigo herido (WriteEnemyOams: paleta 0 del SNES, casi blanca): en Zebes la misma imagen con la
-   línea de colores más clara de la Genesis (la línea 3 es la de todos los objetos) */
+   línea de colores más clara de la Genesis (la línea 3 es la de todos los objetos). Cuentan solo los lugares de los
+   objetos (1-8, 14 y 15, mkzobj.OBJ_SLOT_LIST): primero cuántos son claros y después la suma. Con la suma de los 15
+   colores, en 9E9F ganaba la 0 por el 9-13 y el sidehopper herido quedaba en el contorno naranja */
 static uint8 fl_line = 0xFF;                   /* la de la sala (se calcula al primer destello) */
-static uint8 flash_line(void) {
-  if (fl_line != 0xFF) return fl_line;
+NT_LATE __attribute__((noinline, optimize("Os"))) static uint8 flash_line_calc(void) {
   uint16 best = 0, bl = 0;
   for (uint16 l = 0; l < 3; l++) {
     uint16 sum = 0;
-    for (uint16 c = 1; c < 16; c++) { uint16 v = cram[l * 16 + c]; sum += (v & 0xE) + ((v >> 4) & 0xE) + ((v >> 8) & 0xE); }
+    for (uint16 c = 1; c < 16; c++) {
+      if (c == 9) c = 14;
+      uint16 v = cram[l * 16 + c], b = (v & 0xE) + ((v >> 4) & 0xE) + ((v >> 8) & 0xE);
+      sum += b + (b >= 18 ? 64 : 0);
+    }
     if (sum > best) { best = sum; bl = l; }
   }
-  return fl_line = (uint8)bl;
+  return (uint8)bl;
+}
+static uint8 flash_line(void) {
+  if (fl_line != 0xFF) return fl_line;
+  return fl_line = flash_line_calc();
 }
 
 /* destello de los jefes (docs/59): el SNES los dibuja con la paleta 0 en los cuadros alternos de flash_timer
-   ($A0:9929); aquí se dibujan con su paleta y ese cuadro los colores de los objetos van a blanco (boss_flash_post) */
+   ($A0:9929); aquí se dibujan con su paleta y ese cuadro sus colores son los de la paleta 0 (boss_flash_post): toda
+   la línea 1 si el jefe la tiene; en la línea 3, solo los de su paleta (los Rinkas no). Antes iban a blanco: Mother
+   Brain era una mancha blanca sin sombras y los Rinkas también destellaban. boss_flash_req: 0x80 | paleta del jefe */
 static uint8 boss_flash_req, boss_flash_was;
 static uint8 room_is_boss(void) {
   switch (room_ptr) {
@@ -1517,16 +1528,35 @@ static uint8 room_is_boss(void) {
   }
   return 0;
 }
+NT_LATE void md_boss_flash(void) { boss_flash_req = 0x81; }   /* (bosses.c: la cabeza de Mother Brain, paleta 1) */
+void zebes_obj_flash(uint8 p);
 uint8 zebes_boss_line(void);
+/* (al final de lo fijo y chico: el bucle desenrollado dentro de boss_flash_post corría la ROM) */
+NT_LATE __attribute__((optimize("Os"))) static void boss_flash_cols(uint8 p) {
+  if (!zebes_boss_line()) { zebes_obj_flash(p); return; }
+  for (uint16 c = 17; c < 32; c++) {
+    uint16 v = kCram555[palette_buffer[128 + c - 16] & 0x7FFF];
+    if (cram[c] != v) { cram[c] = v; cram_dirty = 1; }
+  }
+}
+/* la línea 1 con sus colores ya en este cuadro (como el volcado de la paleta, de cram_off): con nt_pal_all solo, volvían
+   en el cuadro siguiente, y si el jefe destellaba de nuevo (el SNES alterna cada cuadro) el destello los pisaba antes:
+   Mother Brain se veía blanca todo el rato en vez de parpadear */
+NT_LATE __attribute__((noinline, optimize("Os"))) static void boss_flash_restore(void) {
+  for (uint16 c = 16; c < 32; c++) {
+    uint16 o = cram_off[c];
+    if (o == 0xFFFE) continue;
+    uint16 v = o == 0xFFFF ? 0 : tint_on ? tint_cram(palette_buffer[o >> 1]) : kCram555[palette_buffer[o >> 1] & 0x7FFF];
+    if (v != cram[c]) { cram[c] = v; cram_dirty = 1; }
+  }
+}
 static void boss_flash_post(void) {              /* (después de zebes_obj_colors) */
   if (boss_flash_req) {
-    static const uint8 kSlots[10] = { 0, 1, 2, 3, 4, 5, 6, 7, 13, 14 };   /* colores 1-8, 14, 15 (9-13: el rayo) */
-    for (uint16 i = 0; i < 10; i++) zobj_col[kSlots[i]] = 0x0EEE;
-    if (zebes_boss_line())
-      for (uint16 c = 17; c < 32; c++) if (cram[c] != 0x0EEE) { cram[c] = 0x0EEE; cram_dirty = 1; }
+    boss_flash_cols(boss_flash_req & 7);
     boss_flash_was = 1;
   } else if (boss_flash_was) {                   /* la línea 1 vuelve a sus colores */
     boss_flash_was = 0;
+    if (zebes_boss_line()) boss_flash_restore();
     nt_pal_all();
   }
   boss_flash_req = 0;
@@ -1536,7 +1566,7 @@ void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, u
   (void)bank;
   if (md_zebes && !pal && room_is_boss()) {
     uint16 base = gEnemyData(cur_enemy_index)->palette_index;
-    if (base && zebes_obj_draw(sm, base, tiles, (int16)x, (int16)y)) { boss_flash_req = 1; return; }
+    if (base && zebes_obj_draw(sm, base, tiles, (int16)x, (int16)y)) { boss_flash_req = 0x80 | (base >> 9); return; }
   }
   if (md_zebes && !pal) {
     uint16 base = gEnemyData(cur_enemy_index)->palette_index;
@@ -1937,8 +1967,8 @@ void md_draw_eprojs(uint16 prio, uint16 bx, uint16 by) {
 void DrawA6Spritemap(uint16 sm, uint16 x, uint16 y, uint16 a) {  // 0xA6DC13: posición en la sala
   /* Zebes (Ridley de Norfair): las claves de los objetos de la sala (mkzkeys.py: enemy A6 sm paleta 0000) */
   if (md_zebes && zebes_obj_draw(sm, a, 0, (int16)(x - layer1_x_pos), (int16)(y - layer1_y_pos))) return;
-  if (md_zebes && !a && room_is_boss() &&                       /* destello: con su paleta (la 7: 0x0E00) y en blanco */
-      zebes_obj_draw(sm, 0x0E00, 0, (int16)(x - layer1_x_pos), (int16)(y - layer1_y_pos))) { boss_flash_req = 1; return; }
+  if (md_zebes && !a && room_is_boss() &&                       /* destello: con su paleta (la 7: 0x0E00) y la 0 */
+      zebes_obj_draw(sm, 0x0E00, 0, (int16)(x - layer1_x_pos), (int16)(y - layer1_y_pos))) { boss_flash_req = 0x87; return; }
   if (!drawkey(3, sm, a, 0, (int16)(x - layer1_x_pos), (int16)(y - layer1_y_pos))) missing(3, sm, a, 0);
 }
 
@@ -2033,20 +2063,22 @@ static const uint16 *beam_find(uint16 sm) {
    pone los objetos, las explosiones y los disparos de Samus antes que los enemigos de las capas 4-7; con los Torizos
    (boss_id 2), Ridley (5), Botwoon (9) y Mother Brain (10) los disparos llenaban la lista y lo último del jefe no
    salía (la cabeza y el cuello de Mother Brain, parte del torso del Golden Torizo). Ahí los disparos de Samus
-   (DrawPlayerExplosions2, con las estelas) dejan 40 lugares libres (Mother Brain y el Golden Torizo: 26-40 sprites)
-   y lo de antes de Samus (objetos, explosiones, proyectiles de abajo; no con Botwoon: su cuerpo son proyectiles), 12
-   más (Samus, 10): pierden sprites ellos, el jefe no. Los llaman game.c y samus_move.c en lugar de los originales: así lo de antes
+   (DrawPlayerExplosions2, con las estelas) dejan libres los lugares que usó en el cuadro anterior lo que va después
+   (boss_need: Mother Brain y el Golden Torizo, 26-40 sprites) y lo de antes de Samus (objetos, explosiones,
+   proyectiles de abajo; no con Botwoon: su cuerpo son proyectiles), 12 más (Samus, 10): pierden sprites ellos, el
+   jefe no. Con 40 fijos el rayo de Samus salía a trozos aunque sobraran lugares. Los llaman game.c y samus_move.c en lugar de los originales: así lo de antes
    no cambia de tamaño y lo nuevo queda al final de lo fijo (NT_LATE: las direcciones de lo que se copia por DMA no
    se corren, y con ellas los tiempos) */
 void DrawSpriteObjects(void);
 void DrawLowPriorityEprojs(void);
-NT_LATE __attribute__((optimize("Os"))) static void boss_cap(uint16 mask, uint8 keep) {   /* (solo con boss_id: fuera de los jefes, una comparación) */
+static uint8 boss_need, proj_end;   /* lo que usó el jefe en el cuadro anterior; dónde terminaron los disparos */
+NT_LATE __attribute__((optimize("Os"))) static void boss_cap(uint16 mask, uint8 more) {   /* (solo con boss_id: fuera de los jefes, una comparación) */
   if (boss_id >= 16 || !((mask >> boss_id) & 1)) return;   /* (2, 5, 9 y 10 solo en Zebes) */
-  GenSpr *lim = spr + MAX_SPR - keep;
+  GenSpr *lim = spr + MAX_SPR - (boss_need ? boss_need : 40) - more;
   spr_end = sp_ptr > lim ? sp_ptr : lim;
 }
 NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawSpriteObjects(void) {
-  if (boss_id) boss_cap(0x0424, 52);
+  if (boss_id) boss_cap(0x0424, 12);
   DrawSpriteObjects();
 }
 NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawLowPriorityEprojs(void) {
@@ -2054,9 +2086,19 @@ NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawLowPriorityEprojs(void) 
   spr_end = spr + MAX_SPR;
 }
 NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawPlayerExplosions2(void) {
-  if (boss_id) boss_cap(0x0624, 40);
+  if (boss_id) boss_cap(0x0624, 0);
   DrawPlayerExplosions2();
   spr_end = spr + MAX_SPR;
+  proj_end = (uint8)(sp_ptr - spr);
+}
+/* (md_main.c, en lugar de md_publish) lo que vino después de los disparos (el jefe, los demás enemigos, los proyectiles
+   de arriba) más 4 de margen; si la lista se llenó, quizá faltó algo del jefe: 4 más en el cuadro siguiente */
+NT_LATE __attribute__((optimize("Os"))) void md_cap_publish(void) {
+  if (boss_id) {
+    if (nspr >= MAX_SPR) { if (boss_need < 48) boss_need += 4; }
+    else boss_need = (uint8)(nspr - proj_end + 4);
+  }
+  md_publish();
 }
 
 /* un spritemap de $93 (proyectiles de Samus y el destello de la carga, DrawBeamGrappleSpritemap $81:8A37) */

@@ -1453,12 +1453,23 @@ uint8 zebes_boss_line(void) { return md_zebes && zo && zg && zg->npal == 1; }
 static const uint16 *zobj_srcp[15];            /* de dónde sale cada color (zobj_src_prepare) */
 static const uint16 kZero;
 static const void *zobj_srcp_of;
-static void zobj_src_prepare(void) {           /* una vez por sala: los índices de la ROM (página de los objetos) a la RAM */
+/* colores por fase (mkzobj.COLOR_PHASES): en la sala de Mother Brain, desde que sube los gráficos de la fase 2
+   (MotherBrainBody_FakeDeath_Ascent_6_SetupPhase2Gfx $A9:8D11: mbn_var_02 del cerebro, 7E:7844, a 1) los colores de la
+   línea 3 salen de los 15 índices del final de src. Queda puesto hasta salir de la sala: el SNES lo vuelve a 0 cuando
+   el cuerpo muere y la huida sigue en la fase 2 */
+static uint8 zobj_ph2, zobj_srcp_ph;
+NT_LATE __attribute__((optimize("Os"))) static uint8 zobj_phase(void) {
+  if (room_ptr != 0xDD58) return zobj_ph2 = 0;
+  if (!zobj_ph2 && ERAM(0x7844) && zebes_boss_line()) zobj_ph2 = 1;
+  return zobj_ph2;
+}
+NT_LATE __attribute__((noinline, optimize("Os"))) static void zobj_src_prepare(void) {   /* una vez por sala (y fase): los índices de la ROM a la RAM */
   zobj_srcp_of = zo;
+  zobj_srcp_ph = zobj_ph2;
   uint8 lp = md_cur_page;
   map_page(zo->page);
   for (uint16 i = 0; i < 15; i++) {
-    uint16 s = zo->src[i];
+    uint16 s = zo->src[i + (zobj_ph2 ? 30 : 0)];
     zobj_srcp[i] = s == 0xFFFF ? &kZero : &palette_buffer[s];
   }
   map_page(lp);
@@ -1479,13 +1490,23 @@ uint8 zebes_line3_free(uint16 c) {            /* la caja de mensaje (md_engine.c
                                                 c = 0, si la sala no tiene enemigos */
   return c ? zebes_cone_slot(c) : !zo;
 }
+/* destello de un jefe en la línea 3 (md_engine.c, boss_flash_post): los colores de la paleta p del SNES pasan a los
+   mismos de la paleta 0, como el SNES, que lo dibuja con ella; los de los demás objetos quedan */
+NT_LATE __attribute__((optimize("Os"))) void zebes_obj_flash(uint8 p) {
+  if (!zo || zobj_srcp_of != zo) return;
+  for (uint16 i = 0; i < 15; i++) {
+    uint16 s = (uint16)(zobj_srcp[i] - palette_buffer);
+    if (zobj_srcp[i] != &kZero && (uint16)(s - 128) >> 4 == p) zobj_col[i] = kCram555[palette_buffer[128 + (s & 15)] & 0x7FFF];
+  }
+}
 uint16 md_tint_cram(uint16 c);   /* md_engine.c: con el tinte de la matemática de color */
 void zebes_obj_colors(void) {
+  zobj_phase();
   if (!zo) {                                 /* sala sin enemigos: solo el rayo */
     for (uint16 i = 0; i < 5; i++) zobj_col[8 + i] = md_tint_cram(palette_buffer[0xE1 + i]);
     return;
   }
-  if (zobj_srcp_of != zo) zobj_src_prepare();
+  if (zobj_srcp_of != zo || zobj_srcp_ph != zobj_ph2) zobj_src_prepare();
   const uint16 **p = zobj_srcp;
   uint16 *o = zobj_col;
   extern uint8 tint_on;
@@ -1893,7 +1914,9 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
         /* (por cuadro: la clave grande se está subiendo o no tiene lugar: la última que este enemigo dibujó entera) */
         uint16 m = *fb;
         uint8 c = frz_hc[m & 127];
-        if (c < frz_ns && frz_id[c] == m && !frz_pend[c]) {
+        /* (frz_hc es por n & 127: otra clave puede haberle pisado la entrada, 2593 y 2465 en Mother Brain) */
+        if (!(c < frz_ns && frz_id[c] == m)) for (c = 0; c < frz_ns && frz_id[c] != m; c++) ;
+        if (c < frz_ns && !frz_pend[c]) {
           frz_last[c] = frz_lf;
           put_recs_t(kZebesFrzRecs + kZebesFrz[4 * m + 3], x, y, frz_t0 + (c << 3));
           ok = 1;
@@ -1910,6 +1933,12 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
   }
   map_page(lp);
   return ok;
+}
+
+/* (el ensamblador de abajo dibuja lo que ya tiene su lugar sin pasar por aquí, sin poner el respaldo: este lo pone en
+   cada dibujo, para quien necesita que el respaldo sea lo último que se vio) */
+NT_LATE uint8 zebes_obj_draw_fb(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
+  return zebes_obj_draw_slow(sm, pal, tiles, x, y);
 }
 
 #ifdef __mc68000__

@@ -1517,6 +1517,7 @@ static uint8 room_is_boss(void) {
   }
   return 0;
 }
+NT_LATE void md_boss_flash(void) { boss_flash_req = 1; }   /* (bosses.c: la cabeza de Mother Brain) */
 uint8 zebes_boss_line(void);
 static void boss_flash_post(void) {              /* (después de zebes_obj_colors) */
   if (boss_flash_req) {
@@ -2033,20 +2034,22 @@ static const uint16 *beam_find(uint16 sm) {
    pone los objetos, las explosiones y los disparos de Samus antes que los enemigos de las capas 4-7; con los Torizos
    (boss_id 2), Ridley (5), Botwoon (9) y Mother Brain (10) los disparos llenaban la lista y lo último del jefe no
    salía (la cabeza y el cuello de Mother Brain, parte del torso del Golden Torizo). Ahí los disparos de Samus
-   (DrawPlayerExplosions2, con las estelas) dejan 40 lugares libres (Mother Brain y el Golden Torizo: 26-40 sprites)
-   y lo de antes de Samus (objetos, explosiones, proyectiles de abajo; no con Botwoon: su cuerpo son proyectiles), 12
-   más (Samus, 10): pierden sprites ellos, el jefe no. Los llaman game.c y samus_move.c en lugar de los originales: así lo de antes
+   (DrawPlayerExplosions2, con las estelas) dejan libres los lugares que usó en el cuadro anterior lo que va después
+   (boss_need: Mother Brain y el Golden Torizo, 26-40 sprites) y lo de antes de Samus (objetos, explosiones,
+   proyectiles de abajo; no con Botwoon: su cuerpo son proyectiles), 12 más (Samus, 10): pierden sprites ellos, el
+   jefe no. Con 40 fijos el rayo de Samus salía a trozos aunque sobraran lugares. Los llaman game.c y samus_move.c en lugar de los originales: así lo de antes
    no cambia de tamaño y lo nuevo queda al final de lo fijo (NT_LATE: las direcciones de lo que se copia por DMA no
    se corren, y con ellas los tiempos) */
 void DrawSpriteObjects(void);
 void DrawLowPriorityEprojs(void);
-NT_LATE __attribute__((optimize("Os"))) static void boss_cap(uint16 mask, uint8 keep) {   /* (solo con boss_id: fuera de los jefes, una comparación) */
+static uint8 boss_need, proj_end;   /* lo que usó el jefe en el cuadro anterior; dónde terminaron los disparos */
+NT_LATE __attribute__((optimize("Os"))) static void boss_cap(uint16 mask, uint8 more) {   /* (solo con boss_id: fuera de los jefes, una comparación) */
   if (boss_id >= 16 || !((mask >> boss_id) & 1)) return;   /* (2, 5, 9 y 10 solo en Zebes) */
-  GenSpr *lim = spr + MAX_SPR - keep;
+  GenSpr *lim = spr + MAX_SPR - (boss_need ? boss_need : 40) - more;
   spr_end = sp_ptr > lim ? sp_ptr : lim;
 }
 NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawSpriteObjects(void) {
-  if (boss_id) boss_cap(0x0424, 52);
+  if (boss_id) boss_cap(0x0424, 12);
   DrawSpriteObjects();
 }
 NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawLowPriorityEprojs(void) {
@@ -2054,9 +2057,19 @@ NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawLowPriorityEprojs(void) 
   spr_end = spr + MAX_SPR;
 }
 NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawPlayerExplosions2(void) {
-  if (boss_id) boss_cap(0x0624, 40);
+  if (boss_id) boss_cap(0x0624, 0);
   DrawPlayerExplosions2();
   spr_end = spr + MAX_SPR;
+  proj_end = (uint8)(sp_ptr - spr);
+}
+/* (md_main.c, en lugar de md_publish) lo que vino después de los disparos (el jefe, los demás enemigos, los proyectiles
+   de arriba) más 4 de margen; si la lista se llenó, quizá faltó algo del jefe: 4 más en el cuadro siguiente */
+NT_LATE __attribute__((optimize("Os"))) void md_cap_publish(void) {
+  if (boss_id) {
+    if (nspr >= MAX_SPR) { if (boss_need < 48) boss_need += 4; }
+    else boss_need = (uint8)(nspr - proj_end + 4);
+  }
+  md_publish();
 }
 
 /* un spritemap de $93 (proyectiles de Samus y el destello de la carga, DrawBeamGrappleSpritemap $81:8A37) */

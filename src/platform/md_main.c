@@ -21,6 +21,7 @@ void md_init(uint8_t intro);
 void md_logic(u16 snes_joy);
 void md_post(void);
 void md_publish(void);
+void md_cap_publish(void);
 void md_wait_free(void);
 void md_hint(void);
 void md_vint(void);
@@ -87,7 +88,7 @@ static u16 test_rle_next(void) {
    (kTestAnchors[n]); si no, la entrada sigue desde ahí (si la puerta de la Genesis fue más larga, vuelve a la foto del
    principio de la puerta) y los pokes desde ese cuadro (el RNG del SNES al entrar a la sala) se aplican otra vez; el
    RNG queda como el de hl al terminar ese cuadro (avanza en cada cuadro de la puerta) */
-static void md_test_anchor(void) {
+static void __attribute__((cold, noinline)) md_test_anchor(void) {   /* (cold: chico; la parte fija de la ROM del TAS va justa) */
   extern u16 game_state;
   extern const u16 kTestAnchors[]; extern const u32 kTestAnchorN; extern u16 random_number;
   static u32 an, ck_pos; static u16 ck_i, ck_left, prev_st;
@@ -447,7 +448,7 @@ static u16 play_game(u16 mode) {
       if (k < 304) { u16 a = t1 - t0, b = t3 - t2; md_busy_log[k] = a > 255 ? 255 : a; md_post_log[k] = b > 255 ? 255 : b; } }
 #endif
     md_busy = 0;                                  /* para native_compare: fuera del cuadro las variables están completas */
-    md_publish();
+    md_cap_publish();                             /* (md_publish; md_engine.c: lo que usó el jefe) */
 #ifdef MD_STOP_AT
     { extern volatile u16 md_frame_count; if (md_frame_count == MD_STOP_AT) for (;;) SYS_doVBlankProcess(); }
 #endif

@@ -17,6 +17,8 @@ uint8_t zebes_obj_on(void);
 void zebes_obj_colors(void);
 extern uint8_t zebes_has_whole;   /* la sala tiene spritemaps extendidos enteros (docs/44 B) */
 uint8_t zebes_obj_draw(uint16_t sm, uint16_t pal, uint16_t tiles, int16_t x, int16_t y);
+/* el mismo por el camino lento: el respaldo del depósito por cuadro se pone en cada dibujo (la cabeza de Mother Brain) */
+uint8_t zebes_obj_draw_fb(uint16_t sm, uint16_t pal, uint16_t tiles, int16_t x, int16_t y);
 void zebes_frz_reset(void);
 void zebes_force_prio(uint8_t on);   /* luz de la bomba de poder: el plano A con prioridad alta (md_cone.c) */
 uint8_t zebes_prio_busy(void);      /* todavía se reescribe la ventana del plano A con la prioridad nueva */   /* congelados: sus tiles en la VRAM ya no están (la caja de mensaje usó el Window) */

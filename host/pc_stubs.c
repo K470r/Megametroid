@@ -177,6 +177,11 @@ void FileMapGfx(uint16_t what) { (void)what; }
 /* el pudrirse de los cadáveres (bosses.c): en la Genesis rehace los tiles de sus sprites (md_corpse.c); aquí nada */
 void md_corpse_dirty(uint16_t snes_addr, uint16_t bytes) { (void)snes_addr; (void)bytes; }
 void md_corpse_upload(uint16_t table) { (void)table; }
+/* la cabeza de Mother Brain (bosses.c): en la Genesis por el camino del respaldo del depósito (md_zebes.c) */
+void md_boss_flash(void) {}
+uint8_t zebes_obj_draw_fb(uint16_t sm, uint16_t pal, uint16_t tiles, int16_t x, int16_t y) {
+  DrawEnemySpritemap(0xA9, sm, (uint16_t)x, (uint16_t)y, pal, tiles); return 1;
+}
 /* lugar para el jefe en la lista de sprites (md_engine.c): aquí, los originales */
 void DrawSpriteObjects(void); void DrawLowPriorityEprojs(void);
 void md_cap_DrawSpriteObjects(void) { DrawSpriteObjects(); }

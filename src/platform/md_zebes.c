@@ -1893,7 +1893,9 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
         /* (por cuadro: la clave grande se está subiendo o no tiene lugar: la última que este enemigo dibujó entera) */
         uint16 m = *fb;
         uint8 c = frz_hc[m & 127];
-        if (c < frz_ns && frz_id[c] == m && !frz_pend[c]) {
+        /* (frz_hc es por n & 127: otra clave puede haberle pisado la entrada, 2593 y 2465 en Mother Brain) */
+        if (!(c < frz_ns && frz_id[c] == m)) for (c = 0; c < frz_ns && frz_id[c] != m; c++) ;
+        if (c < frz_ns && !frz_pend[c]) {
           frz_last[c] = frz_lf;
           put_recs_t(kZebesFrzRecs + kZebesFrz[4 * m + 3], x, y, frz_t0 + (c << 3));
           ok = 1;
@@ -1910,6 +1912,12 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
   }
   map_page(lp);
   return ok;
+}
+
+/* (el ensamblador de abajo dibuja lo que ya tiene su lugar sin pasar por aquí, sin poner el respaldo: este lo pone en
+   cada dibujo, para quien necesita que el respaldo sea lo último que se vio) */
+NT_LATE uint8 zebes_obj_draw_fb(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
+  return zebes_obj_draw_slow(sm, pal, tiles, x, y);
 }
 
 #ifdef __mc68000__

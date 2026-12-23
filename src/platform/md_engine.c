@@ -1494,17 +1494,26 @@ void md_put_recs(const uint16 *r, int16 x, int16 y) {   /* md_putrecs (asm, más
 }
 
 /* destello de un enemigo herido (WriteEnemyOams: paleta 0 del SNES, casi blanca): en Zebes la misma imagen con la
-   línea de colores más clara de la Genesis (la línea 3 es la de todos los objetos) */
+   línea de colores más clara de la Genesis (la línea 3 es la de todos los objetos). Cuentan solo los lugares de los
+   objetos (1-8, 14 y 15, mkzobj.OBJ_SLOT_LIST): primero cuántos son claros y después la suma. Con la suma de los 15
+   colores, en 9E9F ganaba la 0 por el 9-13 y el sidehopper herido quedaba en el contorno naranja */
 static uint8 fl_line = 0xFF;                   /* la de la sala (se calcula al primer destello) */
-static uint8 flash_line(void) {
-  if (fl_line != 0xFF) return fl_line;
+NT_LATE __attribute__((noinline, optimize("Os"))) static uint8 flash_line_calc(void) {
   uint16 best = 0, bl = 0;
   for (uint16 l = 0; l < 3; l++) {
     uint16 sum = 0;
-    for (uint16 c = 1; c < 16; c++) { uint16 v = cram[l * 16 + c]; sum += (v & 0xE) + ((v >> 4) & 0xE) + ((v >> 8) & 0xE); }
+    for (uint16 c = 1; c < 16; c++) {
+      if (c == 9) c = 14;
+      uint16 v = cram[l * 16 + c], b = (v & 0xE) + ((v >> 4) & 0xE) + ((v >> 8) & 0xE);
+      sum += b + (b >= 18 ? 64 : 0);
+    }
     if (sum > best) { best = sum; bl = l; }
   }
-  return fl_line = (uint8)bl;
+  return (uint8)bl;
+}
+static uint8 flash_line(void) {
+  if (fl_line != 0xFF) return fl_line;
+  return fl_line = flash_line_calc();
 }
 
 /* destello de los jefes (docs/59): el SNES los dibuja con la paleta 0 en los cuadros alternos de flash_timer

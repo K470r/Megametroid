@@ -883,7 +883,9 @@ static int8 pb_decide(void) {
              power_bomb_explosion_y_pos_rsub_0x1ff && nt_pb_shape;
   pb_tint = 0; pb_light = 0;
   /* celdas con prioridad alta desde que se pone la bomba hasta que termina la explosión */
-  uint8 cells = (power_bomb_flag & 0x8000) || on;
+  /* (no con el cuerpo de un jefe en el plano B: zebes_body_on_b) */
+  uint8 zebes_body_on_b(void);
+  uint8 cells = ((power_bomb_flag & 0x8000) || on) && !zebes_body_on_b();
   if (cells != pb_cells) { zebes_force_prio(cells); pb_cells = cells; }
   uint8 busy = zebes_prio_busy();
   pb_prio = pb_cells || busy;                  /* (los sprites, hasta que las celdas vuelven a la suya) */

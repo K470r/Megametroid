@@ -50,6 +50,8 @@ static void bb_convert(uint16 n, uint32 rows);
 #define bb_rsum ((uint32 *)((uint8 *)cinematic_text_tilemap + (room_ptr == 0xDD58 ? 2400 : 3904)))
 static uint32 bb_rows;                            /* filas convertidas que esperan al vblank (bits) */
 static uint8 bb_hide;                             /* el BG2 no está en ninguna pantalla del SNES: el plano B vacío */
+static uint8 bb_zero;                             /* bb_vblank sube filas vacías (el BG2 fuera de las pantallas) */
+static const uint16 bb_zrow[32];
 static void bb_vblank(void);
 static uint8 bt_pending;                          /* volver a subir los tiles del cuerpo (0xF000) en el vblank */
 static void bt_dma(void);
@@ -483,7 +485,7 @@ const MdRoom *zebes_use(void) {
   else zph_on = 0;
   zph_state = roomdefroomstate_ptr;
   { void cp_room_(void); cp_room_(); }
-  zbb = 0; bb_n = 0; bb_ever = 0; bt_pending = 0; bb_redo = 0; bb_rows = 0; bb_hide = 0;
+  zbb = 0; bb_n = 0; bb_ever = 0; bt_pending = 0; bb_redo = 0; bb_rows = 0; bb_hide = 0; bb_zero = 0;
   for (uint16 i = 0; i < NT_ZEBES_NBOSSBG2; i++)
     if (kZebesBossBg2[i].gfx == kZebesStates[f].gfx) zbb = &kZebesBossBg2[i];
   for (uint16 i = 0; i < 64; i++) zcache[i].zo = 0;   /* (md_ovl: la intro pudo dejar cualquier cosa, docs/60) */
@@ -872,8 +874,10 @@ void zebes_frame(uint16 ax, uint16 ay, uint16 bx, uint16 by) {
     uint8 h = !((reg_TM | reg_TS) & 2);
     if (h != bb_hide) {
       bb_hide = h;
-      if (h) { memset(bb_buf, 0, (bb_sum & ~31) * 2); bb_n = bb_sum & ~31; bb_rows = 0xFFFFFFFF; }
-      else bb_redo = 1;
+      /* (Mother Brain al morir, HandleMotherBrainBodyFlickering $AD:F41C: el BG2 entra y sale cada cuadro. El mapa
+         queda en bb_buf: se suben filas vacías y después otra vez las suyas, sin volver a convertir el cuerpo; antes
+         se borraba y se rehacía entero, y la conversión tardaba más que el parpadeo: el cuerpo casi no se veía) */
+      bb_zero = h; bb_n = bb_sum & ~31; bb_rows = 0xFFFFFFFF;
     }
   }
   if (bb_redo && zbb && bb_ever) { nt_enemy_bg2_transfer(); bb_redo = 0; }   /* la caché se vació: el cuerpo otra vez */
@@ -1270,7 +1274,7 @@ extern uint32 md_bb_rows_done;                    /* md_rbeam.c: filas que el cu
    en su sala: los demás jefes no cambian). */
 NT_LATE __attribute__((noinline, optimize("Os"))) static void bb_wrap(uint16 r) {
   for (uint16 k = 0; k < 2; k++) {
-    const uint16 *b = bb_buf + r * 32 + 16;
+    const uint16 *b = (bb_zero ? bb_zrow : bb_buf + r * 32) + 16;
     vdp_set_vram_write(MD_VRAM_PLANE_B + (r + 32 * k) * 128 + 96);
     for (uint16 i = 0; i < 16; i++) VDP_DATA = b[i];
   }
@@ -1279,8 +1283,9 @@ static void bb_vblank(void) {
   for (uint16 r = 0; r < bb_n >> 5; r++) {
     if (!(bb_rows & (1UL << r))) continue;
     md_bb_rows_done |= 1UL << r;
-    vdp_dma_vram(bb_buf + r * 32, MD_VRAM_PLANE_B + r * 128, 32);
-    vdp_dma_vram(bb_buf + r * 32, MD_VRAM_PLANE_B + (r + 32) * 128, 32);
+    const uint16 *b = bb_zero ? bb_zrow : bb_buf + r * 32;
+    vdp_dma_vram(b, MD_VRAM_PLANE_B + r * 128, 32);
+    vdp_dma_vram(b, MD_VRAM_PLANE_B + (r + 32) * 128, 32);
     if (room_ptr == 0xDD58) bb_wrap(r);
   }
   if (zbb && zbb->cache) memcpy(bc_shown, bc_next, BC_B);   /* ahora se ve este mapa */
@@ -1588,6 +1593,10 @@ void zebes_force_prio(uint8 on) {      /* (on 2: todas con prioridad baja, los r
   psweep = 0; psweep_x0 = wx[0];
 }
 uint8 zebes_prio_busy(void) { return psweep < ZW; }
+/* el cuerpo de un jefe va en el plano B (Kraid, Mother Brain: el BG2 del SNES) con prioridad alta delante de las
+   celdas de la sala: con el plano A todo en prioridad alta (la luz de la bomba) el cuerpo quedaba tapado. Ahí la
+   bomba va con el tinte (md_cone.c) */
+NT_LATE __attribute__((noinline, optimize("Os"))) uint8 zebes_body_on_b(void) { return md_zebes && zbb && bb_ever && !bb_hide; }
 /* rayos X: el plano B con prioridad baja (low) o la suya: se vuelve a escribir (la ventana de la capa 2 o el cielo
    de una vez; el fondo de biblioteca, de a 8 filas por vblank) */
 void zebes_plane_b_low(uint8 low) {

@@ -119,6 +119,11 @@ NT_LATE static void ed_put(const uint16 *r, int16 x, int16 y) {
   sp_ptr = s;
 }
 
+ED_CODE static const EdGroup *ed_want(void);
+/* (los sprites se arman con el grupo que el cuadro va a cargar, no con el de la VRAM: en un cambio de escena, como
+   Func118 -> modo 1, md_ending_frame carga el grupo nuevo después de que el motor dibujó; con los registros del
+   grupo viejo, la lista de sprites apuntaba a tiles que la carga pisaba: un cuadrado magenta donde el SNES tiene el
+   planeta) */
 NT_LATE static void ed_spr(uint16 sm, uint16 x, uint16 y, uint16 chr) {   /* DrawCinematicSpritemap en el final */
 #ifdef ED_NOSPR
   return;
@@ -126,16 +131,18 @@ NT_LATE static void ed_spr(uint16 sm, uint16 x, uint16 y, uint16 chr) {   /* Dra
   if (!ed_g || sp_ptr >= spr + MAX_SPR) return;
   uint8 lp = md_cur_page;                      /* las tablas están en la página ED_PAGE_N (ventana 7) */
   pz_map_page(ED_PAGE_N);
-  const uint16 *k = ed_g->keys;
+  const EdGroup *g = ed_want();
+  if (!g) { pz_map_page(lp); return; }
+  const uint16 *k = g->keys;
   int found = 0;
   /* en español, primero la clave (spritemap, chr | 1): las letras en español (mkending_es.py) */
   for (uint16 ch = chr | g_lang; ; ch = chr) {
-    int lo = 0, hi = ed_g->nkeys - 1;
+    int lo = 0, hi = g->nkeys - 1;
     while (lo <= hi) {
       int m = (lo + hi) >> 1;
       const uint16 *e = k + m * 3;
       int c = e[0] != sm ? (e[0] < sm ? -1 : 1) : e[1] != ch ? (e[1] < ch ? -1 : 1) : 0;
-      if (!c) { ed_put(ed_g->recs + e[2], (int16)x, (int16)y); found = 1; break; }
+      if (!c) { ed_put(g->recs + e[2], (int16)x, (int16)y); found = 1; break; }
       if (c < 0) lo = m + 1; else hi = m - 1;
     }
     if (found || ch == chr) break;
@@ -147,11 +154,16 @@ NT_LATE static void ed_spr(uint16 sm, uint16 x, uint16 y, uint16 chr) {   /* Dra
 #define ED_STAR0 (((uint8 *)cv_tab)[700])       /* la primera estrella en la lista de sprites de este cuadro (0xFF: ninguna) */
 NT_LATE void EndingStar(uint16 x, uint16 y, uint16 chr) {
   if (!ed_g || (uint16)(chr - 0x09F0) > 3 || sp_ptr >= spr + MAX_SPR) return;
+  uint8 lp = md_cur_page;                      /* (el grupo del cuadro, como ed_spr) */
+  pz_map_page(ED_PAGE_N);
+  const EdGroup *g = ed_want();
+  pz_map_page(lp);
+  if (!g) return;
   if (ED_STAR0 == 0xFF || ED_STAR0 > (uint16)(sp_ptr - spr)) ED_STAR0 = (uint8)(sp_ptr - spr);
   GenSpr *s = sp_ptr++;
   s->y = y + 129;
   s->size_link = (uint16)(s - spr + 1);
-  s->attr = ed_g->star[chr - 0x09F0];
+  s->attr = g->star[chr - 0x09F0];
   s->x = x + 128;
 }
 
@@ -188,13 +200,23 @@ ED_CODE static const uint16 *ed_static(uint8 b, uint16 addr) {
 /* (sin interrupciones) una pantalla fija en las filas 0-31 (h = 0) o 32-63 (h = 1) del plano; dup: en las dos */
 ED_CODE static void ed_put_static(uint8 b, const uint16 *w, uint8 h, uint8 dup) {
   uint16 base = b ? MD_VRAM_PLANE_B : MD_VRAM_PLANE_A;
+  const uint16 *lt = b ? ed_g->lutTb : ed_g->lutTa, *lv = b ? ed_g->lutVb : ed_g->lutVa;
+  const uint8 *lp = b ? ed_g->lutPb : ed_g->lutPa;
+  /* (la celda de antes: las pantallas fijas repiten mucho la misma, como el espacio vacío. Sin esto, el cambio de escena
+     del final, Func118 -> modo 1, armaba las tres pantallas en ~13 cuadros sin interrupciones: la Genesis mostraba la
+     lista de sprites vieja con los tiles del grupo nuevo, un cuadrado magenta donde el SNES tiene el planeta) */
+  uint16 lw = 0xFFFF, lo = 0;
   for (uint16 r = 0; r < 32; r++) {
     uint16 *o = ed_cells;
     for (uint16 c = 0; c < 32; c++) {
-      uint16 v = b ? ed_lookup(ed_g->lutTb, ed_g->lutPb, ed_g->lutVb, w[r * 32 + c])
-                   : ed_lookup(ed_g->lutTa, ed_g->lutPa, ed_g->lutVa, w[r * 32 + c]);
-      /* el BG2 con prioridad alta: tapa los sprites que el SNES solo suma con el color math */
-      o[c] = b && (v & 0x7FF) != ED_TILE_BASE ? v | 0x8000 : v;
+      uint16 x = w[r * 32 + c];
+      if (x != lw) {
+        uint16 v = ed_lookup(lt, lp, lv, x);
+        /* el BG2 con prioridad alta: tapa los sprites que el SNES solo suma con el color math */
+        lo = b && (v & 0x7FF) != ED_TILE_BASE ? v | 0x8000 : v;
+        lw = x;
+      }
+      o[c] = lo;
     }
     pz_dma(o, base + (r + 32 * h) * 128, 32);
     if (dup) pz_dma(o, base + (r + 32) * 128, 32);
@@ -226,6 +248,18 @@ ED_CODE static void ed_load(const EdGroup *g) {   /* (sin interrupciones) tiles 
     pz_dma(g->tiles, ED_TILE_BASE * 32, g->ntiles * 16);   /* (la página ED_PAGE_N ya está: md_ending_frame) */
     if (g->m7) ed_m7_patterns();
   }
+  /* la lista de sprites de este cuadro (ya con los registros del grupo nuevo, ed_spr) con sus tiles: la de la VRAM
+     apunta a los del grupo viejo, que la carga acaba de pisar, y el vblank no llega hasta que se arman las pantallas */
+  if (nspr) {
+    spr[nspr - 1].size_link &= 0x0F00;
+    pz_dma(spr, MD_VRAM_SPRITES, nspr * 4);
+    spr[nspr - 1].size_link |= nspr;           /* (como lo dejó el armado: el vblank lo termina otra vez) */
+  }
+  if (nspr_shown > nspr) vdp_fill_vram(MD_VRAM_SPRITES + nspr * 8, 0, (nspr_shown - nspr) * 4);
+  nspr_shown = nspr;
+  /* y sus colores (md_ed_body ya los armó con el grupo nuevo) */
+  if (md_bright == 15) vdp_write_cram(cram, 64);
+  else { if (!cram_out_ok) cram_bright(); vdp_write_cram(cram_out, 64); }
   vdp_display(1);
   ed_valid[0] = ed_valid[1] = 0;
   ed_a_scr[0] = ed_a_scr[1] = 0xFFFF;
@@ -468,8 +502,9 @@ ED_CODE static void md_ed_body(void) {
   md_tint = 0;
   const EdGroup *want = ed_want();
   uint8 m7 = want && want->m7 && reg_BGMODE == 7 && (reg_TM & 1);
-  /* colores: los del grupo, de palette_buffer en cada cuadro; con modo 7, la línea 0 es la de la textura */
-  const uint8 *src = ed_g ? ed_g->src : 0;
+  /* colores: los del grupo, de palette_buffer en cada cuadro; con modo 7, la línea 0 es la de la textura (los del
+     grupo que se carga en este cuadro, want: ed_load los escribe con sus tiles) */
+  const uint8 *src = want ? want->src : 0;
   /* el SNES suma el BG1 a sí mismo (color math: BG1 en la pantalla secundaria, suma sin la mitad): el doble de brillo */
   uint8 dbl = (reg_CGWSEL & 2) && (reg_TS & 1) && (reg_CGADSUB & 0xC1) == 0x01;
   /* el color fijo (COLDATA) sumado a las capas del color math (CGWSEL sin la pantalla secundaria): los destellos
@@ -478,7 +513,7 @@ ED_CODE static void md_ed_body(void) {
   uint8 fx = !(reg_CGWSEL & 2) && !(reg_CGADSUB & 0x80) ? reg_CGADSUB & 0x33 : 0;
   uint16 fr = reg_COLDATA[0] & 31, fg = reg_COLDATA[1] & 31, fb = reg_COLDATA[2] & 31;
   if (!(fr | fg | fb)) fx = 0;
-  uint8 m7g = ed_g && ed_g->m7;
+  uint8 m7g = want && want->m7;
   /* Samus con el traje (créditos): el SNES suma el BG3 (un campo azul con rayas, palette_buffer[7]) al BG2: aquí se
      suma ese azul a los colores del BG (índices < 128) */
   uint8 bg3 = (reg_CGWSEL & 2) && (reg_TS & 4) && (reg_CGADSUB & 0x82) == 0x02 && !m7g;
@@ -486,7 +521,7 @@ ED_CODE static void md_ed_body(void) {
   for (uint16 i = 0; i < 64; i++) {
     uint16 c = 0;
     uint8 use = 1;
-    if (m7g && i && i < 16) c = palette_buffer[ed_g->m7->col[i]] & 0x7FFF;
+    if (m7g && i && i < 16) c = palette_buffer[want->m7->col[i]] & 0x7FFF;
     else if (src && src[i] != 0xFF) c = palette_buffer[src[i]] & 0x7FFF;
     else if (!i) c = palette_buffer[0] & 0x7FFF;
     else use = 0;

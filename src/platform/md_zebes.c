@@ -1316,11 +1316,10 @@ static void vcp_vblank(void) {
     for (uint16 n = v0[0]; n; n--) {
       uint16 nt = v[3];
       if (v[0] == qvcp[q][0] && v[1] == qvcp[q][1] && v[2] == qvcp[q][2]) {
+        /* (por DMA, un tile a la vez: con el 68000, los 5 cuadros de la nave encendida, ~44 tiles cada uno, pasaban
+           el vblank a la imagen y la línea 3 se quedaba con los colores del HUD arriba de la nave) */
         const uint16 *t = v + 4;
-        for (; nt; nt--, t += 17) {
-          vdp_set_vram_write(t[0] * 32);
-          for (uint16 w = 1; w <= 16; w++) VDP_DATA = t[w];
-        }
+        for (; nt; nt--, t += 17) vdp_dma_lean(t + 1, t[0] * 32, 16);
         break;
       }
       v += 4 + 17 * nt;

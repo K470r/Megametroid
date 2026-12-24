@@ -1317,3 +1317,42 @@ se sube la nueva (antes, 103 así y 423 sin nada). Que todas sus poses queden pu
 tiene 68 (736-1279) pero las tablas del depósito (`frz_rec`, 80 bytes por lugar en la zona del jefe de 4 KB, y las de
 `cinematic_text_tilemap` + 2048, que llegan a las sumas de las filas en + 2400) no tienen lugar para más de 48.
 Captura: `bebe_rayos/bebe_desaparece_tas.png` en el scratchpad (SNES / antes / después; no se sube).
+
+## La bebé: sus colores en la sala del sidehopper y en la de Mother Brain (2026-12-24)
+
+Edwin: en la sala donde la bebé chupa al sidehopper ($DCB1) la bebé se ve muy bien antes de chupar, pero mientras chupa
+toma los mismos cambios de color que el sidehopper que se seca.
+
+**Causa.** En el SNES el sidehopper vivo usa la paleta 1 de los sprites (palette_buffer 144-159) y la bebé
+(`Shitroid`) la 2 (160-175). Al secarse, `DeadMonsters_Func_5` ($A9:DA08) escribe 145-159 con los 7 pasos de
+$A9:EBCC; la paleta de la bebé no cambia (sólo su latido, 165-168, `Shitroid_HandleNormalPalette`). En la Genesis la sala
+tiene 32 colores de fondo (las dos líneas) y los objetos 10 lugares en la línea 3 para 79 colores (34 fusiones). Cada
+lugar toma su color del índice que lo representa: el lugar 5 tenía el verde claro y el blanco de la bebé (161, 170,
+174) junto con 145 y 153 del sidehopper, iguales al cargar, y lo representaba el 153. Al secarse el sidehopper, ese
+lugar se secaba también y el caparazón de la bebé perdía su verde claro.
+
+**Arreglo** (`mkzobj.SRC_KEEP`): el reparto de colores queda igual (la bebé se ve como antes de chupar, como dijo Edwin);
+el lugar que tiene colores de los dos ya no sigue a un índice del sidehopper sino al de la bebé con más píxeles (161).
+El sidehopper sigue secándose en sus lugares propios (2: 146-152; 3: 154-158 con el verde de la bebé, que no cambia).
+Medido con el TAS (captura SNES / antes / después en cada cuadro, alineada por cuadro de la lógica):
+
+| en pantalla | antes | después |
+|---|---|---|
+| bebé antes de chupar | bien | igual (mismo reparto) |
+| bebé mientras chupa | el caparazón se secaba con el sidehopper (verde oscuro) | queda verde, como en el SNES |
+| sidehopper sano | bien | igual |
+| sidehopper secándose | se secaba en parte (verdoso) | se seca igual; el brillo del lugar 5 queda claro |
+| fondo, puertas, Samus, HUD | | iguales (otras líneas: no cambian) |
+
+Lo que no se pudo: que la bebé tenga sus 15 colores propios. Con 10 lugares para 79 colores sus 15 van en 6 lugares
+(1: núcleo rojo con el latido, 168; 3: verde, 162; 4: 163-164; 5: brillos, 161; 6: 175; 7: 165). Darle más le quita a
+los cadáveres o al sidehopper; probado con momentos para el secado y el latido (`ROOM_PAL_MOMENTS`) y con los dos juegos
+apartados: la bebé perdía el verde del caparazón antes de chupar (43 fusiones en vez de 34). Descartado. Liberar una
+línea pasaría el fondo de 32 colores a 15.
+
+**Mother Brain ($DD58).** Ahí la bebé (`ShitroidInCutscene`, paleta 7: 240-255) va en la línea del jefe
+(`COLOR_PHASES` s1 = paletas 0, 1, 4, 6 y 7): 15 lugares para Mother Brain y la bebé; sólo 245 y 246 (su latido) tienen
+lugar propio y los otros 13 colores salen de los de Mother Brain. La línea de los objetos en la fase 2 tiene 10 lugares
+para 176 colores (66 fusiones). Las cuatro líneas de la CRAM están usadas (sala, Mother Brain, Samus, objetos). Hacerla
+como en la sala del sidehopper (6 lugares) le quitaría 4-6 lugares al cuerpo, la pierna, el cerebro o los caños: no se
+cambió.

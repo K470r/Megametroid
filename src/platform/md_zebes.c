@@ -1316,11 +1316,10 @@ static void vcp_vblank(void) {
     for (uint16 n = v0[0]; n; n--) {
       uint16 nt = v[3];
       if (v[0] == qvcp[q][0] && v[1] == qvcp[q][1] && v[2] == qvcp[q][2]) {
+        /* (por DMA, un tile a la vez: con el 68000, los 5 cuadros de la nave encendida, ~44 tiles cada uno, pasaban
+           el vblank a la imagen y la línea 3 se quedaba con los colores del HUD arriba de la nave) */
         const uint16 *t = v + 4;
-        for (; nt; nt--, t += 17) {
-          vdp_set_vram_write(t[0] * 32);
-          for (uint16 w = 1; w <= 16; w++) VDP_DATA = t[w];
-        }
+        for (; nt; nt--, t += 17) vdp_dma_lean(t + 1, t[0] * 32, 16);
         break;
       }
       v += 4 + 17 * nt;
@@ -1532,12 +1531,18 @@ void zebes_obj_colors(void) {
   if (zobj_srcp_of != zo || zobj_srcp_ph != zobj_ph2) zobj_src_prepare();
   const uint16 **p = zobj_srcp;
   uint16 *o = zobj_col;
-  extern uint8 tint_on;
-  if (!tint_on) {                            /* (lo normal: sin la llamada por color) */
+  extern uint8 tint_on, md_bright_l;
+  if (!tint_on && md_bright_l == 15) {         /* (lo normal: sin la llamada por color) */
     for (uint16 i = 0; i < 15; i++) *o++ = kCram555[**p++ & 0x7FFF];
     return;
   }
-  for (uint16 i = 0; i < 15; i++) *o++ = md_tint_cram(**p++);
+  /* (con el fundido del despegue, GameState_38: ya con el brillo, no después; la interrupción de la línea 31 los
+     lee en medio de la lógica) */
+  uint16 md_bright_cram(uint16 c);
+  for (uint16 i = 0; i < 15; i++) {
+    uint16 c = md_tint_cram(**p++);
+    *o++ = md_bright_l == 15 ? c : md_bright_cram(c);
+  }
 }
 
 void md_put_recs(const uint16 *r, int16 x, int16 y);

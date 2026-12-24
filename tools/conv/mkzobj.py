@@ -2037,12 +2037,20 @@ def build(rom_path, log_paths, states, frozen=None):
                         nf += 1
                 # la explosión por contacto que no entró (OPT_KEYS): del juego común, con los colores de la sala
                 # (zebes_obj_draw la sube al depósito como un congelado)
+                # (en los estados cuyas copias de tiles no se hacen al cargar, ROOM_VRAM_OPS_NOLOAD, lo que va al juego
+                # común se dibuja después de las copias: con la VRAM ya copiada. El polvo del despegue, stru_86A379
+                # $86:A379, usa tiles de 0x160-0x1FF, que GunshipTop_17 $A2:ABC7 sube de $94:C800 antes de que
+                # GunshipTop_18 $A2:AC1B lo largue; con la VRAM de la carga salían trozos de la nave con otros colores)
+                vram_ep = None
+                if rk in ROOM_VRAM_OPS_NOLOAD:
+                    vram_ep = state_vram(rom, ts, tuple(vc) + tuple((2 * dst_, rom.bytes(src_, size_))
+                                                                    for (src_, size_, dst_) in ROOM_VRAM_OPS[rk]))
                 for x in sorted(opt_common):
                     pk = zkey(x)
                     if pk in have:
                         continue
                     vram = vram or state_vram(rom, ts, vc)
-                    j = common_entry(rom, vram, mkmd.key_pieces(rom, ("eproj", x[1], x[2])), d["obj_color"], frozen)
+                    j = common_entry(rom, vram_ep or vram, mkmd.key_pieces(rom, ("eproj", x[1], x[2])), d["obj_color"], frozen)
                     if j is not None:
                         assert j < 0x8000
                         d["keys"].append(pk + (FROZEN_REF | j,))

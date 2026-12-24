@@ -2104,6 +2104,7 @@ static const uint16 *beam_find(uint16 sm) {
    se corren, y con ellas los tiempos) */
 void DrawSpriteObjects(void);
 void DrawLowPriorityEprojs(void);
+static uint8 beam_ph;                /* (beam_put, más abajo) */
 static uint8 boss_need, proj_end;   /* lo que usó el jefe en el cuadro anterior; dónde terminaron los disparos */
 NT_LATE __attribute__((optimize("Os"))) static void boss_cap(uint16 mask, uint8 more) {   /* (solo con boss_id: fuera de los jefes, una comparación) */
   if (boss_id >= 16 || !((mask >> boss_id) & 1)) return;   /* (2, 5, 9 y 10 solo en Zebes) */
@@ -2127,19 +2128,37 @@ NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawPlayerExplosions2(void) 
 /* (md_main.c, en lugar de md_publish) lo que vino después de los disparos (el jefe, los demás enemigos, los proyectiles
    de arriba) más 4 de margen; si la lista se llenó, quizá faltó algo del jefe: 4 más en el cuadro siguiente */
 NT_LATE __attribute__((optimize("Os"))) void md_cap_publish(void) {
+  beam_ph ^= 1;
   if (boss_id) {
     if (nspr >= MAX_SPR) { if (boss_need < 48) boss_need += 4; }
-    else boss_need = (uint8)(nspr - proj_end + 4);
+    /* (con el hiperrayo, la pelea final: el jefe varía poco de un cuadro a otro y los 3 de margen eran los que le
+       faltaban al rayo, que salía cortado) */
+    else boss_need = (uint8)(nspr - proj_end + (boss_id == 10 && hyper_beam_flag ? 1 : 4));
   }
   md_publish();
 }
 
 /* un spritemap de $93 (proyectiles de Samus y el destello de la carga, DrawBeamGrappleSpritemap $81:8A37) */
+/* el hiperrayo en la pelea final (boss_cap): si sus piezas no entran todas en la lista, un cuadro sí y otro no van
+   al revés, así las que faltan no son siempre las mismas: el rayo parpadea en lugar de salir cortado (el SNES tiene
+   128 sprites; con 64, la diagonal de 10 piezas no entra con Mother Brain entera en pantalla) */
+NT_LATE __attribute__((noinline, optimize("Os"))) static void beam_put(const uint16 *r, int16 x, int16 y) {
+  uint16 n = r[0];
+  if (beam_ph && boss_id == 10 && hyper_beam_flag && sp_ptr + n > spr_end) {
+    uint16 one[9] = { 1, r[1], r[2], r[3], r[4] };    /* (de a una pieza, de la última a la primera) */
+    for (uint16 i = n; i--; ) {
+      for (uint16 j = 0; j < 4; j++) one[5 + j] = r[5 + 4 * i + j];
+      md_put_recs(one, x, y);
+    }
+    return;
+  }
+  md_put_recs(r, x, y);
+}
 void DrawGrappleOrProjectileSpritemap(uint16 sm, uint16 x, uint16 y) {  // 0x818A5F
   if (intro_on) { it_draw(INTRO_KIND_PROJ, sm, 0, (int16)x, (int16)y); return; }
   if (md_zebes) {
     const uint16 *r = beam_find(sm);
-    if (r) { md_put_recs(r, (int16)x, (int16)y); return; }
+    if (r) { beam_put(r, (int16)x, (int16)y); return; }
     /* misiles, bombas y explosiones con los colores de la sala (mkzobj.py: clave sm, 0, 0xC000) */
     if (zebes_obj_draw(sm, 0, 0xC000, (int16)x, (int16)y)) return;
   }

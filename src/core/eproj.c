@@ -30,6 +30,7 @@ uint16 eproj_spawn_r22;                                                   /* R22
 Rect16U eproj_spawn_rect;               /* eproj_spawn_pt del decomp (R18/R20) */
 
 static void CallEprojInit(uint16 f, uint16 j);
+void zebes_ep_spawned(uint16 i);
 
 static void SpawnEprojInner(uint16 j, uint16 gfx_idx) {  // 0x868027
   uint16 v3 = 34;
@@ -41,6 +42,7 @@ static void SpawnEprojInner(uint16 j, uint16 gfx_idx) {  // 0x868027
   int v4 = v3 >> 1;
   eproj_gfx_idx[v4] = gfx_idx;
   eproj_id[v4] = j;
+  zebes_ep_spawned(v4);   /* (md_zebes.c: sin el respaldo del proyectil anterior de ese lugar) */
   /* EprojDef ($86): init, pre_instr, instr_list, radius, properties, hit_list, shot_list */
   eproj_pre_instr[v4] = B86W(j + 2);
   eproj_instr_list_ptr[v4] = B86W(j + 4);

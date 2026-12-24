@@ -182,6 +182,12 @@ void md_boss_flash(void) {}
 uint8_t zebes_obj_draw_fb(uint16_t sm, uint16_t pal, uint16_t tiles, int16_t x, int16_t y) {
   DrawEnemySpritemap(0xA9, sm, (uint16_t)x, (uint16_t)y, pal, tiles); return 1;
 }
+/* el respaldo propio del cuello de Mother Brain y de los proyectiles (md_zebes.c): en el PC no hay */
+uint32_t zebes_fb_own(uint8_t k) { (void)k; return 0; }
+void zebes_fb_back(uint32_t r, uint8_t part) { (void)r; (void)part; }
+uint8_t fbc_part;
+uint8_t md_mb_pal7;                             /* (la cabeza con la paleta 7 al morir: md_engine.c) */
+void zebes_ep_spawned(uint16_t i) { (void)i; }
 /* lugar para el jefe en la lista de sprites (md_engine.c): aquí, los originales */
 void DrawSpriteObjects(void); void DrawLowPriorityEprojs(void);
 void md_cap_DrawSpriteObjects(void) { DrawSpriteObjects(); }

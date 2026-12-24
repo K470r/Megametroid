@@ -523,10 +523,15 @@ void title_run(void)
            se carga nada más: el relleno (4 KB) y las cargas no caben juntos en el vblank y se perdían cuadros. */
         u16 hide = !shown && *(const u16 *) (ttl_spr_sets + g_title_spr_set_off[f->sprset]);
         s16 clr = -1;
+        /* (solo las tomas, 0-3, ocupan las 64 columnas; los tamaños, 4 en adelante, tienen las 32-63 vacías y se cargan
+           bajo los textos sin verse: con START en la intro el laboratorio del título se carga con el logo encima, y
+           con la regla para todas no terminaba nunca y el título quedaba sin el fondo) */
+        u16 shot_job = job.scene >= 0 && job.scene <= 3;
         if (hide)
             for (u16 b = 0; b < 2 && clr < 0; b++)
-                if (resident[b] != -2 || (job.scene >= 0 && job.bank == b && job.phase == 1 && job.done)) clr = b;
-        if (job.scene >= 0 && clr < 0 && !(hide && job.phase == 1)) prep_job(cur);
+                if ((resident[b] != -2 && resident[b] <= 3) ||
+                    (shot_job && job.bank == b && job.phase == 1 && job.done)) clr = b;
+        if (job.scene >= 0 && clr < 0 && !(hide && job.phase == 1 && shot_job)) prep_job(cur);
 
         /* Espera propia del vblank: SYS_doVBlankProcess() lee los mandos y vacía su cola dentro del
            vblank y se come ~10 líneas; así las transferencias empiezan en la línea 224. */

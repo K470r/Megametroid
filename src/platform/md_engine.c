@@ -1953,7 +1953,40 @@ __asm__(
   "    bra 4b\n");
 void md_draw_eprojs_asm(uint16 prio, uint16 bx, uint16 by);
 void map_page_ext(uint8 p);
+void md_draw_eprojs_body(uint16 prio, uint16 bx, uint16 by);
+/* Mother Brain muere con el hiperrayo: hasta 12 explosiones (CB13, 4 sprites cada una) en la pasada de los
+   proyectiles de arriba. El SNES tiene 128 sprites; en la Genesis (64) al rayo le quedaban 10-20 y salía a trozos
+   (en la huida, sin explosiones, entero). Como en los juegos de la Genesis, parpadean: en cada cuadro se dibuja la
+   mitad (las pares o las impares, alternando). Solo el dibujo: las que no tocan llevan el bit de la otra pasada
+   (0x1000) mientras se dibuja y después vuelven como estaban. on: 1 marca, 0 restaura. */
+NT_LATE __attribute__((noinline, optimize("Os"))) static uint8 ep_flicker(uint8 on) {
+  static uint8 ph;
+  static uint32 marked;
+  if (!on) {
+    for (uint16 i = 0; i < 18; i++) if (marked & (1UL << i)) eproj_properties[i] &= ~0x1000;
+    marked = 0;
+    return 0;
+  }
+  if (boss_id != 10 || !hyper_beam_flag) return 0;
+  uint16 n = 0;
+  for (uint16 i = 0; i < 18; i++) if (eproj_id[i] && !(eproj_properties[i] & 0x1000)) n++;
+  if (n < 6) return 0;
+  ph ^= 1;
+  for (uint16 i = 0, k = 0; i < 18; i++)
+    if (eproj_id[i] && !(eproj_properties[i] & 0x1000) && ((k++ ^ ph) & 1)) {
+      eproj_properties[i] |= 0x1000; marked |= 1UL << i;
+    }
+  return 1;
+}
 void md_draw_eprojs(uint16 prio, uint16 bx, uint16 by) {
+  if (!prio && boss_id == 10 && ep_flicker(1)) {
+    md_draw_eprojs_body(prio, bx, by);
+    ep_flicker(0);
+    return;
+  }
+  md_draw_eprojs_body(prio, bx, by);
+}
+NT_LATE __attribute__((noinline, optimize("Os"))) void md_draw_eprojs_body(uint16 prio, uint16 bx, uint16 by) {
   uint8 zp = md_zebes ? zebes_obj_page() : 0xFF;
   if (zp == 0xFF) { ep_zebes = 0; md_draw_eprojs_asm(prio, bx, by); return; }
   extern uint8 md_cur_page;

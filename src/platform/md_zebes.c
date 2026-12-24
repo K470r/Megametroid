@@ -1531,8 +1531,8 @@ void zebes_obj_colors(void) {
   if (zobj_srcp_of != zo || zobj_srcp_ph != zobj_ph2) zobj_src_prepare();
   const uint16 **p = zobj_srcp;
   uint16 *o = zobj_col;
-  extern uint8 tint_on, md_bright;
-  if (!tint_on && md_bright == 15) {         /* (lo normal: sin la llamada por color) */
+  extern uint8 tint_on, md_bright_l;
+  if (!tint_on && md_bright_l == 15) {         /* (lo normal: sin la llamada por color) */
     for (uint16 i = 0; i < 15; i++) *o++ = kCram555[**p++ & 0x7FFF];
     return;
   }
@@ -1541,7 +1541,7 @@ void zebes_obj_colors(void) {
   uint16 md_bright_cram(uint16 c);
   for (uint16 i = 0; i < 15; i++) {
     uint16 c = md_tint_cram(**p++);
-    *o++ = md_bright == 15 ? c : md_bright_cram(c);
+    *o++ = md_bright_l == 15 ? c : md_bright_cram(c);
   }
 }
 

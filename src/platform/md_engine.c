@@ -153,7 +153,8 @@ static uint8 rot_hf;
 #define rot_h_dg_clear() (rot_hf &= ~RH_DG)
 static uint16 rot_v[16 * 2];                   /* scroll vertical por columna de 16 píxeles: A y B */
 /* brillo (INIDISP del SNES) al final de la huida: la Genesis escala los colores */
-uint8 md_bright = 15;                          /* (md_zebes.c: la línea 3 con el brillo) */
+static uint8 md_bright = 15;
+uint8 md_bright_l = 15;                        /* el brillo del cuadro que se arma (md_zebes.c: la línea 3) */
 static uint8 md_bright_shown = 15;
 static uint16 cram_out[64];
 static uint8 cram_out_ok;                       /* cram_out ya tiene los colores de ahora con el brillo de ahora */
@@ -3312,7 +3313,7 @@ static const uint8 kBright[16][8] = {   /* (v * brillo + 7) / 15 (sin divisiones
   { 0, 1, 2, 3, 4, 5, 6, 7 },
   { 0, 1, 2, 3, 4, 5, 6, 7 } };
 NT_LATE __attribute__((noinline, optimize("Os"))) uint16 md_bright_cram(uint16 c) {   /* md_zebes.c: un color con el brillo */
-  const uint8 *bt = kBright[md_bright & 15];
+  const uint8 *bt = kBright[md_bright_l & 15];
   return (uint16)(bt[(c >> 1) & 7] << 1 | bt[(c >> 5) & 7] << 5 | bt[(c >> 9) & 7] << 9);
 }
 static void cram_bright(void) {
@@ -3583,13 +3584,11 @@ void md_post(void) {
   }
   /* brillo: al final de Ceres, en las cinemáticas, en el fin de juego y al despegar de Zebes (GameState_38 $82:84BD:
      HandleFadeOut hasta INIDISP 0x80, y el primer cuadro del 39, aún en negro); en el resto el juego no usa INIDISP
-     para fundir. (Antes de los colores de la línea 3 de Zebes: zebes_obj_colors los arma ya con el brillo) */
-  {
-    uint8 b = 15;
-    if ((game_state >= 32 && game_state <= 39) || game_state == 25 || game_state == 26 || game_state == 6)
-      b = (reg_INIDISP & 0x80) ? 0 : (reg_INIDISP & 0xF);
-    if (b != md_bright) { md_bright = b; cram_dirty = 1; }
-  }
+     para fundir. Aquí el de este cuadro para los colores de la línea 3 de Zebes (zebes_obj_colors los arma ya con el
+     brillo); md_bright cambia más abajo, junto a cram_out (el vblank puede caer en medio) */
+  md_bright_l = 15;
+  if ((game_state >= 32 && game_state <= 39) || game_state == 25 || game_state == 26 || game_state == 6)
+    md_bright_l = (reg_INIDISP & 0x80) ? 0 : (reg_INIDISP & 0xF);
   if (md_zebes) { zebes_obj_colors(); boss_flash_post(); md_cone_color(); ff_dark(); }
   if (md_zebes && (fx_type == 2 || fx_type == 4 || fx_type == 6 || fx_type == 0x26 || (uint8)fx_layer_blending_config_c == 0x2C))
     lq_prepare();
@@ -3732,6 +3731,7 @@ void md_post(void) {
       vv += (int32)C * 16;
     }
   }
+  if (md_bright_l != md_bright) { md_bright = md_bright_l; cram_dirty = 1; }
   /* huida: en el SNES el haze rojo (Ridley ya se fue) suma un degradado de rojo a todo con el color math (de 0 arriba
      a 15/31 abajo). La Genesis no puede cambiar todos los colores línea a línea: suma un rojo fijo (el del medio de
      la pantalla) a los colores de la sala y de los sprites, menos el HUD; el degradado queda en el color de fondo. */

@@ -1279,9 +1279,41 @@ y súper misiles.
 
 ### Pendiente
 
-- **La bebé no se ve** en unos 480 cuadros de lógica de la pelea del TAS (hasta 14 seguidos): sus claves (2697-2704,
-  13 lugares cada una, alternando paletas) se pisan entre sí. El SNES la muestra.
 - **La pieza 7 del cuerpo (A8A6)** faltó 55 cuadros en la pelea a mano: se la saca en una pasada con `keep=0`
   (`frz_is_fb` protege solo las de 48 tiles o más).
 - Con el cuerpo, el cuello y la cabeza juntos hay líneas con hasta 19 sprites: se pierden piezas del jefe (no del
   rayo, que va antes en la lista).
+
+## Mother Brain: la bebé desaparecía a ratos (2026-12-24)
+
+Visto por Edwin en el MiSTer (beta_096): la bebé se va un rato, sobre todo cuando está encima de Samus y Mother Brain
+le dispara. Medido con un registro de depuración en `zebes_obj_draw_slow` (cada dibujo del enemigo 3, la bebé: la
+clave, por qué `frz_get` no dio tiles, el respaldo y el depósito entero; no queda en el código).
+
+**Por qué.** La sala de Mother Brain tiene 48 lugares de 8 tiles en el depósito por cuadro; el cuerpo usa unos 25-30 y
+la bebé tiene 8 claves (2697-2704: poses y el destello) de 6 a 13 lugares. No caben todas: cada pose nueva se sube
+otra vez (104 tiles no entran en la subida inmediata, `FRZ_IMM_MAX` 40) y mientras tanto se dibuja el respaldo
+(`frz_fb`, la última clave que el enemigo dibujó). Dos fallas:
+
+1. **El respaldo era una clave vieja.** El ensamblador de `zebes_obj_draw` dibuja lo que ya tiene su lugar sin pasar
+   por el camino lento, y solo el camino lento ponía el respaldo: quedaba la pose de hacía cientos de cuadros, que ya
+   no estaba en el depósito, y no se dibujaba nada. Además `frz_is_fb` protegía esa clave vieja y no la pose de
+   verdad. Ahora el ensamblador salta al terminar a `zebes_fb_note`, que pone el respaldo con la clave dibujada.
+2. **La pose nueva pisaba la del respaldo.** Con el destello (`ShitroidInCutscene_Flashing`: la paleta 0 un cuadro sí
+   y otro no) la bebé alterna dos claves; la del respaldo se dibujó hace 2 cuadros y la pasada que guarda solo lo del
+   cuadro anterior (keep 1) la soltaba. Ahora esa pasada tampoco pisa los respaldos (solo mira los de los últimos
+   `FRZ_KEEP` cuadros, por el costo), y `FRZ_FB_KEEP` baja de 48 a `FRZ_IMM_MAX + 1` = 41 tiles: las poses de 41-48
+   tiles (6 lugares) también son grandes (no se suben en el mismo cuadro).
+
+Cuadros de lógica sin la bebé (claves 2697-2704 dibujadas sin nada), con la misma ROM TAS antes y después:
+
+| prueba | antes | después |
+|---|---|---|
+| TAS, cuadros 244000-260000 (la pelea entera) | 423 (hasta 12 seguidos) | 5 (hasta 3, al volver a entrar en pantalla) |
+| desde `bebe.state` con el pad suelto, 7000 cuadros (la bebé chupa, cura a Samus encima de ella y Mother Brain le dispara el arco iris; la situación de Edwin) | 454 (hasta 9) | 0 |
+
+Lo que queda: en unos 330 cuadros de lógica de la pelea (TAS) la bebé se ve 1-2 cuadros con la pose anterior mientras
+se sube la nueva (antes, 103 así y 423 sin nada). Que todas sus poses queden puestas pide unos 70 lugares; la VRAM
+tiene 68 (736-1279) pero las tablas del depósito (`frz_rec`, 80 bytes por lugar en la zona del jefe de 4 KB, y las de
+`cinematic_text_tilemap` + 2048, que llegan a las sumas de las filas en + 2400) no tienen lugar para más de 48.
+Captura: `bebe_rayos/bebe_desaparece_tas.png` en el scratchpad (SNES / antes / después; no se sube).

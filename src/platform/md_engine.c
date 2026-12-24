@@ -2105,8 +2105,15 @@ void DrawProjectileSpritemap(uint16 k, uint16 x, uint16 y) {  // 0x818A4B
    UpdateBeamTilesAndPalette ($90:AC8D: kBeamTilePtrs -> VRAM $6300), aquí ya convertidos (kBeamTiles); sus colores
    son los 9-13 de la línea 3 (palette_buffer[225-229]). */
 static const uint8 *beam_dma, *beam_dmal;
+static uint8 hyper_vram;
 void BeamTiles(uint16 combo) {
   if (combo < BEAM_COMBOS) beam_dmal = kBeamTiles + combo * 256;
+  hyper_vram = 0;                                 /* (beam_put: las copias del hiperrayo, con la subida) */
+}
+NT_LATE __attribute__((noinline, optimize("Os"))) static void hyper_upload(const uint8 *t) {
+  if (t == kBeamTiles + HYPER_COMBO * 256 && room_ptr == 0xDD58) {
+    vdp_dma_vram(kHyperTiles, HYPER_TILE * 32, HYPER_TILES * 16); hyper_vram = 1;
+  }
 }
 static const uint16 *beam_find(uint16 sm) {
   int lo = 0, hi = BEAM_KEYS - 1;
@@ -2132,14 +2139,31 @@ void DrawSpriteObjects(void);
 void DrawLowPriorityEprojs(void);
 static uint8 beam_ph;                /* (beam_put, más abajo) */
 static uint8 boss_need, proj_end;   /* lo que usó el jefe en el cuadro anterior; dónde terminaron los disparos */
+/* el hiperrayo en la pelea final: los sprites que pidieron sus disparos en el cuadro anterior (beam_put). Antes de
+   Samus van los objetos de sprite (el destello del cañón al disparar: 10 sprites de 8x8) y los proyectiles de abajo
+   (la baba de Mother Brain); con Samus (13) y lo del jefe (34) llenaban los 64 y el rayo, que va después de Samus,
+   no salía nada en 1 de cada 3 cuadros disparando. Con el hiperrayo esos lugares quedan para el rayo: pierde
+   sprites el destello, que dura unos cuadros, y no el disparo */
+static uint8 hyper_want, hyper_acc;
 NT_LATE __attribute__((optimize("Os"))) static void boss_cap(uint16 mask, uint8 more) {   /* (solo con boss_id: fuera de los jefes, una comparación) */
   if (boss_id >= 16 || !((mask >> boss_id) & 1)) return;   /* (2, 5, 9 y 10 solo en Zebes) */
   GenSpr *lim = spr + MAX_SPR - (boss_need ? boss_need : 40) - more;
   spr_end = sp_ptr > lim ? sp_ptr : lim;
 }
 NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawSpriteObjects(void) {
-  if (boss_id) boss_cap(0x0424, 12);
+  if (boss_id) boss_cap(0x0424, 12 + (boss_id == 10 && hyper_beam_flag ? hyper_want : 0));
   DrawSpriteObjects();
+}
+/* el destello del cañón (HandleChargingBeamGfxAudio, antes de Samus): con el hiperrayo, hasta donde deja lugar a
+   Samus (13) y a los disparos del cuadro anterior (hyper_want); después, como siempre */
+void HandleChargingBeamGfxAudio(void);
+NT_LATE __attribute__((optimize("Os"))) void md_cap_HandleChargingBeamGfxAudio(void) {
+  if (boss_id == 10 && hyper_beam_flag) {
+    GenSpr *lim = spr + MAX_SPR - boss_need - hyper_want - 13;
+    spr_end = sp_ptr > lim ? sp_ptr : lim;
+  }
+  HandleChargingBeamGfxAudio();
+  spr_end = spr + MAX_SPR;
 }
 NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawLowPriorityEprojs(void) {
   DrawLowPriorityEprojs();
@@ -2155,6 +2179,7 @@ NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawPlayerExplosions2(void) 
    de arriba) más 4 de margen; si la lista se llenó, quizá faltó algo del jefe: 4 más en el cuadro siguiente */
 NT_LATE __attribute__((optimize("Os"))) void md_cap_publish(void) {
   beam_ph ^= 1;
+  hyper_want = hyper_acc; hyper_acc = 0;
   if (boss_id) {
     if (nspr >= MAX_SPR) { if (boss_need < 48) boss_need += 4; }
     /* (con el hiperrayo, la pelea final: el jefe varía poco de un cuadro a otro y los 3 de margen eran los que le
@@ -2168,7 +2193,25 @@ NT_LATE __attribute__((optimize("Os"))) void md_cap_publish(void) {
 /* el hiperrayo en la pelea final (boss_cap): si sus piezas no entran todas en la lista, un cuadro sí y otro no van
    al revés, así las que faltan no son siempre las mismas: el rayo parpadea en lugar de salir cortado (el SNES tiene
    128 sprites; con 64, la diagonal de 10 piezas no entra con Mother Brain entera en pantalla) */
-NT_LATE __attribute__((noinline, optimize("Os"))) static void beam_put(const uint16 *r, int16 x, int16 y) {
+/* el hiperrayo con sus copias de tiles (mkmd.HYPER_BLOCKS: en la sala de Mother Brain, desde HYPER_TILE): cada
+   tramo recto o en escalera del disparo es un solo sprite grande, volteado entero para las otras direcciones. Con las
+   piezas de 8x8 un disparo en diagonal eran 5-10 sprites y con Mother Brain no entraban en los 64; así son 2-3.
+   hyper_vram: las copias están en la VRAM (las sube el vblank con los tiles del rayo, mientras sea el de la
+   combinación del hiperrayo en esa sala; cualquier otra subida del rayo las da por perdidas) */
+NT_LATE __attribute__((noinline, optimize("Os"))) static const uint16 *hyper_find(uint16 sm) {
+  int lo = 0, hi = HYPER_KEYS - 1;
+  while (lo <= hi) {
+    int m = (lo + hi) >> 1;
+    if (kHyperKeySm[m] == sm) return kBeamRecs + kHyperKeyRec[m];
+    if (kHyperKeySm[m] < sm) lo = m + 1; else hi = m - 1;
+  }
+  return 0;
+}
+NT_LATE __attribute__((noinline, optimize("Os"))) static void beam_put(uint16 sm, const uint16 *r, int16 x, int16 y) {
+  if (boss_id == 10 && hyper_beam_flag) {
+    if (hyper_vram) { const uint16 *h = hyper_find(sm); if (h) r = h; }
+    if (hyper_acc < 24) hyper_acc += (uint8)r[0];   /* (md_cap_HandleChargingBeamGfxAudio, el cuadro siguiente) */
+  }
   uint16 n = r[0];
   if (beam_ph && boss_id == 10 && hyper_beam_flag && sp_ptr + n > spr_end) {
     uint16 one[9] = { 1, r[1], r[2], r[3], r[4] };    /* (de a una pieza, de la última a la primera) */
@@ -2184,7 +2227,7 @@ void DrawGrappleOrProjectileSpritemap(uint16 sm, uint16 x, uint16 y) {  // 0x818
   if (intro_on) { it_draw(INTRO_KIND_PROJ, sm, 0, (int16)x, (int16)y); return; }
   if (md_zebes) {
     const uint16 *r = beam_find(sm);
-    if (r) { beam_put(r, (int16)x, (int16)y); return; }
+    if (r) { beam_put(sm, r, (int16)x, (int16)y); return; }
     /* misiles, bombas y explosiones con los colores de la sala (mkzobj.py: clave sm, 0, 0xC000) */
     if (zebes_obj_draw(sm, 0, 0xC000, (int16)x, (int16)y)) return;
   }
@@ -3848,17 +3891,10 @@ void md_vblank(uint16_t late) {
   if (nspr_shown > n) vdp_fill_vram(MD_VRAM_SPRITES + n * 8, 0, (nspr_shown - n) * 4);
   nspr_shown = n;
   if (c) vdp_dma_vram(md_cone_sat(md_spr_bank(so)), MD_VRAM_SPRITES + (MAX_SPR - c) * 8, c * 4);
-  { void zebes_frz_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_frz_vblank(); }   /* (md_zebes.c) */
-  { void zebes_corpse_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_corpse_vblank(); }   /* (cadáveres) */
-  VBS(2);
-  for (uint16 k = 0; k < MB_PER; k++)
-    if (mb_dma_n[k]) { vdp_dma_vram(mb_buf + k * 256, mb_dma_dst[k], mb_dma_n[k]); mb_dma_n[k] = 0; }
-  if (!mb_shown) md_cone_vblank();
-  /* tiles dinámicos de Ridley */
-  for (uint16 i = 0; i < dyn_n; i++)
-    vdp_dma_vram(kDynTiles + dyn_q[i]->off, dyn_q[i]->tile * 32, 64);
-  dyn_n = 0;
-  /* tiles de Samus */
+  /* tiles de Samus: antes que los de los enemigos de Zebes (frz_vblank, que mide lo que queda y deja para el cuadro
+     siguiente lo que no entra, y tiene respaldo) y los del cuerpo de Mother Brain. Iban después: en la pelea final el
+     vblank se acababa antes en 1 de cada 25 cuadros y Samus se dibujaba con la pose nueva sobre los tiles de la vieja
+     (piernas y brazos sueltos junto al torso) */
   if (vb_lines_left() >= 14) {                 /* si la huida se llevó el vblank, los de Samus esperan al siguiente */
     /* los que ya están en la VRAM no se vuelven a copiar (el SNES los copia cada cuadro; aquí la DMA para al 68000) */
     if (samus_dma_src[0] && (samus_dma_src[0] != samus_vram_src[0] || samus_dma_tiles[0] != samus_vram_n[0])) {
@@ -3875,10 +3911,21 @@ void md_vblank(uint16_t late) {
     samus_dma_src[0] = samus_dma_src[1] = 0;
     if (intro_on || cine_stage) samus_vram_src[0] = samus_vram_src[1] = 0;   /* ahí se usa la VRAM para otras cosas */
   }
+  { void zebes_frz_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_frz_vblank(); }   /* (md_zebes.c) */
+  { void zebes_corpse_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_corpse_vblank(); }   /* (cadáveres) */
+  VBS(2);
+  for (uint16 k = 0; k < MB_PER; k++)
+    if (mb_dma_n[k]) { vdp_dma_vram(mb_buf + k * 256, mb_dma_dst[k], mb_dma_n[k]); mb_dma_n[k] = 0; }
+  if (!mb_shown) md_cone_vblank();
+  /* tiles dinámicos de Ridley */
+  for (uint16 i = 0; i < dyn_n; i++)
+    vdp_dma_vram(kDynTiles + dyn_q[i]->off, dyn_q[i]->tile * 32, 64);
+  dyn_n = 0;
   if (arm_dma) { vdp_dma_vram(arm_dma, ARM_TILE * 32, 16); arm_dma = 0; }
   if (gr_dirty) { vdp_dma_vram(&gr_tiles[0][0], GRAPPLE_TILE * 32, 80); gr_dirty = 0; }
   if (beam_dma) {                    /* (y los 6 de la explosión del rayo, fijos: mkmd.beam_common) */
-    vdp_dma_vram(beam_dma, BEAM_TILE * 32, 128); vdp_dma_vram(kBeamExplTiles, BEAM_EXPL_TILE * 32, 96); beam_dma = 0;
+    vdp_dma_vram(beam_dma, BEAM_TILE * 32, 128); vdp_dma_vram(kBeamExplTiles, BEAM_EXPL_TILE * 32, 96);
+    hyper_upload(beam_dma); beam_dma = 0;
   }
   if (intro_on) {
     intro_vblank();

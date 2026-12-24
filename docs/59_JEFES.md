@@ -1181,18 +1181,107 @@ Visto al jugarlo en el MiSTer (CRT):
   (7 spritemaps por cuadro) tiene 8 piezas con respaldo, en los lugares de los enemigos 24-27. Rendimiento: unos 100
   cuadros más de espera en la pelea entera (dibuja lo que antes faltaba); el resto del juego igual (±30, ruido).
 
-### Pendiente: el hiperrayo en la pelea sale cortado
+### El hiperrayo en la pelea salía cortado (resuelto, 2026-12-24)
 
-Mejoró (2026-12-23: `boss_need` deja 1 de margen con el hiperrayo y `beam_put` alterna el orden de las piezas cada
-cuadro), pero no está bien. Medido en 96 cuadros disparando en diagonal: 364 piezas dibujadas antes, 511 ahora; en
-horizontal casi siempre las 7. Con dos disparos en el aire todavía se corta.
+Antes (2026-12-23) `boss_need` dejaba 1 de margen con el hiperrayo y `beam_put` alternaba el orden de las piezas
+cada cuadro; seguía cortado, sobre todo en diagonal. Medido primero qué límite se rompía (`tools/tas/mb_pruebas.py
+disparos`, abajo): **la lista entera de 64 sprites, no las líneas.** En ninguna ráfaga se perdió una pieza del rayo
+por pasar de 16 sprites o 256 píxeles en una línea; la lista llegaba a 63-64 en 1 de cada 3 cuadros disparando. El
+rayo va después de Samus y antes del jefe: lo que llenaba la lista era lo de antes de Samus, el destello del cañón
+(`HandleChargingBeamGfxAudio`: con el hiperrayo, 10 sprites de 8x8 que duran unos cuadros) y los objetos de sprite.
 
-Por qué: el hiperrayo son hasta 10 piezas de 8x8 por disparo (tiles 0x30-0x37 con volteos) y Mother Brain con su
-cuerpo, el cuello, la cabeza, los anillos y las explosiones llena los 80 sprites de la Genesis (64 para el jefe más lo
-demás, `boss_cap`). `mkmd.beam_merge` no puede juntar las piezas del hiperrayo en sprites más grandes porque las
-seguidas usan el mismo tile volteado, y un sprite grande de la Genesis necesita tiles distintos seguidos en la VRAM.
+Arreglos (los tres solo en la sala de Mother Brain con `hyper_beam_flag`):
 
-Idea para arreglarlo: copiar en la VRAM los tiles de las piezas seguidas (volteadas y en orden) para que una fila del
-rayo sea un sprite de 4x1 o 2x2: con 3-4 sprites por disparo en vez de 10 entra todo. Hay lugar libre en la VRAM:
-0xEBC0-0xEBFF (2 tiles) y 0xEF80-0xEFFF (4 tiles); haría falta más (o usar los del rayo normal, que con el hiperrayo
-no se dibuja).
+1. **Copias de tiles para sprites grandes, volteados enteros** (idea de Edwin: voltear para usar la mitad).
+   `mkmd.HYPER_BLOCKS` arma desde los 8 tiles de la combinación 9 (equipada por
+   `SomeMotherBrainScripts_3_EnableHyperBeam`) 6 bloques en orden de columnas: 4x1 (tile 0, recto), 4x1 (tile 4),
+   1x4 (tile 3, vertical), 1x4 (tile 7), 3x2 (escalera de la diagonal A: pares 1,2) y 3x3 (diagonal B: 6 arriba,
+   5 y 5 volteado). `hyper_merge` cambia cada spritemap del hiperrayo por esos bloques (o partes de ellos) con el
+   volteo H/V del sprite entero para las otras direcciones; lo que no entra, como antes (`beam_merge`). Tiles en la
+   VRAM: **31 con volteo** (recto 8, vertical 8, diagonal A 6, diagonal B 9); sin volteo de sprite entero harían
+   falta unos 80 (16, 16, 12, 36). Van en 1815-1845 (plano Window, filas 5-31, libres en esa sala; el rayo arco
+   iris usa 1802-1814). Sprites por spritemap: recto 7 → 2, vertical 7 → 2, diagonal A 5 → 3, diagonal B 10 → 2.
+   Las sube el vblank con los tiles del rayo (`hyper_upload`, md_engine.c) y `beam_put` usa las claves
+   `kHyperKeySm`/`kHyperKeyRec` solo con `hyper_vram`. **Cambia el convertidor: hace falta `make full`.**
+2. **El destello deja lugar al rayo.** `md_cap_HandleChargingBeamGfxAudio` (llamado desde
+   `DrawSamusAndProjectiles`) y `md_cap_DrawSpriteObjects` reservan para Samus (13) y para los sprites que pidió el
+   rayo en el cuadro anterior (`hyper_want`, contado en `beam_put`): pierde sprites el destello y no el disparo.
+3. **Los tiles de Samus antes que los de los enemigos en el vblank.** Iban después de `frz_vblank` y de los del
+   cuerpo de Mother Brain y, si quedaban menos de 14 líneas, esperaban al cuadro siguiente: Samus se dibujaba con la
+   pose nueva sobre los tiles de la vieja (piernas y brazos sueltos junto al torso). En el TAS: 1353 cuadros así en
+   todo el juego, unos 600 en la pelea final (1 de cada 25); ahora 18 (todos antes de Zebes). `frz_vblank` mide lo
+   que queda y deja para el cuadro siguiente lo que no entra (con respaldo), así que esperar le toca a él.
+
+Piezas de 8x8 del rayo dibujadas en la pantalla, contra las que dibuja el SNES con los mismos disparos (spritemaps
+de $93 en pantalla, leídos de la ROM del SNES con las posiciones de la RAM; mismo cuadro, con el retraso de la tabla
+de sprites). Ráfaga 12 = dos disparos en el aire; 40 = uno. Cada ROM con su estado (`mb_pruebas.py estados`):
+
+| forma | ráfaga | antes (main) | SNES | ahora | SNES | cuadros con piezas de menos, antes → ahora |
+|---|---|---|---|---|---|---|
+| recto | 12 | 196 | 328 | 318 | 327 | 30 → 1 |
+| recto | 40 | 207 | 356 | 353 | 355 | 29 → 0 |
+| diagonal arriba | 12 | 182 | 394 | 392 | 408 | 38 → 2 |
+| diagonal arriba | 40 | 166 | 414 | 434 | 450 | 41 → 2 |
+| diagonal abajo | 12 | 175 | 278 | 282 | 295 | 30 → 10 |
+| diagonal abajo | 40 | 165 | 314 | 298 | 308 | 33 → 11 |
+| vertical arriba | 12 | 408 | 612 | 711 | 710 | 48 → 2 |
+| vertical arriba | 40 | 463 | 730 | 937 | 934 | 51 → 2 |
+| vertical abajo | 12 | 195 | 479 | 513 | 515 | 61 → 4 |
+| vertical abajo | 40 | 209 | 700 | 732 | 739 | 81 → 8 |
+
+(96 cuadros con ráfaga 12, 120 con 40.) Lo que queda en diagonal abajo es el borde de abajo de la pantalla (el
+disparo sale cerca del piso y el SNES cuenta la pieza que asoma una línea). Capturas antes/después de cada forma:
+`mb2/hiperrayo_{h,du,dd,u}.png` en el scratchpad de la sesión (no se suben: son del juego).
+
+Rendimiento (TAS entero, cuadros de la consola por sala menos cuadros del motor, contra main): fuera de la sala de
+Mother Brain, ±3 por sala, la suma en el ruido; en la pelea, +153 cuadros de espera en unos 19000 contra main, casi
+todos del arreglo del cuello (abajo; la ROM con solo ese arreglo: +153 también). Los arreglos del hiperrayo no se
+notan.
+
+## Mother Brain: el cuello y una pieza fuera de lugar (2026-12-24)
+
+Edwin vio (MiSTer, beta_095, jugando desde su partida, antes del hiperrayo) una parte del cuerpo dibujada fuera de
+lugar cerca del torso y de la cabeza. Con un registro de depuración de cada respaldo dibujado (abajo) en el TAS y en
+una pelea larga a mano en la fase 2:
+
+- **El cuello dibujaba piezas del cuerpo.** Los segmentos del cuello (`MotherBrain_DrawBrainNeck_EnemyGfxDrawHook`,
+  después de todos los enemigos) y el Torizo muerto se dibujan con el `cur_enemy_index` del último enemigo dibujado.
+  `FB_TICK` los contaba como piezas de ese enemigo: si el último era el cuerpo, los segmentos eran sus piezas 0-4, y
+  mientras se subía la clave del cuello (A694) se dibujaban en su lugar los respaldos del cuerpo (el pie A86E, el
+  muslo A7F1/A7C2, A85B, A974) a lo largo del cuello. En el TAS: 28 piezas en 7 cuadros de lógica. Ahora
+  `zebes_fb_own`/`zebes_fb_back` (md_zebes.c) le dan al cuello su propio respaldo (`frz_fb[60]`, el Torizo
+  `frz_fb[61]`) y le devuelven al enemigo su cuenta (bosses.c).
+- **Un proyectil nuevo dibujaba el respaldo del anterior** en el mismo lugar de `eproj` (4 cuadros en el TAS).
+  `zebes_ep_spawned` (eproj.c, `SpawnEprojInner`) borra el respaldo del lugar.
+
+Después: 0 piezas de otra cosa en el TAS y en 15 vueltas a mano en la fase 2 (unos 9000 cuadros: cargados, misiles y
+súper misiles a la cabeza, pasos adelante y atrás). Los respaldos que quedan son poses anteriores de la misma pieza.
+Captura: `mb2/cuello_antes_despues.png` (SNES / antes / después). Si lo que vio Edwin era de Samus (piernas o brazo
+sueltos junto al torso), es el arreglo 3 de arriba.
+
+### Pruebas de Mother Brain (`tools/tas/mb_pruebas.py`)
+
+No guarda nada del juego: rehace los estados con la ROM TAS que se le da (`tools/tas/gen_cmp.py build ... DIR`).
+
+- `estados DIR`: corre el TAS, encuentra en la RAM la fase 2 (el cuerpo sube desde abajo del piso hasta y = 150) y
+  la bebé posada en la cabeza (30 cuadros seguidos encima del enemigo 1); ahí toma el pad (`test_pos`,
+  `test_poke_ip` de tas.sym) y no toca nada hasta `hyper_beam_flag` (el TAS mata a Mother Brain con trucos desde que
+  llega la bebé). Deja `fase2.state`, `bebe.state` y `hiperrayo.state`.
+- `fase2 DIR [vueltas]`: pelea larga desde `fase2.state` con la vida repuesta (poke). Traza 514 bytes desde
+  0xFFF5FE: el registro de respaldos de una ROM de depuración (no queda en el código: se rehace con `EXPFL=-D...` y
+  un `#ifdef` en `fb_slot` que guarde en una cola de 32 entradas de 8 palabras en 0xFFF600, con la cuenta en
+  0xFFF5FE: tipo y número, cuadro de lógica, enemigo y pieza, clave, respaldo, x, y, spritemap).
+- `disparos DIR [forma ráfaga]`: la tabla de arriba.
+
+Botones de retrorun: X dispara, B salta, `r` apunta arriba, `A` abajo, `s` elige ítem, `l` lo cancela. Recordar con
+Mother Brain: solo le hace daño lo que pega en el cerebro (la cabeza), con el rayo normal solo los cargados, y misiles
+y súper misiles.
+
+### Pendiente
+
+- **La bebé no se ve** en unos 480 cuadros de lógica de la pelea del TAS (hasta 14 seguidos): sus claves (2697-2704,
+  13 lugares cada una, alternando paletas) se pisan entre sí. El SNES la muestra.
+- **La pieza 7 del cuerpo (A8A6)** faltó 55 cuadros en la pelea a mano: se la saca en una pasada con `keep=0`
+  (`frz_is_fb` protege solo las de 48 tiles o más).
+- Con el cuerpo, el cuello y la cabeza juntos hay líneas con hasta 19 sprites: se pierden piezas del jefe (no del
+  rayo, que va antes en la lista).

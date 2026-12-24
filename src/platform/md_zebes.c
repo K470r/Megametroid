@@ -1673,9 +1673,32 @@ static uint8 frz_is_fb(uint16 id) {              /* (la última pasada no pisa l
 uint16 fbc_en = 0xFFFF, fbc_lf;                  /* (md_engine.c, FB_TICK) */
 uint8 fbc_part;
 NT_LATE __attribute__((noinline, optimize("Os"))) static uint16 *fb_slot(void) {
+  if (fbc_part >= 0xF0) return &frz_fb[60 + (fbc_part & 1)];   /* (zebes_fb_own: el cuello y el Torizo muerto) */
   uint16 e = (cur_enemy_index >> 6) & 31;
   if (!e && room_ptr == 0xDD58) return fbc_part < 8 ? &frz_fb[48 + fbc_part] : 0;
   return fbc_part < 2 ? &frz_fb[e * 2 + fbc_part] : 0;
+}
+/* el cuello de Mother Brain y el Torizo muerto de su sala (bosses.c, MotherBrain_AddSpritemapToOam) se dibujan desde
+   el enganche de después de los enemigos (MotherBrain_DrawBrainNeck_EnemyGfxDrawHook), con el cur_enemy_index del
+   último enemigo dibujado: el cuerpo (0), la bebé (3) o el que fuera. Contaban como piezas de ese enemigo y corrían
+   su numeración: si el último era el cuerpo (en el TAS, en los cuadros en que el cuerpo no se dibuja con sprites),
+   los 5 trozos del cuello eran sus piezas 0-4, y mientras la clave del cuello se subía se dibujaban en su lugar los
+   respaldos del cuerpo (el pie, el muslo, el brazo) a lo largo del cuello, entre el torso y la cabeza. Ahora tienen
+   su propio respaldo (los lugares del enemigo 30, que en esa sala no hay) y no tocan la cuenta del enemigo: k = 0
+   el cuello, 1 el Torizo. Devuelve lo que hay que pasarle a zebes_fb_back al terminar */
+NT_LATE __attribute__((noinline, optimize("Os"))) uint32 zebes_fb_own(uint8 k) {
+  uint32 r = (uint32)fbc_en << 16 | (uint32)fbc_lf;
+  fbc_en = cur_enemy_index; fbc_lf = frz_lf;
+  fbc_part = 0xEF + k;                           /* (FB_TICK le suma 1: 0xF0 + k, fb_slot) */
+  return r;
+}
+NT_LATE __attribute__((noinline, optimize("Os"))) void zebes_fb_back(uint32 r, uint8 part) {
+  fbc_en = (uint16)(r >> 16); fbc_lf = (uint16)r; fbc_part = part;
+}
+/* un proyectil enemigo nuevo (eproj.c, SpawnEprojInner) no hereda el respaldo del que tuvo antes ese lugar: en
+   Mother Brain, mientras se subía la clave del nuevo se dibujaba la del anterior, otro proyectil, 4 cuadros */
+NT_LATE __attribute__((noinline, optimize("Os"))) void zebes_ep_spawned(uint16 i) {
+  if (frz_stream && i < FRZ_EPFB_N) frz_fb[FRZ_FB_N + i] = 0xFFFF;
 }
 static void frz_reset(void) {
   frz_nq = 0;

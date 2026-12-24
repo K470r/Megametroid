@@ -515,11 +515,19 @@ void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, u
    (docs/59): con la paleta del cerebro y los colores a blanco (md_boss_flash), sin otra clave que subir por cuadro.
    En el PC (host/pc_stubs.c), por DrawEnemySpritemap */
 uint8 zebes_obj_draw_fb(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y);
+uint32 zebes_fb_own(uint8 k);
+void zebes_fb_back(uint32 r, uint8 part);
 void md_boss_flash(void);
 NT_BOSS void MotherBrain_AddSpritemapToOam(uint16 j, uint16 r18, uint16 r20, uint16 r22) {
   uint16 x = r18 - layer1_x_pos, y = r20 - layer1_y_pos, pal = r22 & 0x0E00, tiles = r22 & 0x01FF;
   if (j == addr_kMotherBrain_Sprmap_A694 || j == addr_kDeadTorizo_Sprmap_D761) {
+    /* (el cuello y el Torizo muerto: con su propio respaldo, sin correr las piezas del último enemigo; md_zebes.c,
+       zebes_fb_own) */
+    extern uint8 fbc_part;
+    uint8 part = fbc_part;
+    uint32 fb = zebes_fb_own(j != addr_kMotherBrain_Sprmap_A694);
     DrawEnemySpritemap(0xA9, j, x, y, pal, tiles);
+    zebes_fb_back(fb, part);
     return;
   }
   { extern uint8 md_mb_pal7;                    /* (md_engine.c: la cabeza con la paleta 7, al morir) */

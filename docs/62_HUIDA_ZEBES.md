@@ -106,3 +106,24 @@ límites de color (8 niveles por canal). Los relámpagos caen en los mismos cuad
 - **Se acaba el tiempo** en la huida de Zebes (`GameState_36` con el evento 0x0E): `nt_unimpl`.
 - Las pruebas con salto no sirven para puertas que se entran desde abajo (Climb → Parlor): sin el impulso hacia arriba,
   Samus cae también en el SNES. Para probar el camino entero hace falta una grabación de la huida jugada.
+
+## Tabla: el despegue y el final contra el SNES, cuadro a cuadro (2026-12-24)
+
+Cuadros de la Genesis con la ROM TAS de main (beta_094, `gdE`); cuadros del SNES por el contador de la lógica
+(md_test_done). Las imágenes (capturas, fuera del repositorio) eran: SNES a la izquierda, después la Genesis de main ("antes") y la de la rama
+(después de los arreglos). Rojo = diferencia, verde = arreglada, amarillo = queda una parte, azul = límite de la Genesis.
+
+| # | Cuadro Genesis (main) | Cuadro SNES | Qué difiere | Causa probable | Estado | Imagen |
+|---|---|---|---|---|---|---|
+| 1 | 263330-263600 (despegue) | 245700-245880 | Debajo de la nave, al entrar Samus y despegar, trozos de la nave con otros colores en lugar del polvo gris | El polvo (stru_86A379, lo larga GunshipTop_18 $A2:AC1B) usa los tiles 0x160-0x1FF que GunshipTop_17 $A2:ABC7 sube de $94:C800; en el estado 9261 sus claves van al juego común y mkzobj las convertía con la VRAM de la carga, sin esa copia | Arreglado (13dd991, conversor: hace falta `make full`) | 01_polvo.png |
+| 2 | 263500 (con el 1 arreglado) | 245872 | Un cuadrado de 4 sprites basura (tile 736) en una de las nubes | md_draw_eprojs_asm mandaba las entradas del depósito a zfrz_put, que solo vale con los objetos por cuadro (frz_stream); en 91F8 leía frz_hc/frz_pend/zona del jefe sin armar | Arreglado (6dec5fc) | 02_cuadro.png |
+| 3 | 263424, 263528, 263544 | 245774, 245861, 245873 | La parte de arriba de la nave (y el cielo) con los colores del HUD (magenta, verde) | GunshipTop sube ~44 tiles por cuadro con las copias de VRAM del enemigo; vcp_vblank los escribía palabra por palabra y el vblank pasaba a la imagen: md_hint_obj (línea 31) llegaba tarde | Arreglado (8697005, DMA por tile) | 03_hud.png |
+| 4 | 263790-263830 | 246090-246110 | El SNES funde a negro (nave, cielo y HUD); la Genesis seguía a pleno y el final arrancaba de golpe | GameState_38 $82:84BD funde con HandleFadeOut (INIDISP); md_post solo usaba el brillo en Ceres, cinemáticas y fin de juego; la línea 3 y el HUD de Zebes no lo llevaban | Arreglado (0347b02, f09ea4a) | 04_fundido.png |
+| 5 | 263380-263800 | 245600-246000 | Relámpagos: parecía que la Genesis destellaba más | Medido cuadro a cuadro: los 12 destellos caen en los mismos cuadros del SNES (a veces uno más en la Genesis por el desfase de la lógica) | Sin diferencia | - |
+| 6 | 263540-263600 | 245850-245880 | Menos nubes de polvo y más chicas que en el SNES | 6 proyectiles del polvo; la sala ya llena los tiles de sprites (393 desde el 880) y el depósito del juego común tiene 3 lugares de 18 tiles (1802-1855, hasta la lista de sprites en 0xE800): 2 de 6 no se dibujan | Pendiente (límite de VRAM; haría falta llevar el polvo por cuadro) | 01_polvo.png (amarillo) |
+| 7 | toda la sala | toda la sala | El cielo morado (65,0,65) contra (64,32,72), las montañas del fondo casi no se ven, las luces rojas/azules oscuras de debajo de la nave son negras | Colores oscuros con 8 niveles por canal: (16,16,40), (24,0,8), (8,0,0) caen a negro; el cielo es la elección de kCramFine (docs/62: sin torcer el matiz) | Límite de color de la Genesis | 05_color.png |
+| 8 | 264326-264342 | 246679-246682 | Al pasar del modo 7 al espacio: pantalla negra y un cuadrado magenta donde está el planeta durante ~13 cuadros | md_ending_frame cargaba el grupo nuevo después de que el motor dibujara los sprites con el viejo y armaba las pantallas sin interrupciones (~15 cuadros): lista vieja con tiles nuevos | Arreglado (12e0b2f); queda 1 cuadro negro (la carga con la pantalla apagada) | 06_final_cambio.png |
+| 9 | 264000-265450 | 246350-247700 | Zebes, las nubes y la nave a bloques; la nave chica no se ve en el destello | Modo 7 a bloques de 8x4 (docs/63) | Conocido (límite) | 07_modo7.png, 10_nave_sale.png |
+| 10 | 264700 | 247032 | Elipse negra alrededor del rayo de la explosión (el SNES: gris liso) | El SNES suma la pantalla secundaria (BG2) al BG1 (CGWSEL 0x02, CGADSUB 0x11): lo negro del BG1 sale gris. La Genesis no tiene color math entre capas | Límite de la Genesis | 08_elipse.png |
+| 11 | 264850-265000 | 247150-247300 | La cúpula del planeta se ve donde el SNES la tapa de blanco | Igual que el 10 (CGADSUB 0x33, BG2 y sprites en la secundaria) | Límite de la Genesis | 09_cupula.png |
+| 12 | 265000-277300 | 247700-249997 | Créditos y pantalla final: iguales salvo el tiempo; "GENESIS DOES..." a propósito | - | Sin diferencia (el final va ahora 24 cuadros antes, más cerca del SNES) | - |

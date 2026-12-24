@@ -193,3 +193,5 @@ void DrawSpriteObjects(void); void DrawLowPriorityEprojs(void);
 void md_cap_DrawSpriteObjects(void) { DrawSpriteObjects(); }
 void md_cap_DrawLowPriorityEprojs(void) { DrawLowPriorityEprojs(); }
 void md_cap_DrawPlayerExplosions2(void) { DrawPlayerExplosions2(); }
+void HandleChargingBeamGfxAudio(void);
+void md_cap_HandleChargingBeamGfxAudio(void) { HandleChargingBeamGfxAudio(); }

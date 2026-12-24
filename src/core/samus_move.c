@@ -2695,11 +2695,12 @@ void Samus_ShootCheck(void) {  // 0x90F576
     game_state = 35;
 }
 
+void md_cap_HandleChargingBeamGfxAudio(void);
 void DrawSamusAndProjectiles(void) {  // 0x90EB35
   HandleArmCannonOpenState();
   switch (samus_draw_handler) {               // 0x90EB4B
   case FUNC16(SamusDrawHandler_Default):      // 0x90EB52
-    HandleChargingBeamGfxAudio();
+    md_cap_HandleChargingBeamGfxAudio();      /* (md_engine.c: con el hiperrayo, el destello deja lugar al rayo) */
     if (arm_cannon_drawing_mode & 0xF) {      // 0x90EB55
       HandleAtmosphericEffects();
       if ((arm_cannon_drawing_mode & 0xF) == 2) {

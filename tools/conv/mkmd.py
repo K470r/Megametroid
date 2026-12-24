@@ -446,7 +446,7 @@ def beam_common(rom):
             if dx >= 0x100:
                 dx -= 0x200
             recs.append((y, 0, attr, dx))
-        out.append((sm, beam_merge(recs)))
+        out.append((sm, beam_merge(recs), recs))
     return bytes(tiles), out, bytes(expl)
 
 
@@ -491,6 +491,99 @@ def beam_merge(recs):
         else:
             out.append((y, sz, at, x))
     return out
+
+
+# el hiperrayo en la pelea con Mother Brain (docs/59): copias de sus tiles, ya volteadas y en el orden de un sprite
+# grande de la Genesis (por columnas), para que un tramo del rayo sea un solo sprite. En la sala de Mother Brain, en
+# las filas 5-31 del plano Window que no se ven ni usa nadie ahí (el arco iris usa 1802-1814: md_rbeam.c). Cada
+# bloque: (ancho, alto, celdas por fila: tile del rayo 0-7 con sus volteos, o None vacía). Un sprite que voltea el
+# bloque entero (H/V) sirve para las otras direcciones, así cada forma lleva una sola copia.
+HYPER_TILE = 1815
+HYPER_COMBO = 9                   # equipped_beams del hiperrayo: 0x1009 (SomeMotherBrainScripts_3_EnableHyperBeam)
+HYPER_BLOCKS = [
+    (4, 1, [[(0, 0, 0)] * 4]),                                   # horizontal, cuadro A: 4 veces el tile 0
+    (4, 1, [[(4, 0, 0)] * 4]),                                   # horizontal, cuadro B
+    (1, 4, [[(3, 0, 0)]] * 4),                                   # vertical, A
+    (1, 4, [[(7, 0, 0)]] * 4),                                   # vertical, B
+    (3, 2, [[(1, 0, 0), (2, 0, 0), None],                        # diagonal, A: escalera de pares 1-2
+            [None, (1, 0, 0), (2, 0, 0)]]),
+    (3, 3, [[(6, 0, 0), None, None],                             # diagonal, B: la punta 6 y pares 5-5 (volteado
+            [(5, 0, 0), (5, 1, 1), None],                        # H+V); girada 180 grados es la otra punta
+            [None, (5, 0, 0), (5, 1, 1)]]),
+]
+
+
+def hyper_tiles(btiles):
+    """los tiles de HYPER_BLOCKS (por columnas) desde los 8 de la combinación HYPER_COMBO, ya de la Genesis"""
+    src = btiles[HYPER_COMBO * 256:(HYPER_COMBO + 1) * 256]
+    def tile(t, hf, vf):
+        rows = [bytes(src[32 * t + 4 * r:32 * t + 4 * r + 4]) for r in range(8)]
+        if hf:
+            rows = [bytes(((b & 15) << 4) | (b >> 4) for b in reversed(r)) for r in rows]
+        if vf:
+            rows = rows[::-1]
+        return b"".join(rows)
+    out, bases = bytearray(), []
+    for w, h, cells in HYPER_BLOCKS:
+        bases.append(HYPER_TILE + len(out) // 32)
+        for c in range(w):
+            for r in range(h):
+                cl = cells[r][c]
+                out += tile(*cl) if cl else bytes(32)
+    return bytes(out), bases
+
+
+def hyper_merge(recs, bases):
+    """las piezas de 8x8 del rayo (registros de beam_common antes de beam_merge) en los sprites grandes de
+    HYPER_BLOCKS: el que cubra más piezas primero (cada celda llena tiene que ser una pieza igual: tile y volteos; las
+    vacías no dibujan nada), con el bloque entero o sus primeras columnas (o filas, si es de una columna), volteado o
+    no. Lo que queda, como siempre (beam_merge). None si no junta nada."""
+    piece = {}
+    for i, (y, sz, at, x) in enumerate(recs):
+        t = (at & 0x7FF) - BEAM_TILE
+        if sz or not 0 <= t < 8:
+            continue
+        piece[(x, y)] = (i, t, (at >> 11) & 1, (at >> 12) & 1, at & 0xE000)
+    used = set()
+    out = []
+    while True:
+        best = None
+        for bi, (w, h, cells) in enumerate(HYPER_BLOCKS):
+            subs = [(k, h) for k in range(w, 0, -1)] if w > 1 else [(1, k) for k in range(h, 0, -1)]
+            for (sw, sh) in subs:
+                full = [(c, r, cells[r][c]) for c in range(sw) for r in range(sh) if cells[r][c]]
+                if len(full) < 2:
+                    continue
+                for fh in (0, 1):
+                    for fv in (0, 1):
+                        # (celda c, r del bloque: en el sprite volteado va en sw-1-c / sh-1-r, con el tile volteado)
+                        place = [((sw - 1 - c) if fh else c, (sh - 1 - r) if fv else r, cl[0], cl[1] ^ fh, cl[2] ^ fv)
+                                 for c, r, cl in full]
+                        for (px, py), (i, t, hf, vf, hi) in piece.items():
+                            if i in used:
+                                continue
+                            for (cx, cy, ct, chf, cvf) in place:
+                                if (ct, chf, cvf) != (t, hf, vf):
+                                    continue
+                                x0, y0 = px - 8 * cx, py - 8 * cy
+                                got = []
+                                for (dx, dy, tt, thf, tvf) in place:
+                                    q = piece.get((x0 + 8 * dx, y0 + 8 * dy))
+                                    if not q or q[0] in used or q[1:4] != (tt, thf, tvf) or q[4] != hi:
+                                        break
+                                    got.append(q[0])
+                                else:
+                                    if not best or len(got) > len(best[0]):
+                                        sz = ((sw - 1) << 10) | ((sh - 1) << 8)
+                                        best = (got, (y0, sz, hi | (fv << 12) | (fh << 11) | bases[bi], x0))
+        if not best or len(best[0]) < 2:
+            break
+        used.update(best[0])
+        out.append(best[1])
+    if not out:
+        return None
+    rest = [r for i, r in enumerate(recs) if i not in used]
+    return out + beam_merge(rest)
 
 
 def zebes_proj_keys(rom):
@@ -671,16 +764,36 @@ def main():
     binfile("kBeamTiles", btiles)
     binfile("kBeamExplTiles", bexpl)
     brecs, boff, seen_r = [], [], {}
-    for sm, recs in bkeys:
+    def put_recs(recs):
         blob = rec_header(recs) + b"".join(struct.pack(">hHHh", *r) for r in recs)
         if blob not in seen_r:                    # (muchas spritemaps son iguales en varias combinaciones)
             seen_r[blob] = len(brecs)
-            brecs += struct.unpack(">%dH" % (len(blob) // 2), blob)
-        boff.append(seen_r[blob])
-    carray("uint16", "kBeamKeySm", [sm for sm, _ in bkeys])
+            brecs.extend(struct.unpack(">%dH" % (len(blob) // 2), blob))
+        return seen_r[blob]
+    for sm, recs, _ in bkeys:
+        boff.append(put_recs(recs))
+    # el hiperrayo (HYPER_BLOCKS): otros registros para los spritemaps que se juntan en menos sprites
+    htiles, hbases = hyper_tiles(btiles)
+    hkeys = []
+    for sm, recs, raw in bkeys:
+        hr = hyper_merge(raw, hbases)
+        if hr is not None and len(hr) < len(recs):
+            hkeys.append((sm, put_recs(hr)))
+    binfile("kHyperTiles", htiles)
+    carray("uint16", "kBeamKeySm", [sm for sm, _, _ in bkeys])
     carray("uint16", "kBeamKeyRec", boff, fmt="%u")
+    carray("uint16", "kHyperKeySm", [sm for sm, _ in hkeys])
+    carray("uint16", "kHyperKeyRec", [o for _, o in hkeys], fmt="%u")
     carray("uint16", "kBeamRecs", brecs)
-    print("rayos: %d spritemaps comunes, %d palabras de registros" % (len(bkeys), len(brecs)))
+    print("rayos: %d spritemaps comunes, %d palabras de registros; hiperrayo: %d spritemaps juntados, %d tiles" %
+          (len(bkeys), len(brecs), len(hkeys), len(htiles) // 32))
+    Hh.append(f"#define HYPER_TILE {HYPER_TILE}")
+    Hh.append(f"#define HYPER_TILES {len(htiles) // 32}")
+    Hh.append(f"#define HYPER_COMBO {HYPER_COMBO}")
+    Hh.append(f"#define HYPER_KEYS {len(hkeys)}")
+    Hh.append("extern const uint8 kHyperTiles[];           /* el hiperrayo: copias de sus tiles para los sprites grandes */")
+    Hh.append("extern const uint16 kHyperKeySm[HYPER_KEYS]; /* spritemaps del rayo que con esas copias van en menos sprites */")
+    Hh.append("extern const uint16 kHyperKeyRec[HYPER_KEYS]; /* sus registros en kBeamRecs */")
     Hh.append(f"#define BEAM_TILE {BEAM_TILE}")
     Hh.append(f"#define BEAM_EXPL_TILE {BEAM_EXPL_TILE}")
     Hh.append("extern const uint8 kBeamExplTiles[];        /* los 6 tiles de la explosión del rayo, de la Genesis */")

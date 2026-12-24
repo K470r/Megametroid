@@ -147,3 +147,49 @@ los tiles comunes de los sprites 0x51, 0x53, 0x60-0x63 ($9A:D200 -> VRAM $6000) 
 0-4. Van en el juego común (`mkmd.beam_common`): 6 tiles fijos en `BEAM_EXPL_TILE` (VRAM 0xEB00-0xEBBF,
 `kBeamExplTiles`), que el vblank sube con los del rayo; el color es el del rayo equipado, como en el SNES. No ocupan
 nada en las salas (en las páginas de Zebes ya no cabía).
+
+### 5. Sprites grandes volteados en todas las salas (2026-12-24)
+
+Edwin vio el rayo de hielo doble en diagonal dañado. La idea del hiperrayo (`mkmd.HYPER_BLOCKS`, docs/59) para todos
+los rayos: `mkmd.beam_copies` elige por combinación (las 12: normal, onda, hielo, spazer, plasma y mezclas; sin cargar y
+cargados, las 10 direcciones) bloques de piezas alineadas de hasta 4x4 que más se repiten (sprites ahorrados por tile,
+pesados por las veces que aparece cada spritemap en sus listas), copia sus tiles en el orden de un sprite grande y un
+sprite volteado entero sirve para las otras direcciones. Los de una fila, sin huecos (un hueco gasta puntos de la línea);
+los de escalera, con huecos (en diagonal es donde se ahorra).
+
+- VRAM: `BEAMC_TILE` 185-222 (38 tiles entre el HUD y el cañón). En el TAS entero (135 volcados, uno cada 2000
+  cuadros) esos tiles tienen siempre el mismo contenido viejo y ningún sprite ni plano visible los usa: entran en todas
+  las salas de Zebes. No se suben en la intro, Ceres ni las cinemáticas.
+- Tiles por combinación: normal 12, onda 35, hielo 12, hielo+onda 35, spazer y sus mezclas 38, plasma 36, plasma+onda
+  38. 676 spritemaps con registros nuevos (página 25 del SSF2: `kBeamCTiles`, `kBeamCMap`, `kBeamCRecs`; en lo común
+  sólo `kBeamCHas`, un bit por combinación y clave).
+- Motor (md_engine.c): `BeamTiles` anota la combinación; el vblank sube las copias con los tiles del rayo
+  (`beamc_upload`, `beamc_on`); `beam_put` usa `beamc_put` con la clave que dejó `beam_find` (sin buscar). En la pelea
+  final con el hiperrayo manda el hiperrayo, sin cambios.
+
+Medido con la partida de Edwin (estación de Tourian, $DE23) y en la fase 2 de Mother Brain (TAS), ráfaga de 12 cuadros,
+48/96 cuadros: piezas dibujadas iguales a las del SNES (±5 %, el parpadeo de `DrawPlayerExplosions2`), sprites:
+
+| combinación | recto | diagonal | vertical | cargado recto / diagonal |
+|---|---|---|---|---|
+| normal, onda, hielo, hielo+onda | igual (25-39) | igual | igual | |
+| spazer | 166 → 83 | 142 → 71 | 154 → 77 | 700 → 216 / 522 → 242 |
+| spazer+onda | 187 → 95 | 206 → 104 | 190 → 95 | 761 → 247 / 931 → 430 |
+| spazer+hielo | 180 → 90 | 156 → 72 | 150 → 77 | |
+| spazer+hielo+onda | 192 → 99 | 217 → 109 | 194 → 97 | |
+| plasma | 115 → 31 | 81 → 55 | 99 → 27 | 421 → 142 / 322 → 165 |
+| plasma+onda | 257 → 68 | 209 → 139 | 264 → 66 | 900 → 265 / 1090 → 553 |
+| plasma+hielo | 151 → 40 | 113 → 74 | 134 → 35 | |
+| plasma+hielo+onda (Edwin) | 269 → 71 | 221 → 149 | 262 → 67 | 916 → 272 / 1107 → 568 |
+| Mother Brain, plasma+hielo+onda | 234 → 65 | 160 → 95 | | |
+| Mother Brain, spazer+hielo | 180 → 85 | 162 → 73 | | |
+
+Cuadros con piezas de menos: iguales (0-6 de 48). Con Mother Brain, misma partida con y sin copias (`beamc_on` = 0xFF):
+líneas de otros sprites perdidas iguales (22 → 26 recto con plasma, 41 → 41 con spazer, 4 → 4 en diagonal). En
+diagonal el hielo solo y hielo+onda no se juntan: sus piezas no forman bloques.
+
+Rayos triples (spazer): en la Genesis se dibujan los tres, pieza por pieza como el SNES (máscaras de píxeles contra los
+spritemaps de $93: los tres trazos en cada cuadro en que el SNES los dibuja; en el mismo cuadro, iguales). No encontré un
+caso en que se vieran como uno solo; con menos sprites queda menos riesgo de que la lista o la línea corten uno.
+
+Costo: en el TAS entero, 85 cuadros más de 221 700 (0,04 %); por sala, 6 a lo sumo.

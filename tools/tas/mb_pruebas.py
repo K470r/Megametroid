@@ -32,7 +32,7 @@ RR = os.path.join(ROOT, 'tools', 'bin', 'retrorun')
 CORE = os.path.join(ROOT, 'tools', 'bin', 'genesis_plus_gx_libretro.so')
 SMC = os.path.join(ROOT, 'sm', 'sm.smc')
 HUD = 32                             # líneas del HUD: los sprites no se ven ahí (SNES y Genesis)
-ENEMY = 0x0178                       # gEnemyData(0): 64 bytes por enemigo (x +2, y +6, vida +20)
+ENEMY = 0x0178                       # gEnemyData(0): 64 bytes por enemigo (x +2, y +6, vida +20); de tas.sym si está
 
 
 def syms(d):
@@ -66,7 +66,7 @@ def estados(d, desde=240000, largo=19000):
     if not os.path.exists(st0):
         run(d, ['hold %d -' % desde, 'save ' + st0])
     tr = os.path.join(d, 'mb_e.tr')
-    run(d, ['load ' + st0, 'trace %s %04X:256,%04X:2' % (tr, ENEMY, s['room_ptr']), 'hold %d -' % largo, 'untrace'])
+    run(d, ['load ' + st0, 'trace %s %04X:256,%04X:2' % (tr, s.get('enemy_data', ENEMY), s['room_ptr']), 'hold %d -' % largo, 'untrace'])
     b = open(tr, 'rb').read(); R = 258
     f2 = fb = None; on = 0; low = 0
     for k in range(len(b) // R):
@@ -107,7 +107,7 @@ def fase2(d, vueltas=15):
 
     def keep():                       # (vida y misiles de Samus, vida del cuerpo: 18000)
         o.extend(['poke %04X 02BB 2' % s['samus_health'], 'poke %04X 0032 2' % s['samus_missiles'],
-                  'poke %04X 000A 2' % s['samus_super_missiles'], 'poke %04X 4650 2' % (ENEMY + 20)])
+                  'poke %04X 000A 2' % s['samus_super_missiles'], 'poke %04X 4650 2' % (s.get('enemy_data', ENEMY) + 20)])
 
     def h(n, b):
         while n > 0:

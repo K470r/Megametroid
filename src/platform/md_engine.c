@@ -153,8 +153,10 @@ static uint8 rot_hf;
 #define rot_h_dg_clear() (rot_hf &= ~RH_DG)
 static uint16 rot_v[16 * 2];                   /* scroll vertical por columna de 16 píxeles: A y B */
 /* brillo (INIDISP del SNES) al final de la huida: la Genesis escala los colores */
-static uint8 md_bright = 15, md_bright_shown = 15;
+uint8 md_bright = 15;                          /* (md_zebes.c: la línea 3 con el brillo) */
+static uint8 md_bright_shown = 15;
 static uint16 cram_out[64];
+static uint8 cram_out_ok;                       /* cram_out ya tiene los colores de ahora con el brillo de ahora */
 static uint16 cram_t[64];                      /* la CRAM con el tinte rojo de la huida (md_tint) */
 static uint8 md_tint, cram_t_ok;
 static uint8 m7_variant, m7_variant_shown;
@@ -1003,8 +1005,11 @@ static void md_vint_top(void) {
       for (uint16 i = 0; i < 48; i++) VDP_DATA = cram[i];
       if (lq_wv[14]) { VDP_CTRL32 = 0x40020010u; VDP_DATA = lq_wv[15]; }   /* onda: arriba, el scroll sin ella */
     }
-    VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
-    for (uint16 i = 0; i < 15; i++) VDP_DATA = cram[49 + i];
+    { /* (con el fundido del despegue, el HUD también: la pausa oscurece la CRAM ella misma, md_pause.c) */
+      const uint16 *h = (game_state == 38 || game_state == 39) && md_bright != 15 && cram_out_ok ? cram_out : cram;
+      VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
+      for (uint16 i = 0; i < 15; i++) VDP_DATA = h[49 + i];
+    }
     vdp_reg(0x0A, ZH_L0);   /* cambio de colores: no en el HUD (ZH_L0) */
     vdp_reg(0x00, 0x14);
 #ifdef MD_HUDLOG
@@ -3306,7 +3311,10 @@ static const uint8 kBright[16][8] = {   /* (v * brillo + 7) / 15 (sin divisiones
   { 0, 1, 2, 3, 3, 4, 5, 6 },
   { 0, 1, 2, 3, 4, 5, 6, 7 },
   { 0, 1, 2, 3, 4, 5, 6, 7 } };
-static uint8 cram_out_ok;                       /* cram_out ya tiene los colores de ahora con el brillo de ahora */
+NT_LATE __attribute__((noinline, optimize("Os"))) uint16 md_bright_cram(uint16 c) {   /* md_zebes.c: un color con el brillo */
+  const uint8 *bt = kBright[md_bright & 15];
+  return (uint16)(bt[(c >> 1) & 7] << 1 | bt[(c >> 5) & 7] << 5 | bt[(c >> 9) & 7] << 9);
+}
 static void cram_bright(void) {
   const uint16 *src = (md_tint && cram_t_ok) ? cram_t : cram;
   const uint8 *bt = kBright[md_bright & 15];
@@ -3573,6 +3581,15 @@ void md_post(void) {
     if (palette_buffer[0] != hz_last_c) hz_bd_dirty = 1;   /* el degradado sale solo del color de fondo */
     rl_pal_dirty = 1;
   }
+  /* brillo: al final de Ceres, en las cinemáticas, en el fin de juego y al despegar de Zebes (GameState_38 $82:84BD:
+     HandleFadeOut hasta INIDISP 0x80, y el primer cuadro del 39, aún en negro); en el resto el juego no usa INIDISP
+     para fundir. (Antes de los colores de la línea 3 de Zebes: zebes_obj_colors los arma ya con el brillo) */
+  {
+    uint8 b = 15;
+    if ((game_state >= 32 && game_state <= 39) || game_state == 25 || game_state == 26 || game_state == 6)
+      b = (reg_INIDISP & 0x80) ? 0 : (reg_INIDISP & 0xF);
+    if (b != md_bright) { md_bright = b; cram_dirty = 1; }
+  }
   if (md_zebes) { zebes_obj_colors(); boss_flash_post(); md_cone_color(); ff_dark(); }
   if (md_zebes && (fx_type == 2 || fx_type == 4 || fx_type == 6 || fx_type == 0x26 || (uint8)fx_layer_blending_config_c == 0x2C))
     lq_prepare();
@@ -3715,11 +3732,6 @@ void md_post(void) {
       vv += (int32)C * 16;
     }
   }
-  /* brillo: al final de Ceres, en las cinemáticas y en el fin de juego; en el resto el juego no usa INIDISP para fundir */
-  uint8 b = 15;
-  if ((game_state >= 32 && game_state <= 37) || game_state == 25 || game_state == 26 || game_state == 6)
-    b = (reg_INIDISP & 0x80) ? 0 : (reg_INIDISP & 0xF);
-  if (b != md_bright) { md_bright = b; cram_dirty = 1; }
   /* huida: en el SNES el haze rojo (Ridley ya se fue) suma un degradado de rojo a todo con el color math (de 0 arriba
      a 15/31 abajo). La Genesis no puede cambiar todos los colores línea a línea: suma un rojo fijo (el del medio de
      la pantalla) a los colores de la sala y de los sprites, menos el HUD; el degradado queda en el color de fondo. */
@@ -4008,8 +4020,11 @@ void md_vblank(uint16_t late) {
       want = 3; memcpy(lq_steps, lq_next, LQ_MAXSTEP * sizeof(LqStep)); memcpy(lq_wv, lq_wv_next, 32); lq_hp = lq_steps;
     }   /* líquido (md_hint_lq) */
     if (zobj_hint != want) { SYS_setHIntCallback(want == 2 ? md_hint_msg : want == 3 ? md_hint_lq : md_hint_obj); zobj_hint = want; }
-    VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
-    for (uint16 i = 0; i < 15; i++) VDP_DATA = cram[49 + i];
+    {
+      const uint16 *h = (game_state == 38 || game_state == 39) && md_bright != 15 && cram_out_ok ? cram_out : cram;
+      VDP_CTRL32 = VDP_CMD_CRAM_W(0x62);
+      for (uint16 i = 0; i < 15; i++) VDP_DATA = h[49 + i];
+    }
     vdp_reg(0x0A, ZH_L0);   /* cambio de colores: no en el HUD (ZH_L0) */
     vdp_reg(0x00, 0x14);
     /* el vblank se pasó de la línea 30 (la DMA de un cuadro pesado, como el cuerpo de Crocomire al abrir la boca): la

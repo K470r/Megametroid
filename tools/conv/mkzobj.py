@@ -458,6 +458,15 @@ _P2_EPROJ = frozenset({"8276", "827D", "8284", "829A", "82B0", "82C6", "835D", "
                        "961B", "9627", "962E", "963A", "9650", "9666", "9677", "9688", "9694", "B098", "B0AE", "B0C4",
                        "B0DA", "B0F0", "969B", "96A2", "96A9", "96B0", "96B7"})
 _phase_cols = None                                       # (build: el de la sala que se convierte, o None)
+_room = None                                             # (build: la sala que se convierte)
+# lugares de la línea de los objetos que no siguen a palette_buffer de unos índices si tienen colores de otros: {sala:
+# (los que cambian, los que no)}. En la Genesis cada lugar toma su color del índice que lo representa: si los dos
+# tienen el mismo color al cargar, van juntos y el lugar cambia con el que cambie.
+# La sala de la bebé (2026-12-24): el sidehopper que se seca (DeadMonsters_Func_5 $A9:DA08 escribe palette_buffer
+# 145-159 con los 7 pasos de $A9:EBCC) compartía un lugar con los brillos de la bebé (161, 170, 174: su verde claro y
+# su blanco; el 153 del sidehopper era el representante) y la bebé se secaba con él; en el SNES no cambia (su paleta
+# es la 2, 161-175). El reparto queda igual (la bebé se ve como antes de chupar); ese lugar sale del 161
+SRC_KEEP = {0xDCB1: (frozenset(range(145, 160)), frozenset(range(161, 176)))}
 # proyectiles de un jefe con la paleta de sus sprites (van en la línea del jefe, como él): {banco del jefe: paletas}.
 # Botwoon: su cuerpo son proyectiles (EprojInit_BotwoonsBody $86:EA31) con eproj_gfx_idx | 0E00, la paleta 7
 # Mother Brain: los caños que caen en la falsa muerte (EprojInit_MotherBrainTubeFalling $86:CBC9, 838E/83A4/83BA/83DF)
@@ -1488,6 +1497,15 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
     for sl, i in BEAM_SRC.items():                        # colores del rayo (explosión del rayo): 9-13
         slot[i] = sl
         rep[i] = i
+    sk = SRC_KEEP.get(_room)
+    if sk:                                                # (SRC_KEEP: el lugar con colores de los dos no sigue al
+        for kp in list(slot):                             #  que cambia; queda con el de más píxeles del otro)
+            grp = [i for i in rep if rep[i] == kp]
+            if kp in sk[0] and any(i in sk[1] for i in grp):
+                nk = max((i for i in grp if i in sk[1]), key=lambda i: counts_pin.get(i, 0))
+                slot[nk] = slot.pop(kp)
+                for i in grp:
+                    rep[i] = nk
     src = [0xFFFF] * 30                                   # índice de palette_buffer de los colores 1-15 de la línea
     src2 = [0xFFFF] * 15 if gsrc else None                # (COLOR_PHASES: los de la fase 2, al final)
     for i, sl in slot.items():                            # de los objetos y, en los estados con jefe, de BOSS_LINE
@@ -1503,6 +1521,10 @@ def convert_state(rom, keys, tilesets_ptr, beam_slots, compose_min=None, slots=O
         src[15 + sl - 1] = i
     if src2 is not None:
         src += src2
+    if os.environ.get("MM_ZOBJ_SRC"):                     # depuración: de dónde sale cada lugar y qué índices van
+        for sl_ in range(1, 16):
+            print("  lugar", sl_, "<-", src[sl_ - 1], "con", sorted(i for i in rep if slot.get(rep[i]) == sl_),
+                  file=sys.stderr)
 
     def near1(i):
         return slot1[min(slot1, key=lambda j: color_dist(vec(i)[0], vec(j)[0]))]
@@ -1897,6 +1919,8 @@ def build(rom_path, log_paths, states, frozen=None):
         st_out, phase = st, st >> 16              # (fase: un juego de objetos del mismo estado, PHASE_SETS)
         global _phase_cols
         _phase_cols = COLOR_PHASES.get(room)      # (colores por fase de la línea de los objetos)
+        global _room
+        _room = room
         st &= 0xFFFF
         if room not in tstates:
             tstates[room] = timer_states(rom, room)

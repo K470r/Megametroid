@@ -1774,7 +1774,7 @@ def main():
     logs = zlogs
     if os.environ.get("MM_BGX_DUMP"):             # (depuración: BG_EXTRA para probar mkzobj solo)
         Path(os.environ["MM_BGX_DUMP"]).write_text(repr(mkzobj.BG_EXTRA))
-    if os.environ.get("MM_ONLY"):
+    if os.environ.get("MM_ONLY") and not os.environ.get("MM_ONLY_OBJ"):   # (MM_ONLY_OBJ: también sus objetos)
         sys.exit(0)
     st_tiles = {k[1]: entries[v]["ntiles"] for k, v in gfx_keys.items() if k[0] == "st"}
     frozen = {"index": {}, "list": []}       # juego común de los enemigos congelados (mkzobj.frozen_entry, docs/58)
@@ -1821,6 +1821,8 @@ def main():
                     for ph in (mkzobj.PHASE_SETS[st][0],)]
     objs = mkzobj.build(sys.argv[1], logs, [(st, ra, ts, st_tiles.get(st & 0xFFFF, 432))
                                             for st, ra, ts in obj_states + phase_states], frozen)
+    if os.environ.get("MM_ONLY"):
+        sys.exit(0)
     for ei, res in enumerate(entries):            # (BOSS_BG_LINE: los tiles del cuerpo a los lugares de la línea del jefe)
         if not res.get("boss_raw"):
             continue

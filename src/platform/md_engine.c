@@ -1539,6 +1539,10 @@ NT_LATE __attribute__((optimize("Os"))) static void boss_flash_cols(uint8 p) {
     if (cram[c] != v) { cram[c] = v; cram_dirty = 1; }
   }
 }
+/* MotherBrain_Phase3_Death_3 ($A9:AF54) copia la paleta 1 de sprites a la 7 y la cabeza se dibuja con la 7
+   (mbn_var_0D = 0x0E00) mientras la 1 se apaga: la línea 1 de la Genesis (hecha de la 1) quedaba negra. bosses.c lo
+   avisa al dibujar la cabeza; la línea 1 toma entonces sus colores de la 7 */
+uint8 md_mb_pal7;
 /* la línea 1 con sus colores ya en este cuadro (como el volcado de la paleta, de cram_off): con nt_pal_all solo, volvían
    en el cuadro siguiente, y si el jefe destellaba de nuevo (el SNES alterna cada cuadro) el destello los pisaba antes:
    Mother Brain se veía blanca todo el rato en vez de parpadear */
@@ -1562,8 +1566,16 @@ static void boss_flash_post(void) {              /* (después de zebes_obj_color
   boss_flash_req = 0;
 }
 
+extern uint16 fbc_en, fbc_lf, frz_lf;
+extern uint8 fbc_part, frz_stream;
+/* (md_zebes.c, fb_slot: cada spritemap del enemigo es una pieza del respaldo, también los que se dibujan sin pasar
+   por la búsqueda y los que se prueban con varias paletas; solo en las salas por cuadro, frz_stream, las únicas con
+   respaldos) */
+#define FB_TICK() do { if (cur_enemy_index != fbc_en || frz_lf != fbc_lf) { fbc_en = cur_enemy_index; fbc_lf = frz_lf; \
+                         fbc_part = 0; } else fbc_part++; } while (0)
 void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, uint16 tiles) {  // 0x818AB8
   (void)bank;
+  if (frz_stream && md_zebes) FB_TICK();
   if (md_zebes && !pal && room_is_boss()) {
     uint16 base = gEnemyData(cur_enemy_index)->palette_index;
     if (base && zebes_obj_draw(sm, base, tiles, (int16)x, (int16)y)) { boss_flash_req = 0x80 | (base >> 9); return; }
@@ -1591,7 +1603,11 @@ uint8 DrawEnemyExtSpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pa
   /* Zebes (mkzobj.py, docs/44 punto B): el cuerpo entero si la sala lo tiene; el destello (paleta 0) y el congelado
      (0x0C00) van pieza por pieza, como hasta ahora (DrawEnemySpritemap los resuelve). Clave con tiles | 0x2000
      (mkzobj.py: no choca con un spritemap normal de la misma dirección) */
-  if (md_zebes) return zebes_has_whole && pal && pal != 0x0C00 && zebes_obj_draw(sm, pal, tiles | 0x2000, (int16)x, (int16)y);
+  if (md_zebes) {
+    if (!(zebes_has_whole && pal && pal != 0x0C00)) return 0;
+    if (frz_stream) FB_TICK();
+    return zebes_obj_draw(sm, pal, tiles | 0x2000, (int16)x, (int16)y);
+  }
   return drawkey(7, sm, pal, tiles, (int16)x, (int16)y);
 }
 
@@ -1953,7 +1969,40 @@ __asm__(
   "    bra 4b\n");
 void md_draw_eprojs_asm(uint16 prio, uint16 bx, uint16 by);
 void map_page_ext(uint8 p);
+void md_draw_eprojs_body(uint16 prio, uint16 bx, uint16 by);
+/* Mother Brain muere con el hiperrayo: hasta 12 explosiones (CB13, 4 sprites cada una) en la pasada de los
+   proyectiles de arriba. El SNES tiene 128 sprites; en la Genesis (64) al rayo le quedaban 10-20 y salía a trozos
+   (en la huida, sin explosiones, entero). Como en los juegos de la Genesis, parpadean: en cada cuadro se dibuja la
+   mitad (las pares o las impares, alternando). Solo el dibujo: las que no tocan llevan el bit de la otra pasada
+   (0x1000) mientras se dibuja y después vuelven como estaban. on: 1 marca, 0 restaura. */
+NT_LATE __attribute__((noinline, optimize("Os"))) static uint8 ep_flicker(uint8 on) {
+  static uint8 ph;
+  static uint32 marked;
+  if (!on) {
+    for (uint16 i = 0; i < 18; i++) if (marked & (1UL << i)) eproj_properties[i] &= ~0x1000;
+    marked = 0;
+    return 0;
+  }
+  if (boss_id != 10 || !hyper_beam_flag) return 0;
+  uint16 n = 0;
+  for (uint16 i = 0; i < 18; i++) if (eproj_id[i] && !(eproj_properties[i] & 0x1000)) n++;
+  if (n < 6) return 0;
+  ph ^= 1;
+  for (uint16 i = 0, k = 0; i < 18; i++)
+    if (eproj_id[i] && !(eproj_properties[i] & 0x1000) && ((k++ ^ ph) & 1)) {
+      eproj_properties[i] |= 0x1000; marked |= 1UL << i;
+    }
+  return 1;
+}
 void md_draw_eprojs(uint16 prio, uint16 bx, uint16 by) {
+  if (!prio && boss_id == 10 && ep_flicker(1)) {
+    md_draw_eprojs_body(prio, bx, by);
+    ep_flicker(0);
+    return;
+  }
+  md_draw_eprojs_body(prio, bx, by);
+}
+NT_LATE __attribute__((noinline, optimize("Os"))) void md_draw_eprojs_body(uint16 prio, uint16 bx, uint16 by) {
   uint8 zp = md_zebes ? zebes_obj_page() : 0xFF;
   if (zp == 0xFF) { ep_zebes = 0; md_draw_eprojs_asm(prio, bx, by); return; }
   extern uint8 md_cur_page;
@@ -2071,6 +2120,7 @@ static const uint16 *beam_find(uint16 sm) {
    se corren, y con ellas los tiempos) */
 void DrawSpriteObjects(void);
 void DrawLowPriorityEprojs(void);
+static uint8 beam_ph;                /* (beam_put, más abajo) */
 static uint8 boss_need, proj_end;   /* lo que usó el jefe en el cuadro anterior; dónde terminaron los disparos */
 NT_LATE __attribute__((optimize("Os"))) static void boss_cap(uint16 mask, uint8 more) {   /* (solo con boss_id: fuera de los jefes, una comparación) */
   if (boss_id >= 16 || !((mask >> boss_id) & 1)) return;   /* (2, 5, 9 y 10 solo en Zebes) */
@@ -2094,19 +2144,37 @@ NT_LATE __attribute__((optimize("Os"))) void md_cap_DrawPlayerExplosions2(void) 
 /* (md_main.c, en lugar de md_publish) lo que vino después de los disparos (el jefe, los demás enemigos, los proyectiles
    de arriba) más 4 de margen; si la lista se llenó, quizá faltó algo del jefe: 4 más en el cuadro siguiente */
 NT_LATE __attribute__((optimize("Os"))) void md_cap_publish(void) {
+  beam_ph ^= 1;
   if (boss_id) {
     if (nspr >= MAX_SPR) { if (boss_need < 48) boss_need += 4; }
-    else boss_need = (uint8)(nspr - proj_end + 4);
+    /* (con el hiperrayo, la pelea final: el jefe varía poco de un cuadro a otro y los 3 de margen eran los que le
+       faltaban al rayo, que salía cortado) */
+    else boss_need = (uint8)(nspr - proj_end + (boss_id == 10 && hyper_beam_flag ? 1 : 4));
   }
   md_publish();
 }
 
 /* un spritemap de $93 (proyectiles de Samus y el destello de la carga, DrawBeamGrappleSpritemap $81:8A37) */
+/* el hiperrayo en la pelea final (boss_cap): si sus piezas no entran todas en la lista, un cuadro sí y otro no van
+   al revés, así las que faltan no son siempre las mismas: el rayo parpadea en lugar de salir cortado (el SNES tiene
+   128 sprites; con 64, la diagonal de 10 piezas no entra con Mother Brain entera en pantalla) */
+NT_LATE __attribute__((noinline, optimize("Os"))) static void beam_put(const uint16 *r, int16 x, int16 y) {
+  uint16 n = r[0];
+  if (beam_ph && boss_id == 10 && hyper_beam_flag && sp_ptr + n > spr_end) {
+    uint16 one[9] = { 1, r[1], r[2], r[3], r[4] };    /* (de a una pieza, de la última a la primera) */
+    for (uint16 i = n; i--; ) {
+      for (uint16 j = 0; j < 4; j++) one[5 + j] = r[5 + 4 * i + j];
+      md_put_recs(one, x, y);
+    }
+    return;
+  }
+  md_put_recs(r, x, y);
+}
 void DrawGrappleOrProjectileSpritemap(uint16 sm, uint16 x, uint16 y) {  // 0x818A5F
   if (intro_on) { it_draw(INTRO_KIND_PROJ, sm, 0, (int16)x, (int16)y); return; }
   if (md_zebes) {
     const uint16 *r = beam_find(sm);
-    if (r) { md_put_recs(r, (int16)x, (int16)y); return; }
+    if (r) { beam_put(r, (int16)x, (int16)y); return; }
     /* misiles, bombas y explosiones con los colores de la sala (mkzobj.py: clave sm, 0, 0xC000) */
     if (zebes_obj_draw(sm, 0, 0xC000, (int16)x, (int16)y)) return;
   }
@@ -3446,11 +3514,13 @@ void md_post(void) {
     /* (los índices que cambiaron, uno por uno: Mother Brain cambia colores lejos entre sí y el rango entero era casi
        toda la paleta) */
     uint8 narrow = nt_palette_hi - nt_palette_lo < 32, few = narrow;
+    uint8 p7 = md_mb_pal7 && boss_id == 10;     /* (la cabeza muerta de Mother Brain: la línea 1 desde la paleta 7) */
     if (!few) {                                 /* (rango grande: ¿pocos grupos de 8 sueltos? hasta 6) */
       uint16 nb = 0;
       for (uint16 b = nt_palette_lo >> 3; b <= (uint16)(nt_palette_hi >> 3) && nb <= 6; b++) if (nt_pal_bits[b]) nb++;
       few = nb <= 6;
     }
+    if (p7) few = 0;                            /* (la línea 1 sale de otros índices que los de cram_rev) */
     if (!md_zebes) ;                            /* (el líquido es solo de Zebes) */
     else {
       /* el líquido rehace solo los colores que salen de los índices marcados (lq_partial), salvo que haya cambiado casi
@@ -3487,6 +3557,7 @@ void md_post(void) {
       for (uint16 i = 64; i; i--) {
         uint16 o = *off++;
         if (o == 0xFFFE) { c++; continue; }
+        if (p7 && o >= 290 && o < 320 && c >= cram + 16 && c < cram + 32) o += 192;
         uint16 v = o == 0xFFFF ? 0 : *(const uint16 *)(lut + (uint16)(*(const uint16 *)(pb + o) << 1));
         if (tint_on && c < cram + 48 && o != 0xFFFF) v = tint_cram(*(const uint16 *)(pb + o));
         if (v != *c && !(i > 32 && (fine_on >> (64 - i)) & 1)) { *c = v; cram_dirty = 1; }

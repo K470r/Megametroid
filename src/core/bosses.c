@@ -522,6 +522,8 @@ NT_BOSS void MotherBrain_AddSpritemapToOam(uint16 j, uint16 r18, uint16 r20, uin
     DrawEnemySpritemap(0xA9, j, x, y, pal, tiles);
     return;
   }
+  { extern uint8 md_mb_pal7;                    /* (md_engine.c: la cabeza con la paleta 7, al morir) */
+    if (pal && md_mb_pal7 != (pal == 0x0E00)) { md_mb_pal7 = pal == 0x0E00; nt_pal_all(); } }
   uint16 c = cur_enemy_index;
   cur_enemy_index = 31 << 6;
   if (zebes_obj_draw_fb(j, pal ? pal : gEnemyData(0x40)->palette_index, tiles, (int16)x, (int16)y) && !pal)

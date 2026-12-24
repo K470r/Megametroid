@@ -1156,3 +1156,43 @@ motor 14113: el brazo en diagonal en el SNES; la Genesis lo dibujaba bajo y cort
 al SNES. En 1054 cuadros: 26 más parecidos al SNES, 2 con el brazo de abajo visible (en el SNES está, más oscuro; antes
 la Genesis no lo dibujaba). Rendimiento: igual, salvo Mother Brain +0,5 % (dibuja lo que antes esperaba).
 Ojo: `zebes_dma_runs` cambia la página: la tabla del depósito se vuelve a poner antes de cada clave.
+
+## Mother Brain: la muerte, el muslo y el hiperrayo (2026-12-24)
+
+Visto al jugarlo en el MiSTer (CRT):
+
+- **La cabeza muerta salía negra.** `MotherBrain_Phase3_Death_3` copia la paleta 1 de sprites a la 7
+  (`palette_buffer` 241-255), apaga la 1 y dibuja la cabeza con la 7 (`mbn_var_0D = 0x0E00`). En la Genesis la cabeza
+  va en la línea 1, hecha de la paleta 1: quedaba negra. Ahora `MotherBrain_AddSpritemapToOam` (bosses.c) avisa con
+  `md_mb_pal7` y, mientras tanto, la línea 1 toma sus colores de 241-255 (md_engine.c, la reconstrucción de la CRAM; por
+  el camino completo, no por `cram_rev`). Igual que el SNES: rojo, gris oscuro y gris claro al pudrirse.
+- **El cuerpo quedaba (negro) mientras se deshacía la cabeza, y sus trozos salían arriba a la izquierda con el letrero
+  de la huida.** `MotherBrain_Phase3_Death_5` borra el BG2 una sola vez (`tilemap_stuff` = 0x338 y
+  `nmi_flag_bg2_enemy_vram_transfer`), con el BG2 parpadeando (`HandleMotherBrainBodyFlickering`, un cuadro sí y otro
+  no). `nt_enemy_bg2_transfer` no hacía nada con el BG2 apagado (`bb_hide`): si el borrado caía en un cuadro apagado se
+  perdía, y el cuerpo seguía en el plano B (en el TAS caía en uno encendido). Ahora convierte también con el BG2
+  apagado (el vblank sube ceros mientras dure). Prueba: el TAS con el contador del cuerpo corrido un cuadro
+  (`poke 01a4`): antes, el cuerpo y la basura del letrero; ahora, como el SNES en las dos paridades.
+- **El muslo en un lugar errático** en cada paso hacia atrás y con los golpes del rayo. El respaldo por pieza (`frz_fb`)
+  se numeraba contando solo los dibujos del camino lento; los spritemaps que ya tenían su lugar van por el ensamblador
+  sin contarse, y una pieza cambiaba de número entre cuadros (visto con un registro de depuración: la clave 2621 era la
+  pieza 2 en un cuadro y la 0 en el siguiente, y se dibujaba el respaldo de la 2606). Ahora `FB_TICK`
+  (DrawEnemySpritemap, solo en las salas por cuadro) cuenta cada spritemap del enemigo, y el cuerpo de Mother Brain
+  (7 spritemaps por cuadro) tiene 8 piezas con respaldo, en los lugares de los enemigos 24-27. Rendimiento: unos 100
+  cuadros más de espera en la pelea entera (dibuja lo que antes faltaba); el resto del juego igual (±30, ruido).
+
+### Pendiente: el hiperrayo en la pelea sale cortado
+
+Mejoró (2026-12-23: `boss_need` deja 1 de margen con el hiperrayo y `beam_put` alterna el orden de las piezas cada
+cuadro), pero no está bien. Medido en 96 cuadros disparando en diagonal: 364 piezas dibujadas antes, 511 ahora; en
+horizontal casi siempre las 7. Con dos disparos en el aire todavía se corta.
+
+Por qué: el hiperrayo son hasta 10 piezas de 8x8 por disparo (tiles 0x30-0x37 con volteos) y Mother Brain con su
+cuerpo, el cuello, la cabeza, los anillos y las explosiones llena los 80 sprites de la Genesis (64 para el jefe más lo
+demás, `boss_cap`). `mkmd.beam_merge` no puede juntar las piezas del hiperrayo en sprites más grandes porque las
+seguidas usan el mismo tile volteado, y un sprite grande de la Genesis necesita tiles distintos seguidos en la VRAM.
+
+Idea para arreglarlo: copiar en la VRAM los tiles de las piezas seguidas (volteadas y en orden) para que una fila del
+rayo sea un sprite de 4x1 o 2x2: con 3-4 sprites por disparo en vez de 10 entra todo. Hay lugar libre en la VRAM:
+0xEBC0-0xEBFF (2 tiles) y 0xEF80-0xEFFF (4 tiles); haría falta más (o usar los del rayo normal, que con el hiperrayo
+no se dibuja).

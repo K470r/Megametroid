@@ -50,6 +50,8 @@ static void bb_convert(uint16 n, uint32 rows);
 #define bb_rsum ((uint32 *)((uint8 *)cinematic_text_tilemap + (room_ptr == 0xDD58 ? 2400 : 3904)))
 static uint32 bb_rows;                            /* filas convertidas que esperan al vblank (bits) */
 static uint8 bb_hide;                             /* el BG2 no está en ninguna pantalla del SNES: el plano B vacío */
+static uint8 bb_zero;                             /* bb_vblank sube filas vacías (el BG2 fuera de las pantallas) */
+static const uint16 bb_zrow[32];
 static void bb_vblank(void);
 static uint8 bt_pending;                          /* volver a subir los tiles del cuerpo (0xF000) en el vblank */
 static void bt_dma(void);
@@ -428,7 +430,8 @@ static void draw_window(uint8 L) {            /* (VDP libre) toda la ventana de 
 #define FRZ_NSLOT 3
 #define FRZ_NMAX 48
 static uint16 frz_t0 = FRZ_TILE0, frz_slot = FRZ_SLOT;
-static uint8 frz_ns = FRZ_NSLOT, frz_stream;
+static uint8 frz_ns = FRZ_NSLOT;
+uint8 frz_stream;                                 /* (md_engine.c, FB_TICK) */
 #define FRZ_KEEP 8                      /* cuadros sin dibujarse antes de soltar el lugar (el parpadeo del final) */
 static uint16 frz_id_s[FRZ_NSLOT], frz_last_s[FRZ_NSLOT];
 static uint8 frz_q_l_s[FRZ_NSLOT], frz_q_s[FRZ_NSLOT];
@@ -483,7 +486,7 @@ const MdRoom *zebes_use(void) {
   else zph_on = 0;
   zph_state = roomdefroomstate_ptr;
   { void cp_room_(void); cp_room_(); }
-  zbb = 0; bb_n = 0; bb_ever = 0; bt_pending = 0; bb_redo = 0; bb_rows = 0; bb_hide = 0;
+  zbb = 0; bb_n = 0; bb_ever = 0; bt_pending = 0; bb_redo = 0; bb_rows = 0; bb_hide = 0; bb_zero = 0;
   for (uint16 i = 0; i < NT_ZEBES_NBOSSBG2; i++)
     if (kZebesBossBg2[i].gfx == kZebesStates[f].gfx) zbb = &kZebesBossBg2[i];
   for (uint16 i = 0; i < 64; i++) zcache[i].zo = 0;   /* (md_ovl: la intro pudo dejar cualquier cosa, docs/60) */
@@ -872,8 +875,10 @@ void zebes_frame(uint16 ax, uint16 ay, uint16 bx, uint16 by) {
     uint8 h = !((reg_TM | reg_TS) & 2);
     if (h != bb_hide) {
       bb_hide = h;
-      if (h) { memset(bb_buf, 0, (bb_sum & ~31) * 2); bb_n = bb_sum & ~31; bb_rows = 0xFFFFFFFF; }
-      else bb_redo = 1;
+      /* (Mother Brain al morir, HandleMotherBrainBodyFlickering $AD:F41C: el BG2 entra y sale cada cuadro. El mapa
+         queda en bb_buf: se suben filas vacías y después otra vez las suyas, sin volver a convertir el cuerpo; antes
+         se borraba y se rehacía entero, y la conversión tardaba más que el parpadeo: el cuerpo casi no se veía) */
+      bb_zero = h; bb_n = bb_sum & ~31; bb_rows = 0xFFFFFFFF;
     }
   }
   if (bb_redo && zbb && bb_ever) { nt_enemy_bg2_transfer(); bb_redo = 0; }   /* la caché se vació: el cuerpo otra vez */
@@ -1143,7 +1148,7 @@ static inline uint16 bb_tile(uint16 w, uint8 mph) {   /* el tile de la palabra (
   }
   return t;
 }
-static void bb_convert(uint16 n, uint32 rows) {   /* rows: filas (de 32) que cambiaron */
+__attribute__((noinline)) static void bb_convert(uint16 n, uint32 rows) {   /* rows: filas (de 32) que cambiaron */
   uint8 mph = melt_phase();
   uint8 lp = md_cur_page;
   map_page(ZEBES_BOSS_PAGE);
@@ -1233,8 +1238,12 @@ uint8 nt_enemy_bg2_unchanged(void) {
   return 1;
 }
 
+/* (también con el BG2 apagado, bb_hide: el vblank sube ceros mientras dure y el buffer queda al día. Al morir Mother
+   Brain el BG2 parpadea (HandleMotherBrainBodyFlickering $AD:F41C) y MotherBrain_Phase3_Death_5 borra el cuerpo una
+   sola vez; si caía en un cuadro apagado se perdía: el cuerpo quedaba (negro) mientras se deshacía la cabeza y sus
+   trozos salían arriba a la izquierda con los colores del letrero de la huida) */
 void nt_enemy_bg2_transfer(void) {
-  if (!md_zebes || !zbb || bb_hide) return;
+  if (!md_zebes || !zbb) return;
   /* las filas ya esperaron BC_HOLD cuadros a sus tiles: sin mapas nuevos hasta que entren (si no, la cola no se vaciaba
      con la boca cambiando en cada cuadro; las sumas de las filas quedan las del último convertido) */
   if (bc_npend && bb_n && (bc_atomic & BC_WMASK) >= BC_HOLD * BC_W1 && !bb_redo) return;
@@ -1263,12 +1272,26 @@ void nt_enemy_bg2_transfer(void) {
 }
 
 extern uint32 md_bb_rows_done;                    /* md_rbeam.c: filas que el cuerpo reescribió en este vblank */
+/* El BG2 del jefe es de 32x32 y el SNES lo repite a lo ancho; el plano B tiene 64 columnas. Con Mother Brain
+   (reg_BG2HOFS = 34 - x, negativo al avanzar) la franja izquierda de la pantalla muestra las últimas columnas del
+   mapa repetidas (vacías: negro, detrás de los caños); en la Genesis eran las columnas 48-63 del plano B, con restos
+   de otros fondos. Las columnas 16-31 de cada fila van también a las 48-63 (hasta 128 píxeles de corrimiento; solo
+   en su sala: los demás jefes no cambian). */
+NT_LATE __attribute__((noinline, optimize("Os"))) static void bb_wrap(uint16 r) {
+  for (uint16 k = 0; k < 2; k++) {
+    const uint16 *b = (bb_zero ? bb_zrow : bb_buf + r * 32) + 16;
+    vdp_set_vram_write(MD_VRAM_PLANE_B + (r + 32 * k) * 128 + 96);
+    for (uint16 i = 0; i < 16; i++) VDP_DATA = b[i];
+  }
+}
 static void bb_vblank(void) {
   for (uint16 r = 0; r < bb_n >> 5; r++) {
     if (!(bb_rows & (1UL << r))) continue;
     md_bb_rows_done |= 1UL << r;
-    vdp_dma_vram(bb_buf + r * 32, MD_VRAM_PLANE_B + r * 128, 32);
-    vdp_dma_vram(bb_buf + r * 32, MD_VRAM_PLANE_B + (r + 32) * 128, 32);
+    const uint16 *b = bb_zero ? bb_zrow : bb_buf + r * 32;
+    vdp_dma_vram(b, MD_VRAM_PLANE_B + r * 128, 32);
+    vdp_dma_vram(b, MD_VRAM_PLANE_B + (r + 32) * 128, 32);
+    if (room_ptr == 0xDD58) bb_wrap(r);
   }
   if (zbb && zbb->cache) memcpy(bc_shown, bc_next, BC_B);   /* ahora se ve este mapa */
   bb_n = 0; bb_rows = 0;
@@ -1575,6 +1598,10 @@ void zebes_force_prio(uint8 on) {      /* (on 2: todas con prioridad baja, los r
   psweep = 0; psweep_x0 = wx[0];
 }
 uint8 zebes_prio_busy(void) { return psweep < ZW; }
+/* el cuerpo de un jefe va en el plano B (Kraid, Mother Brain: el BG2 del SNES) con prioridad alta delante de las
+   celdas de la sala: con el plano A todo en prioridad alta (la luz de la bomba) el cuerpo quedaba tapado. Ahí la
+   bomba va con el tinte (md_cone.c) */
+NT_LATE __attribute__((noinline, optimize("Os"))) uint8 zebes_body_on_b(void) { return md_zebes && zbb && bb_ever && !bb_hide; }
 /* rayos X: el plano B con prioridad baja (low) o la suya: se vuelve a escribir (la ventana de la capa 2 o el cielo
    de una vez; el fondo de biblioteca, de a 8 filas por vblank) */
 void zebes_plane_b_low(uint8 low) {
@@ -1630,6 +1657,20 @@ static uint8 frz_is_fb(uint16 id) {              /* (la última pasada no pisa l
   const uint16 *f = frz_fb;
   for (uint16 i = 0; i < FRZ_FB_N + FRZ_EPFB_N; i++) if (f[i] == id) return 1;
   return 0;
+}
+/* la pieza del respaldo (frz_fb): el número de spritemap que el enemigo dibuja en el cuadro (md_engine.c, FB_TICK:
+   uno por DrawEnemySpritemap). Antes se contaban solo los dibujos que pasaban por zebes_obj_draw_slow: los que ya tenían su
+   lugar van por el ensamblador sin contarse, y el número de una pieza cambiaba de un cuadro a otro. Con una pose nueva
+   subiéndose se dibujaba el respaldo de otra pieza en su lugar: el muslo de Mother Brain aparecía donde no debía en
+   cada paso hacia atrás y con los golpes del rayo. Solo los de enemigos (sin 0x4000, objetos de sprite; ni 0x8000,
+   proyectiles). Un enemigo tiene 2 piezas con respaldo; el cuerpo de Mother Brain (7 spritemaps por cuadro), 8, en
+   los lugares de los enemigos 24-27, que en esa sala no hay */
+uint16 fbc_en = 0xFFFF, fbc_lf;                  /* (md_engine.c, FB_TICK) */
+uint8 fbc_part;
+NT_LATE __attribute__((noinline, optimize("Os"))) static uint16 *fb_slot(void) {
+  uint16 e = (cur_enemy_index >> 6) & 31;
+  if (!e && room_ptr == 0xDD58) return fbc_part < 8 ? &frz_fb[48 + fbc_part] : 0;
+  return fbc_part < 2 ? &frz_fb[e * 2 + fbc_part] : 0;
 }
 static void frz_reset(void) {
   frz_nq = 0;
@@ -1899,14 +1940,8 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
       map_page(ZEBES_FRZ_PAGE);
       uint16 t = frz_get(n);
       uint16 *fb = 0;
-      if (frz_stream && kZebesFrz[4 * n + 2] >= FRZ_FB_MIN) {
-        /* (por enemigo y por pieza grande del cuadro: un enemigo dibuja varias, Draygon el cuerpo y los brazos) */
-        static uint16 fb_en = 0xFFFF, fb_lf;
-        static uint8 fb_part;
-        if (cur_enemy_index == fb_en && frz_lf == fb_lf) fb_part++;
-        else { fb_en = cur_enemy_index; fb_lf = frz_lf; fb_part = 0; }
-        if (fb_part < 2) fb = &frz_fb[((cur_enemy_index >> 6) & 31) * 2 + fb_part];
-      }
+      if (frz_stream && kZebesFrz[4 * n + 2] >= FRZ_FB_MIN && !(tiles & 0xC000) && fbc_en == cur_enemy_index && fbc_lf == frz_lf)
+        fb = fb_slot();
       if (t) {
         put_recs_t(kZebesFrzRecs + kZebesFrz[4 * n + 3], x, y, t); ok = 1;
         if (fb) *fb = n;
@@ -1938,6 +1973,8 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
 /* (el ensamblador de abajo dibuja lo que ya tiene su lugar sin pasar por aquí, sin poner el respaldo: este lo pone en
    cada dibujo, para quien necesita que el respaldo sea lo último que se vio) */
 NT_LATE uint8 zebes_obj_draw_fb(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
+  if (cur_enemy_index != fbc_en || frz_lf != fbc_lf) { fbc_en = cur_enemy_index; fbc_lf = frz_lf; fbc_part = 0; }
+  else fbc_part++;
   return zebes_obj_draw_slow(sm, pal, tiles, x, y);
 }
 

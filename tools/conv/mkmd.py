@@ -446,8 +446,51 @@ def beam_common(rom):
             if dx >= 0x100:
                 dx -= 0x200
             recs.append((y, 0, attr, dx))
-        out.append((sm, recs))
+        out.append((sm, beam_merge(recs)))
     return bytes(tiles), out, bytes(expl)
+
+
+def beam_merge(recs):
+    """las piezas de 8x8 del rayo de a pares en un sprite de 16x8 (o de 8x16): el SNES tiene 128 sprites y 32 por
+    línea, la Genesis 64 y 16. El hiperrayo son pares de piezas en escalera con tiles seguidos (t a la izquierda, t + 1
+    a la derecha): con Mother Brain y sus explosiones no entraban y el rayo salía a trozos. Un sprite de 2x1 de la
+    Genesis usa los tiles t y t + 1 (volteado: t + 1 a la izquierda); uno de 1x2, t arriba y t + 1 abajo (volteado
+    vertical: al revés). Solo con los tiles del rayo (BEAM_TILE..+7), la misma prioridad, línea y volteo."""
+    def beam_t(at):
+        t = at & 0x7FF
+        return t - BEAM_TILE if BEAM_TILE <= t < BEAM_TILE + 8 else None
+    used = [False] * len(recs)
+    out = []
+    for i, (y, sz, at, x) in enumerate(recs):
+        if used[i]:
+            continue
+        used[i] = True
+        ti = beam_t(at)
+        best = None
+        if ti is not None:
+            hf, vf = (at >> 11) & 1, (at >> 12) & 1
+            for j in range(i + 1, len(recs)):
+                y2, _, at2, x2 = recs[j]
+                if used[j] or (at2 & 0xF800) != (at & 0xF800) or beam_t(at2) is None:
+                    continue
+                tj = beam_t(at2)
+                if y2 == y and abs(x2 - x) == 8:            # lado a lado: 2x1
+                    left, right = ((ti, x), (tj, x2)) if x < x2 else ((tj, x2), (ti, x))
+                    a, b = (right[0], left[0]) if hf else (left[0], right[0])
+                    if b == a + 1 and a < 7:
+                        best = (j, (y, 0x0400, (at & 0xF800) | (BEAM_TILE + a), left[1]))
+                        break
+                if x2 == x and abs(y2 - y) == 8 and best is None:   # uno sobre otro: 1x2
+                    top, bot = ((ti, y), (tj, y2)) if y < y2 else ((tj, y2), (ti, y))
+                    a, b = (bot[0], top[0]) if vf else (top[0], bot[0])
+                    if b == a + 1 and a < 7:
+                        best = (j, (top[1], 0x0100, (at & 0xF800) | (BEAM_TILE + a), x))
+        if best:
+            used[best[0]] = True
+            out.append(best[1])
+        else:
+            out.append((y, sz, at, x))
+    return out
 
 
 def zebes_proj_keys(rom):

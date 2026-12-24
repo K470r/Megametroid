@@ -129,3 +129,15 @@ como `ed_want` en la Genesis, que además mira `game_time_hours`.
 
 Lo que queda: la nave al principio de su escena es tan chica que en bloques de 8x4 casi no se ve (en el SNES son
 ~10 píxeles); las rayas del BG3 sobre el traje no están (solo su azul); destellos de uno o dos cuadros.
+
+### El cambio de escena del modo 7 al espacio (2026-12-24)
+
+Cuando `CinematicFunction_Intro_Func118` pone BGMODE 1, `md_ending_frame` cargaba el grupo nuevo después de que el
+motor dibujara los sprites con los registros del viejo, y armaba las pantallas fijas sin interrupciones durante ~15
+cuadros: la Genesis mostraba la lista de sprites vieja con los tiles nuevos (un cuadrado magenta donde el SNES tiene
+el planeta). Ahora los sprites (`ed_spr`, `EndingStar`) y los colores del cuadro se arman con el grupo que se va a
+cargar (`ed_want`), `ed_load` sube con los tiles la lista de sprites y la CRAM de ese cuadro, y `ed_put_static` no
+vuelve a buscar la celda igual a la anterior: el cambio tarda 9 cuadros menos y el final llega 24 cuadros antes. Queda
+un cuadro negro (la carga con la pantalla apagada). La elipse negra alrededor del rayo de la explosión y la cúpula del
+planeta que el SNES tapa de blanco son la pantalla secundaria sumada (CGWSEL 0x02, CGADSUB 0x11 / 0x33): sin color math
+entre capas en la Genesis.

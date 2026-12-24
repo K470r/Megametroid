@@ -76,6 +76,30 @@ más en ~220; con Samus en la sala, igual que antes.
 Prueba: `huida.sh` con `SALA=91F8` y `SALA=DE4D`; la llegada, con la ROM de la regresión (escena zebes, cuadros del
 motor 10083-11017) contra hlref con la entrada del bot (`in_z2.txt`, cuadro del SNES = 10757 + cuadro del motor).
 
+## El despegue, cuadro a cuadro con el SNES (2026-12-24)
+
+Comparación con el TAS en los dos sistemas desde que Samus se para sobre la nave hasta el porcentaje (las capturas y
+la tabla quedan fuera del repositorio). Lo arreglado:
+
+- **El polvo del despegue** (stru_86A379, lo larga `GunshipTop_18` $A2:AC1B) usa los tiles 0x160-0x1FF que
+  `GunshipTop_17` $A2:ABC7 sube de $94:C800. En el estado 9261 sus claves van al juego común, y `mkzobj` las convertía
+  con la VRAM de la carga (las copias de `ROOM_VRAM_OPS_NOLOAD` no se hacen al cargar): salían trozos de la nave con
+  otros colores debajo de ella. Ahora, en esos estados, lo común se convierte con la VRAM ya copiada (conversor:
+  `make full`).
+- **Proyectiles del juego común fuera de las salas por cuadro:** `md_draw_eprojs_asm` iba a `zfrz_put`, que lee
+  `frz_hc`, `frz_pend` y los registros de la zona del jefe, que solo se llevan con `frz_stream`. En 91F8 dibujaba un
+  cuadrado de sprites basura; sin `frz_stream` va directo a `zebes_ep_draw`.
+- **La nave encendida:** ~44 tiles por cuadro con las copias de VRAM del enemigo; `vcp_vblank` los escribía con el
+  68000 y el vblank pasaba a la imagen, así que la interrupción de la línea 31 llegaba tarde y la parte de arriba de
+  la nave salía con los colores del HUD. Ahora un DMA por tile.
+- **El fundido de `GameState_38`** ($82:84BD, `HandleFadeOut` hasta INIDISP 0x80): `md_post` usa el brillo también en
+  los estados 38 y 39; `zebes_obj_colors` arma la línea 3 ya con el brillo (la interrupción la lee en medio de la
+  lógica) y el vblank pone el HUD con `cram_out`.
+
+Lo que queda: el polvo tiene 6 proyectiles y solo se ven 4 (la sala llena los tiles de sprites y el depósito del juego
+común tiene 3 lugares); los morados del cielo, las montañas del fondo y las luces oscuras de debajo de la nave son
+límites de color (8 niveles por canal). Los relámpagos caen en los mismos cuadros que en el SNES.
+
 ## Lo que falta
 
 - **El estado 39** (el final y los créditos, $8B:D443): `nt_unimpl` (docs/46, siguiente bloque).

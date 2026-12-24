@@ -1930,6 +1930,10 @@ __asm__(
   "    rts\n"
   "6:  move.w %d1,%d7\n"                   /* n (la entrada de la caché) */
   "    move.w %d1,%d0\n"
+  /* (zfrz_put lee frz_hc, frz_pend y los registros de la zona del jefe, que solo se llevan en las salas por cuadro:
+     en las demás, como el polvo del despegue en el juego común, dibujaba lo que quedara ahí: sprites basura) */
+  "    tst.b frz_stream\n"
+  "    beq 7f\n"
   "    move.w (%a5,%d5.w),%d1\n"
   "    add.w %d4,%d1\n"
   "    movea.w %d1,%a1\n"                    /* y */
@@ -1937,7 +1941,7 @@ __asm__(
   "    jsr zfrz_put\n"                       /* (md_zebes.c: con el lugar ya puesto) */
   "    tst.w %d0\n"
   "    bne 9b\n"
-  "    move.w (%a5,%d5.w),%d0\n"                   /* si no: zebes_ep_draw(n, x, y) */
+  "7:  move.w (%a5,%d5.w),%d0\n"                   /* si no: zebes_ep_draw(n, x, y) */
   "    add.w %d4,%d0\n"
   "    ext.l %d0\n"
   "    move.l %d0,-(%sp)\n"

@@ -1566,8 +1566,16 @@ static void boss_flash_post(void) {              /* (después de zebes_obj_color
   boss_flash_req = 0;
 }
 
+extern uint16 fbc_en, fbc_lf, frz_lf;
+extern uint8 fbc_part, frz_stream;
+/* (md_zebes.c, fb_slot: cada spritemap del enemigo es una pieza del respaldo, también los que se dibujan sin pasar
+   por la búsqueda y los que se prueban con varias paletas; solo en las salas por cuadro, frz_stream, las únicas con
+   respaldos) */
+#define FB_TICK() do { if (cur_enemy_index != fbc_en || frz_lf != fbc_lf) { fbc_en = cur_enemy_index; fbc_lf = frz_lf; \
+                         fbc_part = 0; } else fbc_part++; } while (0)
 void DrawEnemySpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pal, uint16 tiles) {  // 0x818AB8
   (void)bank;
+  if (frz_stream && md_zebes) FB_TICK();
   if (md_zebes && !pal && room_is_boss()) {
     uint16 base = gEnemyData(cur_enemy_index)->palette_index;
     if (base && zebes_obj_draw(sm, base, tiles, (int16)x, (int16)y)) { boss_flash_req = 0x80 | (base >> 9); return; }
@@ -1595,7 +1603,11 @@ uint8 DrawEnemyExtSpritemap(uint8 bank, uint16 sm, uint16 x, uint16 y, uint16 pa
   /* Zebes (mkzobj.py, docs/44 punto B): el cuerpo entero si la sala lo tiene; el destello (paleta 0) y el congelado
      (0x0C00) van pieza por pieza, como hasta ahora (DrawEnemySpritemap los resuelve). Clave con tiles | 0x2000
      (mkzobj.py: no choca con un spritemap normal de la misma dirección) */
-  if (md_zebes) return zebes_has_whole && pal && pal != 0x0C00 && zebes_obj_draw(sm, pal, tiles | 0x2000, (int16)x, (int16)y);
+  if (md_zebes) {
+    if (!(zebes_has_whole && pal && pal != 0x0C00)) return 0;
+    if (frz_stream) FB_TICK();
+    return zebes_obj_draw(sm, pal, tiles | 0x2000, (int16)x, (int16)y);
+  }
   return drawkey(7, sm, pal, tiles, (int16)x, (int16)y);
 }
 

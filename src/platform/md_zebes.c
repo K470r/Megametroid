@@ -430,7 +430,8 @@ static void draw_window(uint8 L) {            /* (VDP libre) toda la ventana de 
 #define FRZ_NSLOT 3
 #define FRZ_NMAX 48
 static uint16 frz_t0 = FRZ_TILE0, frz_slot = FRZ_SLOT;
-static uint8 frz_ns = FRZ_NSLOT, frz_stream;
+static uint8 frz_ns = FRZ_NSLOT;
+uint8 frz_stream;                                 /* (md_engine.c, FB_TICK) */
 #define FRZ_KEEP 8                      /* cuadros sin dibujarse antes de soltar el lugar (el parpadeo del final) */
 static uint16 frz_id_s[FRZ_NSLOT], frz_last_s[FRZ_NSLOT];
 static uint8 frz_q_l_s[FRZ_NSLOT], frz_q_s[FRZ_NSLOT];
@@ -1657,6 +1658,20 @@ static uint8 frz_is_fb(uint16 id) {              /* (la última pasada no pisa l
   for (uint16 i = 0; i < FRZ_FB_N + FRZ_EPFB_N; i++) if (f[i] == id) return 1;
   return 0;
 }
+/* la pieza del respaldo (frz_fb): el número de spritemap que el enemigo dibuja en el cuadro (md_engine.c, FB_TICK:
+   uno por DrawEnemySpritemap). Antes se contaban solo los dibujos que pasaban por zebes_obj_draw_slow: los que ya tenían su
+   lugar van por el ensamblador sin contarse, y el número de una pieza cambiaba de un cuadro a otro. Con una pose nueva
+   subiéndose se dibujaba el respaldo de otra pieza en su lugar: el muslo de Mother Brain aparecía donde no debía en
+   cada paso hacia atrás y con los golpes del rayo. Solo los de enemigos (sin 0x4000, objetos de sprite; ni 0x8000,
+   proyectiles). Un enemigo tiene 2 piezas con respaldo; el cuerpo de Mother Brain (7 spritemaps por cuadro), 8, en
+   los lugares de los enemigos 24-27, que en esa sala no hay */
+uint16 fbc_en = 0xFFFF, fbc_lf;                  /* (md_engine.c, FB_TICK) */
+uint8 fbc_part;
+NT_LATE __attribute__((noinline, optimize("Os"))) static uint16 *fb_slot(void) {
+  uint16 e = (cur_enemy_index >> 6) & 31;
+  if (!e && room_ptr == 0xDD58) return fbc_part < 8 ? &frz_fb[48 + fbc_part] : 0;
+  return fbc_part < 2 ? &frz_fb[e * 2 + fbc_part] : 0;
+}
 static void frz_reset(void) {
   frz_nq = 0;
   for (uint16 i = 0; i < frz_ns; i++) frz_id[i] = 0xFFFF;
@@ -1925,14 +1940,8 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
       map_page(ZEBES_FRZ_PAGE);
       uint16 t = frz_get(n);
       uint16 *fb = 0;
-      if (frz_stream && kZebesFrz[4 * n + 2] >= FRZ_FB_MIN) {
-        /* (por enemigo y por pieza grande del cuadro: un enemigo dibuja varias, Draygon el cuerpo y los brazos) */
-        static uint16 fb_en = 0xFFFF, fb_lf;
-        static uint8 fb_part;
-        if (cur_enemy_index == fb_en && frz_lf == fb_lf) fb_part++;
-        else { fb_en = cur_enemy_index; fb_lf = frz_lf; fb_part = 0; }
-        if (fb_part < 2) fb = &frz_fb[((cur_enemy_index >> 6) & 31) * 2 + fb_part];
-      }
+      if (frz_stream && kZebesFrz[4 * n + 2] >= FRZ_FB_MIN && !(tiles & 0xC000) && fbc_en == cur_enemy_index && fbc_lf == frz_lf)
+        fb = fb_slot();
       if (t) {
         put_recs_t(kZebesFrzRecs + kZebesFrz[4 * n + 3], x, y, t); ok = 1;
         if (fb) *fb = n;
@@ -1964,6 +1973,8 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
 /* (el ensamblador de abajo dibuja lo que ya tiene su lugar sin pasar por aquí, sin poner el respaldo: este lo pone en
    cada dibujo, para quien necesita que el respaldo sea lo último que se vio) */
 NT_LATE uint8 zebes_obj_draw_fb(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
+  if (cur_enemy_index != fbc_en || frz_lf != fbc_lf) { fbc_en = cur_enemy_index; fbc_lf = frz_lf; fbc_part = 0; }
+  else fbc_part++;
   return zebes_obj_draw_slow(sm, pal, tiles, x, y);
 }
 

@@ -3891,17 +3891,10 @@ void md_vblank(uint16_t late) {
   if (nspr_shown > n) vdp_fill_vram(MD_VRAM_SPRITES + n * 8, 0, (nspr_shown - n) * 4);
   nspr_shown = n;
   if (c) vdp_dma_vram(md_cone_sat(md_spr_bank(so)), MD_VRAM_SPRITES + (MAX_SPR - c) * 8, c * 4);
-  { void zebes_frz_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_frz_vblank(); }   /* (md_zebes.c) */
-  { void zebes_corpse_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_corpse_vblank(); }   /* (cadáveres) */
-  VBS(2);
-  for (uint16 k = 0; k < MB_PER; k++)
-    if (mb_dma_n[k]) { vdp_dma_vram(mb_buf + k * 256, mb_dma_dst[k], mb_dma_n[k]); mb_dma_n[k] = 0; }
-  if (!mb_shown) md_cone_vblank();
-  /* tiles dinámicos de Ridley */
-  for (uint16 i = 0; i < dyn_n; i++)
-    vdp_dma_vram(kDynTiles + dyn_q[i]->off, dyn_q[i]->tile * 32, 64);
-  dyn_n = 0;
-  /* tiles de Samus */
+  /* tiles de Samus: antes que los de los enemigos de Zebes (frz_vblank, que mide lo que queda y deja para el cuadro
+     siguiente lo que no entra, y tiene respaldo) y los del cuerpo de Mother Brain. Iban después: en la pelea final el
+     vblank se acababa antes en 1 de cada 25 cuadros y Samus se dibujaba con la pose nueva sobre los tiles de la vieja
+     (piernas y brazos sueltos junto al torso) */
   if (vb_lines_left() >= 14) {                 /* si la huida se llevó el vblank, los de Samus esperan al siguiente */
     /* los que ya están en la VRAM no se vuelven a copiar (el SNES los copia cada cuadro; aquí la DMA para al 68000) */
     if (samus_dma_src[0] && (samus_dma_src[0] != samus_vram_src[0] || samus_dma_tiles[0] != samus_vram_n[0])) {
@@ -3918,6 +3911,16 @@ void md_vblank(uint16_t late) {
     samus_dma_src[0] = samus_dma_src[1] = 0;
     if (intro_on || cine_stage) samus_vram_src[0] = samus_vram_src[1] = 0;   /* ahí se usa la VRAM para otras cosas */
   }
+  { void zebes_frz_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_frz_vblank(); }   /* (md_zebes.c) */
+  { void zebes_corpse_vblank(void); if (md_zebes && !cine_stage && !room_pending) zebes_corpse_vblank(); }   /* (cadáveres) */
+  VBS(2);
+  for (uint16 k = 0; k < MB_PER; k++)
+    if (mb_dma_n[k]) { vdp_dma_vram(mb_buf + k * 256, mb_dma_dst[k], mb_dma_n[k]); mb_dma_n[k] = 0; }
+  if (!mb_shown) md_cone_vblank();
+  /* tiles dinámicos de Ridley */
+  for (uint16 i = 0; i < dyn_n; i++)
+    vdp_dma_vram(kDynTiles + dyn_q[i]->off, dyn_q[i]->tile * 32, 64);
+  dyn_n = 0;
   if (arm_dma) { vdp_dma_vram(arm_dma, ARM_TILE * 32, 16); arm_dma = 0; }
   if (gr_dirty) { vdp_dma_vram(&gr_tiles[0][0], GRAPPLE_TILE * 32, 80); gr_dirty = 0; }
   if (beam_dma) {                    /* (y los 6 de la explosión del rayo, fijos: mkmd.beam_common) */

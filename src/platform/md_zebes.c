@@ -1237,8 +1237,12 @@ uint8 nt_enemy_bg2_unchanged(void) {
   return 1;
 }
 
+/* (también con el BG2 apagado, bb_hide: el vblank sube ceros mientras dure y el buffer queda al día. Al morir Mother
+   Brain el BG2 parpadea (HandleMotherBrainBodyFlickering $AD:F41C) y MotherBrain_Phase3_Death_5 borra el cuerpo una
+   sola vez; si caía en un cuadro apagado se perdía: el cuerpo quedaba (negro) mientras se deshacía la cabeza y sus
+   trozos salían arriba a la izquierda con los colores del letrero de la huida) */
 void nt_enemy_bg2_transfer(void) {
-  if (!md_zebes || !zbb || bb_hide) return;
+  if (!md_zebes || !zbb) return;
   /* las filas ya esperaron BC_HOLD cuadros a sus tiles: sin mapas nuevos hasta que entren (si no, la cola no se vaciaba
      con la boca cambiando en cada cuadro; las sumas de las filas quedan las del último convertido) */
   if (bc_npend && bb_n && (bc_atomic & BC_WMASK) >= BC_HOLD * BC_W1 && !bb_redo) return;

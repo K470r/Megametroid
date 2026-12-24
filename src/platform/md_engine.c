@@ -1539,6 +1539,10 @@ NT_LATE __attribute__((optimize("Os"))) static void boss_flash_cols(uint8 p) {
     if (cram[c] != v) { cram[c] = v; cram_dirty = 1; }
   }
 }
+/* MotherBrain_Phase3_Death_3 ($A9:AF54) copia la paleta 1 de sprites a la 7 y la cabeza se dibuja con la 7
+   (mbn_var_0D = 0x0E00) mientras la 1 se apaga: la línea 1 de la Genesis (hecha de la 1) quedaba negra. bosses.c lo
+   avisa al dibujar la cabeza; la línea 1 toma entonces sus colores de la 7 */
+uint8 md_mb_pal7;
 /* la línea 1 con sus colores ya en este cuadro (como el volcado de la paleta, de cram_off): con nt_pal_all solo, volvían
    en el cuadro siguiente, y si el jefe destellaba de nuevo (el SNES alterna cada cuadro) el destello los pisaba antes:
    Mother Brain se veía blanca todo el rato en vez de parpadear */
@@ -3498,11 +3502,13 @@ void md_post(void) {
     /* (los índices que cambiaron, uno por uno: Mother Brain cambia colores lejos entre sí y el rango entero era casi
        toda la paleta) */
     uint8 narrow = nt_palette_hi - nt_palette_lo < 32, few = narrow;
+    uint8 p7 = md_mb_pal7 && boss_id == 10;     /* (la cabeza muerta de Mother Brain: la línea 1 desde la paleta 7) */
     if (!few) {                                 /* (rango grande: ¿pocos grupos de 8 sueltos? hasta 6) */
       uint16 nb = 0;
       for (uint16 b = nt_palette_lo >> 3; b <= (uint16)(nt_palette_hi >> 3) && nb <= 6; b++) if (nt_pal_bits[b]) nb++;
       few = nb <= 6;
     }
+    if (p7) few = 0;                            /* (la línea 1 sale de otros índices que los de cram_rev) */
     if (!md_zebes) ;                            /* (el líquido es solo de Zebes) */
     else {
       /* el líquido rehace solo los colores que salen de los índices marcados (lq_partial), salvo que haya cambiado casi
@@ -3539,6 +3545,7 @@ void md_post(void) {
       for (uint16 i = 64; i; i--) {
         uint16 o = *off++;
         if (o == 0xFFFE) { c++; continue; }
+        if (p7 && o >= 290 && o < 320 && c >= cram + 16 && c < cram + 32) o += 192;
         uint16 v = o == 0xFFFF ? 0 : *(const uint16 *)(lut + (uint16)(*(const uint16 *)(pb + o) << 1));
         if (tint_on && c < cram + 48 && o != 0xFFFF) v = tint_cram(*(const uint16 *)(pb + o));
         if (v != *c && !(i > 32 && (fine_on >> (64 - i)) & 1)) { *c = v; cram_dirty = 1; }

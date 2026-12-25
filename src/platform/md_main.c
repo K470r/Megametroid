@@ -505,6 +505,25 @@ int main(bool hard) {
   if (dmaDataBuffer) { MEM_free(dmaDataBuffer); dmaDataBuffer = NULL; }
   DMA_setMaxQueueSize(DMA_QUEUE_SIZE_MIN);        /* (también vacía la cola: el puntero del búfer vuelve a NULL) */
   { extern void md_snd_init(void); md_snd_init(); }
+#ifdef MD_SND_ROCOLA
+  /* rocola para medir la música (EXPFL=-DMD_SND_ROCOLA, tools/snd/rocola.sh, docs/55 "Estilos"): sin el juego; toca
+     el conjunto y la pista que se escriben en md_rocola (conjunto << 8 | pista; retrorun: poke) */
+  { extern void music_upload(u16); extern void music_play(u8); extern void md_snd_frame(void);
+    extern u16 music_data_index;
+    static volatile u16 md_rocola __attribute__((used));
+    u16 cur = 0;
+    for (;;) {
+      SYS_doVBlankProcess();
+      md_snd_frame();
+      if (md_rocola != cur) {
+        cur = md_rocola;
+        music_data_index = cur >> 8;                /* (el conjunto del juego: music_play lo mira) */
+        music_upload(cur >> 8);
+        for (u16 i = 0; i < 4; i++) { SYS_doVBlankProcess(); md_snd_frame(); }
+        music_play(cur & 0xFF);
+      }
+    } }
+#endif
   JOY_setSupport(PORT_2, JOY_SUPPORT_OFF);
   menu_load_options();                            /* el idioma y las opciones guardados */
   { extern void VerifySRAM(void); VerifySRAM(); }   /* (la firma del SNES al encender: save.c) */

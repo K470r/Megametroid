@@ -16,7 +16,9 @@
  * estados.bin: por cuadro, por voz (8): srcn, pitch (u16), volL, volR (s8), env al final (u16), env máximo (u16),
  * kon (subpaso del KON dentro del cuadro + 1, 0 si no hubo), kof (idem), noise; 12 bytes por voz; después 8 bytes:
  * music_ptr_toplevel (la lista de patrones), la pista que suena (port_to_snes[0]), el efecto que suena en cada
- * biblioteca (sfxN.cur_sound) y sus prioridades (bit 0-2: sfx1-3.priority, bit 3: sfx3.some_value == 2). */
+ * biblioteca (sfxN.cur_sound), sus prioridades (bit 0-2: sfx1-3.priority, bit 3: sfx3.some_value == 2) y las voces con
+ * eco (EON de la música, reg_EON: lo usa el eco falso de tools/snd/arreglos.txt). Con la variable MM_ECO_LOG escribe en
+ * stderr el retardo y la realimentación del eco (EDL, EFB) cada vez que cambian. */
 #include "spc_player.c"
 #include <stdio.h>
 
@@ -121,8 +123,15 @@ int main(int argc, char **argv) {
           uint8 o[8] = {p->music_ptr_toplevel, p->music_ptr_toplevel >> 8, p->port_to_snes[0], p->sfx1.cur_sound,
                         p->sfx2.cur_sound, p->sfx3.cur_sound,
                         (p->sfx1.priority & 1) | (p->sfx2.priority & 1) << 1 | (p->sfx3.priority & 1) << 2 |
-                        (p->sfx3.some_value == 2) << 3, 0};
+                        (p->sfx3.some_value == 2) << 3, p->reg_EON};
           fwrite(o, 1, 8, st);
+        }
+        if (getenv("MM_ECO_LOG")) {
+          static int last = -1;
+          int now = p->echo_parameter_EDL | p->reg_EFB << 8;
+          if (now != last) fprintf(stderr, "eco cuadro %ld EDL %d EFB %d EON %02X\n", (long)frame,
+                                   p->echo_parameter_EDL, (int8)p->reg_EFB, p->reg_EON);
+          last = now;
         }
         dsp_getSamples(p->dsp, buf, 534);
         if (wav) fwrite(buf, 2, 534 * 2, wav);

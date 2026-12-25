@@ -213,6 +213,18 @@ class Instr:
         self.f0, self.alg, self.fb, self.oct, self.vol, self.noise = f0, alg, fb, oct, vol, noise
         # ops: 4 operadores (orden de los registros: S1, S3, S2, S4) (dt, mul, tl, ks, ar, d1r, sl, d2r, rr)
         self.ops = ops
+        self.lfo = 0                                # $B4: AMS << 4 | FMS (el LFO del YM2612; 0 = sin LFO)
+        self.am = (0, 0, 0, 0)                      # AM de cada operador ($60, bit 7)
+        self.capa = False                           # batería: además del golpe, la capa de ruido del PSG
+        self.golpes = []                            # batería: [(umbral dB, muestra)] del más fuerte al más suave
+
+    def pick(self, a):
+        """batería: la muestra para un golpe de amplitud a (relativa al más fuerte de la pista, self.ref)"""
+        db = 20 * np.log10(max(a, 1e-6) / max(getattr(self, "ref", 1.0), 1e-6))
+        for umbral, name in self.golpes:
+            if db >= umbral:
+                return name
+        return None
 
     def carriers(self):
         return {7: [0, 1, 2, 3], 6: [1, 2, 3], 5: [1, 2, 3], 4: [2, 3]}.get(self.alg, [3])
@@ -223,7 +235,8 @@ class Instr:
         for base in (0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90):
             for o in self.ops:
                 dt, mul, tl, ks, ar, d1r, sl, d2r, rr = o
-                out.append({0x30: (dt << 4) | mul, 0x40: tl, 0x50: (ks << 6) | ar, 0x60: d1r, 0x70: d2r,
+                am = self.am[len(out) % 4]
+                out.append({0x30: (dt << 4) | mul, 0x40: tl, 0x50: (ks << 6) | ar, 0x60: (am << 7) | d1r, 0x70: d2r,
                             0x80: (sl << 4) | rr, 0x90: 0}[base])
         return out
 
@@ -257,10 +270,16 @@ def read_instr_table(path):
     return tab
 
 
-def make_instr(ram, song, srcn, table):
+def make_instr(ram, song, srcn, table, patches=None):
     x, loopidx = brr.decode(ram, srcn)
     kv = dict(table.get((None, srcn), {}))
     kv.update(table.get((song, srcn), {}))
+    if "usa" in kv:                                 # un parche con nombre de la paleta de un estilo (@nombre)
+        pd = (patches or {}).get(kv["usa"])
+        if pd is None:
+            raise SystemExit(f"instrumentos: no hay un parche @{kv['usa']}")
+        kv = dict(pd, **{k: v for k, v in kv.items() if k != "usa"})
+        kv.setdefault("tipo", "fm")
     tipo = kv.get("tipo", "auto")
     f0 = float(kv["f0"]) if "f0" in kv else None   # (las armónicas se miden con esta altura)
     if tipo == "auto":
@@ -270,22 +289,37 @@ def make_instr(ram, song, srcn, table):
         if ins.f0 is None:
             ins = Instr("fm", f0=float(kv.get("f0", 440)))
         if "parche" in kv:                          # alg,fb,op1(dt:mul:tl:ks:ar:d1r:sl:d2r:rr),op2,op3,op4
-            p = kv["parche"].split(",")
-            ins.alg, ins.fb = int(p[0]), int(p[1])
-            ins.ops = [tuple(int(v) for v in o.split(":")) for o in p[2:6]]
+            set_patch(ins, kv)
     elif tipo == "psg":
         ins = auto_instr(x, loopidx, f0)
         ins.kind = "psg" if ins.f0 else "ruido"
     elif tipo == "ruido":
         ins = Instr("ruido")
+    elif tipo == "bateria":                         # estilos: un golpe en el DAC (tools/snd/bateria.py) + ruido
+        ins = Instr("bateria")
+        ins.golpes = sorted(((float(u), m) for m, u in (g.split(":") for g in kv.get("golpes", "").split(",") if g)),
+                            reverse=True)
+        capa = kv.get("capa", "0")
+        if capa.startswith("@"):                    # la capa es un parche FM con la altura de la muestra (timbal)
+            pd = (patches or {}).get(capa[1:])
+            if pd is None:
+                raise SystemExit(f"instrumentos: no hay un parche {capa}")
+            fm = auto_instr(x, loopidx, f0)
+            ins.f0 = fm.f0 or float(kv.get("f0", 440))
+            set_patch(ins, pd)
+            ins.kind, ins.capa = "bateria", "fm"
+            ins.vol = float(pd.get("vol", 0))
+        else:
+            ins.capa = "ruido" if capa == "1" else False
     else:
         ins = Instr("no")
     if "f0" in kv:
         ins.f0 = float(kv["f0"])
     ins.oct = int(kv.get("oct", 0))
-    ins.vol = float(kv.get("vol", 0))
+    ins.vol = float(kv.get("vol", 0)) + (ins.vol if ins.kind == "bateria" else 0)
     ins.noise = int(kv.get("ruido", -1))            # -1: la velocidad sale de la altura (noise_rate)
-    if ins.kind == "ruido":
+    ins.name = kv.get("nombre")
+    if ins.kind in ("ruido", "bateria"):
         # la percusión es una grabación (un platillo...) que se apaga sola y, sin lazo, el DSP corta la voz al final:
         # su volumen a lo largo de la muestra (RMS cada 64 muestras) y su brillo (centroide del espectro)
         xs = np.asarray(x, dtype=np.float64)
@@ -295,7 +329,78 @@ def make_instr(ram, song, srcn, table):
         sp = np.abs(np.fft.rfft((xs - xs.mean()) * np.hanning(len(xs)))) if len(xs) > 1 else np.zeros(2)
         fr = np.fft.rfftfreq(len(xs), 1 / 32000.0) if len(xs) > 1 else np.zeros(2)
         ins.cent = float((sp * fr).sum() / sp.sum()) if sp.sum() > 0 else 4000.0
+        if "decae" in kv:                           # la capa de ruido se apaga antes (dB por bloque de 64 muestras)
+            ins.senv = ins.senv * 10 ** (-float(kv["decae"]) * np.arange(len(ins.senv)) / 20)
     return ins
+
+
+def set_patch(ins, kv):
+    """el parche (y el LFO) de una línea de la tabla: parche=alg,fb,op1..op4 [lfo=fms:ams] [am=a,b,c,d]"""
+    p = kv["parche"].split(",")
+    ins.alg, ins.fb = int(p[0]), int(p[1])
+    ins.ops = [tuple(int(v) for v in o.split(":")) for o in p[2:6]]
+    if "lfo" in kv:
+        fms, ams = (int(v) for v in kv["lfo"].split(":"))
+        ins.lfo = (ams & 3) << 4 | (fms & 7)
+    if "am" in kv:
+        ins.am = tuple(int(v) for v in kv["am"].split(","))
+    ins.kind = "fm"
+
+
+# ---------------------------------------------------------------- estilos (docs/55, "Estilos")
+# MM_SND_ESTILO=a|b (make snd MM_SND_ESTILO=a): las pistas que tools/snd/arreglos.txt nombra para ese estilo se
+# convierten con su paleta (tools/snd/estilo_<x>.txt, encima de instrumentos.txt), sus reglas de arreglo y su
+# batería (tools/snd/bateria.py). Las demás pistas, y todo sin MM_SND_ESTILO, salen como hoy.
+ESTILO = os.environ.get("MM_SND_ESTILO", "").strip().lower()
+if ESTILO in ("", "hoy", "0"):
+    ESTILO = ""
+
+
+class Rules:
+    """los arreglos de una pista con un estilo y su paleta (para crear instrumentos con nombre)"""
+
+    def __init__(self, lines, patches):
+        self.lines, self.patches = lines, patches
+
+    def instr(self, name, base):
+        pd = self.patches.get(name)
+        if pd is None:
+            raise SystemExit(f"arreglos: no hay un parche @{name}")
+        ins = Instr(pd.get("tipo", "fm"), f0=base.f0)
+        if ins.kind == "fm":
+            set_patch(ins, pd)
+        ins.oct, ins.vol, ins.noise = base.oct, base.vol + float(pd.get("vol", 0)), -1
+        return ins
+
+
+def read_style(estilo):
+    """(tabla, parches) del estilo: tools/snd/estilo_<x>.txt. "@nombre clave=valor..." define un parche de la
+    paleta; "CONJ SRCN usa=nombre ..." (o cualquier línea como las de instrumentos.txt) reemplaza la de la tabla."""
+    tab, patches = {}, {}
+    for line in (HERE / f"estilo_{estilo}.txt").read_text().splitlines():
+        p = line.split("#")[0].split()
+        if not p:
+            continue
+        if p[0].startswith("@"):
+            patches[p[0][1:]] = dict(t.split("=", 1) for t in p[1:])
+            continue
+        key = (int(p[0], 0) if p[0] != "*" else None, int(p[1], 0))
+        tab[key] = dict(t.split("=", 1) for t in p[2:])
+    return tab, patches
+
+
+def read_rules(estilo):
+    """tools/snd/arreglos.txt: ESTILO CONJ PISTA REGLA clave=valor... -> {(conj, pista): [(regla, claves)]}. Una
+    pista lleva el estilo si tiene al menos una línea para él (la regla "estilo" sola alcanza)."""
+    out = {}
+    for line in (HERE / "arreglos.txt").read_text().splitlines():
+        p = line.split("#")[0].split()
+        if not p:
+            continue
+        if estilo not in p[0].split(","):
+            continue
+        out.setdefault((int(p[1], 0), int(p[2])), []).append((p[3], dict(t.split("=", 1) for t in p[4:])))
+    return out
 
 
 def _noise_centroids():
@@ -388,6 +493,24 @@ class Vgm:
         self.d += b"\x62"
         self.samples += 735
 
+    def pcm_bank(self, drums):
+        """la batería (estilos, docs/55): las muestras en un bloque de datos (0x67, YM2612 PCM, sin signo) y el flujo 0
+        al DAC (0x90-0x92). xgm2tool las pasa a muestras del XGM2 (canal PCM 1, prioridad de la música)"""
+        data, self.pcm_at = bytearray(), {}
+        for name, (b, rate) in drums.items():
+            self.pcm_at[name] = (len(data), len(b), rate)
+            data += bytes((x + 128) & 0xFF for x in b)
+        self.d += b"\x67\x66\x00" + len(data).to_bytes(4, "little") + bytes(data)
+        self.d += b"\x90\x00\x02\x00\x2A" + b"\x91\x00\x00\x01\x00"
+        self.pcm_rate = None
+
+    def pcm_play(self, drums, name):
+        at, ln, rate = self.pcm_at[name]
+        if rate != self.pcm_rate:
+            self.d += b"\x92\x00" + rate.to_bytes(4, "little")
+            self.pcm_rate = rate
+        self.d += b"\x93\x00" + at.to_bytes(4, "little") + b"\x01" + ln.to_bytes(4, "little")
+
     def mark_loop(self):
         self.loop_off = len(self.d)
         self.loop_at = self.samples
@@ -412,29 +535,190 @@ class Vgm:
         return out
 
 
-def convert_track(st, instrs, loop, end, mix, trace=None):
+def voice_arrays(st):
+    """los estados del SPC por cuadro, voz por voz (8 voces): lo que lee convert_track. Los arreglos
+    (tools/snd/arreglos.txt, apply_rules) agregan voces de mentira (eco, doblado, arpegio) a estas mismas tablas."""
+    v = st[:, :96].reshape(-1, 8, 12)
+    V = dict(srcn=v[:, :, 0].astype(np.int64),
+             pitch=v[:, :, 1].astype(np.int64) | v[:, :, 2].astype(np.int64) << 8,
+             volL=v[:, :, 3].astype(np.int8).astype(np.float64),
+             volR=v[:, :, 4].astype(np.int8).astype(np.float64),
+             env=(v[:, :, 5].astype(np.int64) | v[:, :, 6].astype(np.int64) << 8).astype(np.float64),
+             envmax=(v[:, :, 7].astype(np.int64) | v[:, :, 8].astype(np.int64) << 8).astype(np.float64),
+             kon=v[:, :, 9] > 0, kof=v[:, :, 10] > 0, noise=v[:, :, 11] > 0)
+    V["eon"] = (st[:, 103:104].astype(np.int64) >> np.arange(8)) & 1 > 0 if st.shape[1] > 103 else \
+        np.zeros_like(V["kon"])
+    # por voz: peso para quedarse con un canal (1 las del SNES), de mentira (no le quita el canal a una del SNES),
+    # clase de canal a la fuerza (None: la del instrumento), paneo fijo (None: el del SNES), cola al soltar
+    V["meta"] = [dict(peso=1.0, virtual=False, clase=None, pan=None, cola=False) for _ in range(8)]
+    return V
+
+
+PANS = {"izq": 0x80, "der": 0x40, "centro": 0xC0}
+
+
+def _voices(x):
+    return [int(t) for t in str(x).split(",") if t != ""]
+
+
+def _add_voice(V, src, shift=0, gain=1.0, swap=False, **meta):
+    """una voz de mentira: la voz `src` corrida `shift` cuadros, con el volumen por `gain` (y L/R cambiados)"""
+    def sh(a, fill=0):
+        col = a[:, src].copy()
+        if shift:
+            col = np.concatenate([np.full(shift, fill, dtype=col.dtype), col[:-shift]])
+        return col
+    cols = {k: sh(V[k]) for k in ("srcn", "pitch", "volL", "volR", "env", "envmax", "kon", "kof", "noise", "eon")}
+    cols["volL"], cols["volR"] = cols["volL"] * gain, cols["volR"] * gain
+    if swap:
+        cols["volL"], cols["volR"] = cols["volR"], cols["volL"]
+    for k, col in cols.items():
+        V[k] = np.concatenate([V[k], col[:, None]], axis=1)
+    m = dict(peso=0.3, virtual=True, clase=None, pan=None, cola=False)
+    m.update(meta)
+    V["meta"].append(m)
+    return V["srcn"].shape[1] - 1
+
+
+def apply_rules(V, rules, instrs):
+    """los arreglos de un estilo (tools/snd/arreglos.txt) sobre las voces del SNES. Solo cambian la orquestación:
+    las notas, el ritmo y los lazos son los del SPC. Devuelve lo global (el LFO, la cola del PSG)."""
+    glob = {"psg_min": 110.0}                      # (con estilo: una nota más grave no va al PSG)
+    nreal = 8
+    for name, kv in rules.lines:
+        db = 10 ** (float(kv.get("db", 0)) / 20)
+        meta = {k: kv[k] for k in ("clase",) if k in kv}
+        if "peso" in kv:
+            meta["peso"] = float(kv["peso"])
+        if "pan" in kv and kv["pan"] in PANS:
+            meta["pan"] = PANS[kv["pan"]]
+        if name == "lfo":
+            glob["lfo"] = int(kv.get("hz", 3)) & 7
+        elif name == "cola":
+            glob["cola_psg"] = int(kv.get("psg", 1))
+            sel = kv.get("voces", "eco")
+            for vo in range(nreal):
+                if sel == "todas" or (sel == "eco" and V["eon"][:, vo].mean() > 0.5) or \
+                        (sel not in ("todas", "eco") and vo in _voices(sel)):
+                    V["meta"][vo]["cola"] = True
+        elif name == "eco":
+            for vo in _voices(kv["voz"]):
+                nv = _add_voice(V, vo, int(kv.get("cuadros", 8)), db, kv.get("pan") == "opuesto", **meta)
+                if "usa" in kv or "oct" in kv:
+                    _remap(V, nv, instrs, rules, kv)
+        elif name == "doblar":
+            for vo in _voices(kv["voz"]):
+                nv = _add_voice(V, vo, 0, db, kv.get("pan") == "opuesto", **meta)
+                _remap(V, nv, instrs, rules, kv)
+        elif name == "vol":
+            for vo in _voices(kv["voz"]):
+                V["volL"][:, vo] *= db
+                V["volR"][:, vo] *= db
+        elif name == "quitar":
+            a, b = int(kv.get("desde", 0)), int(kv.get("hasta", len(V["env"])))
+            for vo in _voices(kv["voz"]):
+                V["env"][a:b, vo] = 0
+                V["envmax"][a:b, vo] = 0
+                V["kon"][a:b, vo] = False
+        elif name in ("peso", "clase", "pan"):
+            for vo in _voices(kv["voz"]):
+                V["meta"][vo].update(meta)
+                if name == "peso":
+                    V["meta"][vo]["peso"] = float(kv.get("w", kv.get("peso", 1)))
+        elif name == "arpegio":
+            _arpeggio(V, _voices(kv["voces"]), int(kv.get("cuadros", 2)), int(kv.get("minimo", 12)), db, instrs,
+                      rules, kv, meta)
+        elif name != "estilo":
+            raise SystemExit(f"arreglos.txt: no conozco la regla {name}")
+    return glob
+
+
+def _remap(V, nv, instrs, rules, kv):
+    """la voz nv con otro instrumento: el parche `usa` del estilo y/o `oct` octavas más (cada muestra que toca)"""
+    import copy
+    col = V["srcn"][:, nv]
+    for s in sorted(set(col[V["kon"][:, nv]].tolist())):
+        base = instrs.get(s)
+        if base is None:
+            continue
+        key = 1000 * nv + s
+        ins = rules.instr(kv["usa"], base) if "usa" in kv else copy.copy(base)
+        ins.oct = base.oct + int(kv.get("oct", 0))
+        ins.vol = base.vol + float(kv.get("vol", 0))
+        instrs[key] = ins
+        col[col == s] = key
+
+
+def _arpeggio(V, voices, step, minimo, gain, instrs, rules, kv, meta):
+    """un acorde largo de esas voces pasa a un arpegio en una voz (por omisión en el PSG): mientras al menos dos de
+    ellas sostienen la misma nota desde hace `minimo` cuadros, las voces callan y la de mentira recorre sus alturas
+    cada `step` cuadros (de la más grave a la más aguda). El ataque del acorde se oye como en el SNES."""
+    n = len(V["env"])
+    lastk = {vo: -10 ** 6 for vo in voices}
+    nv = _add_voice(V, voices[0], 0, gain, **dict(meta, peso=float(kv.get("peso", 0.6))))
+    for k in ("env", "envmax", "pitch", "volL", "volR"):
+        V[k][:, nv] = 0
+    V["kon"][:, nv] = False
+    V["kof"][:, nv] = False
+    V["noise"][:, nv] = False
+    arp = Instr("psg", f0=440.0) if "usa" not in kv else rules.instr(kv["usa"], Instr("psg", f0=440.0))
+    arp.f0 = 440.0
+    key = 1000 * nv + 999
+    instrs[key] = arp
+    V["srcn"][:, nv] = key
+    on_prev, k = False, 0
+    for f in range(n):
+        for vo in voices:
+            if V["kon"][f, vo]:
+                lastk[vo] = f
+        held = [vo for vo in voices if V["env"][f, vo] > 0 and f - lastk[vo] >= minimo
+                and instrs.get(int(V["srcn"][f, vo])) is not None and instrs[int(V["srcn"][f, vo])].f0]
+        if len(held) < 2:
+            on_prev = False
+            continue
+        hz = sorted(instrs[int(V["srcn"][f, vo])].f0 * V["pitch"][f, vo] / 4096 *
+                    2 ** instrs[int(V["srcn"][f, vo])].oct for vo in held)
+        loud = max(held, key=lambda vo: V["env"][f, vo] * max(abs(V["volL"][f, vo]), abs(V["volR"][f, vo])))
+        if not on_prev:
+            V["kon"][f, nv] = True
+            k = 0
+        V["pitch"][f, nv] = int(round(hz[(k // step) % len(hz)] * 4096 / 440.0))
+        V["env"][f, nv] = V["env"][f, loud]
+        V["envmax"][f, nv] = V["env"][f, loud]
+        V["volL"][f, nv] = V["volL"][f, loud] * gain
+        V["volR"][f, nv] = V["volR"][f, loud] * gain
+        k += 1
+        on_prev = True
+        for vo in held:                             # las del acorde callan (sueltan su canal)
+            V["env"][f, vo] = 0
+            V["envmax"][f, vo] = 0
+
+
+def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None, stats=None, notes=None):
     """estados del SPC por cuadro -> VGM (YM2612: canales 0-4; PSG: 0-2 tono, 3 ruido). Con `trace` (una lista)
     anota además lo que suena en cada canal y cuadro, para el proyecto de Furnace (mkfur.py):
     (cuadro, canal, instrumento, Hz, atenuación (pasos del TL o del PSG), paneo, nota nueva, ruido) o
-    (cuadro, canal, None, ...) al soltarlo."""
-    v = st[:, :96].reshape(-1, 8, 12)
-    n = len(v) if end is None else end
-    srcn = v[:, :, 0]
-    pitch = v[:, :, 1].astype(np.int64) | v[:, :, 2].astype(np.int64) << 8
-    volL = v[:, :, 3].astype(np.int8).astype(np.float64)
-    volR = v[:, :, 4].astype(np.int8).astype(np.float64)
-    env = (v[:, :, 5].astype(np.int64) | v[:, :, 6].astype(np.int64) << 8).astype(np.float64)
-    envmax = (v[:, :, 7].astype(np.int64) | v[:, :, 8].astype(np.int64) << 8).astype(np.float64)
-    kon = v[:, :, 9] > 0
-    noise_dsp = v[:, :, 11] > 0
+    (cuadro, canal, None, ...) al soltarlo.
+    rules: los arreglos de un estilo (tools/snd/arreglos.txt, docs/55 "Estilos"); drums: las muestras de batería del
+    estilo (tools/snd/bateria.py) por nombre. Sin ellos sale lo de hoy, byte a byte."""
+    V = voice_arrays(st)
+    glob = {}
+    if rules:
+        glob = apply_rules(V, rules, instrs)
+    NV = V["srcn"].shape[1]
+    meta = V["meta"]
+    n = len(V["srcn"]) if end is None else end
+    srcn, pitch, volL, volR = V["srcn"], V["pitch"], V["volL"], V["volR"]
+    env, envmax, kon, kof, noise_dsp = V["env"], V["envmax"], V["kon"], V["kof"], V["noise"]
     vg = Vgm()
     # canales de la Genesis: ("fm", 0..4), ("psg", 0..2), ("ruido", 3)
     chans = [("fm", i) for i in range(5)] + [("psg", i) for i in range(3)] + [("ruido", 3)]
     owner = {c: None for c in chans}                  # voz del SNES que lo usa
     patch = {c: None for c in chans}
     last = {c: {} for c in chans}
-    vchan = [None] * 8                                # canal de cada voz del SNES
-    vlast = [None] * 8                                # el último canal que usó (para volver al mismo)
+    tail = {}                                         # PSG con cola: canal -> atenuación (sube de a poco al soltar)
+    vchan = [None] * NV                               # canal de cada voz del SNES
+    vlast = [None] * NV                               # el último canal que usó (para volver al mismo)
     master = mix.get("musica_db", 0.0)
     # inicio: LFO apagado, canal 3 normal, todo en silencio
     vg.ym(0, 0x22, 0)
@@ -446,13 +730,19 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
             vg.ym(port, r + ch, 127)
     for c in range(4):
         vg.psg(0x9F | (c << 5))
+    if glob.get("lfo") is not None:                   # el LFO del YM2612 (vibrato y trémolo de los parches)
+        vg.ym(0, 0x22, 0x08 | glob["lfo"])
+    if drums:                                         # la batería: las muestras en un bloque y un flujo al DAC
+        vg.pcm_bank(drums)
 
     def cls(ins, voice, f):
         if ins.kind == "ruido" or noise_dsp[f, voice]:
             return "ruido"
-        return ins.kind
+        if ins.kind == "bateria":
+            return "fm" if ins.capa == "fm" else "ruido"   # (la capa de un golpe de batería)
+        return meta[voice]["clase"] or ins.kind
 
-    vpos = [0.0] * 8                                  # dónde va cada voz en su muestra (muestras de 32 kHz)
+    vpos = [0.0] * NV                                 # dónde va cada voz en su muestra (muestras de 32 kHz)
 
     def amp(voice, f):
         e = max(env[f, voice], envmax[f, voice] if kon[f, voice] else 0)
@@ -469,11 +759,16 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
             a *= senv[min(k, len(senv) - 1)]
         return a
 
-    def release(c):
+    def rank(voice, f):                               # para quedarse con un canal
+        return amp(voice, f) * meta[voice]["peso"]
+
+    def release(c, keep=False):
         kind, i = c
         if kind == "fm":
             port, ch = (0, i) if i < 3 else (1, i - 3)
             vg.ym(0, 0x28, (port << 2) | ch)
+        elif keep and kind != "ruido" and last[c].get("att") is not None:
+            tail[c] = last[c]["att"]                  # PSG con cola: baja sola (abajo)
         else:
             vg.psg(0x9F | (i << 5))
         last[c].pop("att", None)
@@ -481,8 +776,17 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
         if trace is not None:
             trace.append((f, c, None, 0, 0, 0, False, 0))
 
+    def hit(voice, f):                                # la fuerza de un golpe (sin la grabación)
+        return envmax[f, voice] / 2047.0 * max(abs(volL[f, voice]), abs(volR[f, voice])) / 127.0
+
+    for ins in instrs.values():                       # el golpe más fuerte de cada batería en la pista
+        if ins.kind == "bateria":
+            m = kon[:n] & (srcn[:n] == [k for k, x in instrs.items() if x is ins][0])
+            fs, vs = np.nonzero(m)
+            ins.ref = max([hit(vo, ff) for ff, vo in zip(fs, vs)] or [1.0])
+    pcm_last = -1                                     # (un golpe de batería por cuadro)
     for f in range(n):
-        for voice in range(8):                        # avance de cada voz en su muestra
+        for voice in range(NV):                       # avance de cada voz en su muestra
             vpos[voice] = 0.0 if kon[f, voice] else vpos[voice] + pitch[f - 1, voice] * 32000.0 / 4096.0 / 60.0
         if loop and f == loop[0]:
             vg.mark_loop()
@@ -490,7 +794,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
                 last[c] = {}
                 patch[c] = None
         # notas nuevas
-        for voice in range(8):
+        for voice in range(NV):
             if not kon[f, voice]:
                 continue
             ins = instrs.get(int(srcn[f, voice]))
@@ -499,6 +803,13 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
                     release(vchan[voice])
                     vchan[voice] = None
                 continue
+            if ins.kind == "bateria":                # el golpe: la muestra en el DAC (y su capa de ruido, si tiene)
+                name = ins.pick(hit(voice, f))
+                if name and drums and pcm_last != f:
+                    vg.pcm_play(drums, name)
+                    pcm_last = f
+                if not ins.capa:
+                    continue
             k = cls(ins, voice, f)
             c = vchan[voice]
             if c is None or c[0] != k:
@@ -507,22 +818,39 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
                 cand = [x for x in chans if x[0] == k]
                 if k == "psg" or k == "fm":
                     cand = [x for x in chans if x[0] == k] + [x for x in chans if x[0] == ("psg" if k == "fm" else "fm")]
+                if meta[voice]["virtual"] and meta[voice]["clase"]:
+                    cand = [x for x in chans if x[0] == k]   # (una voz de mentira solo va a su clase)
+                if glob.get("psg_min") and ins.f0 and \
+                        ins.f0 * pitch[f, voice] / 4096.0 * 2.0 ** ins.oct < glob["psg_min"]:
+                    cand = [x for x in cand if x[0] != "psg"]   # (el PSG no baja de 109 Hz: no cambia la nota)
+                if not cand:
+                    continue
                 free = [x for x in cand if owner[x] is None]
                 pref = [x for x in free if x == vlast[voice]]
                 if pref:
                     c = pref[0]
                 elif free:
                     c = free[0]
+                elif not meta[voice]["virtual"] and any(meta[owner[x]]["virtual"] for x in cand):
+                    # (una voz del SNES le quita el canal a una de mentira antes que a otra del SNES)
+                    c = min((x for x in cand if meta[owner[x]]["virtual"]), key=lambda x: rank(owner[x], f))
+                    vchan[owner[c]] = None
+                    release(c)
                 else:                                 # se le quita a la voz más baja si es más baja que esta
                     same = [x for x in cand if x[0] == cand[0][0]] or cand
-                    c = min(same, key=lambda x: amp(owner[x], f))
-                    if amp(owner[c], f) > amp(voice, f):
+                    if meta[voice]["virtual"]:        # (una de mentira solo se lo quita a otra de mentira)
+                        same = [x for x in same if meta[owner[x]]["virtual"]]
+                        if not same:
+                            continue
+                    c = min(same, key=lambda x: rank(owner[x], f))
+                    if rank(owner[c], f) > rank(voice, f):
                         continue
                     vchan[owner[c]] = None
                     release(c)
                 owner[c] = voice
                 vchan[voice] = c
                 vlast[voice] = c
+                tail.pop(c, None)
             # cambio de instrumento (FM): parche
             kind, i = c
             if kind == "fm":
@@ -545,24 +873,36 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
         for c in chans:
             voice = owner[c]
             if voice is None:
+                if c in tail:                         # cola del PSG: baja de a poco (el eco del SNES)
+                    t = tail[c] + glob.get("cola_psg", 1)
+                    if t >= 15:
+                        del tail[c]
+                        vg.psg(0x9F | (c[1] << 5))
+                    else:
+                        tail[c] = t
+                        vg.psg(0x90 | (c[1] << 5) | t)
                 continue
             ins = last[c].get("ins")
             a = amp(voice, f)
-            if (env[f, voice] == 0 and not kon[f, voice]) or a <= 0:
+            cola = meta[voice]["cola"] and kof[f, voice] and not kon[f, voice]
+            if (env[f, voice] == 0 and not kon[f, voice]) or a <= 0 or cola:
                 vchan[voice] = None
-                release(c)
+                release(c, keep=cola)
                 continue
             att_db = -20 * np.log10(max(a, 1e-5)) - ins.vol - master
             kind, i = c
             hz = (ins.f0 or 0) * pitch[f, voice] / 4096.0 * (2.0 ** ins.oct)
             L, R = abs(volL[f, voice]), abs(volR[f, voice])
             pan = 0xC0 if min(L, R) >= 0.4 * max(L, R) else (0x80 if L > R else 0x40)
+            if meta[voice]["pan"] is not None:
+                pan = meta[voice]["pan"]
             kon_now = last[c].pop("kon", False)
             if kind == "fm":
                 port, ch = (0, i) if i < 3 else (1, i - 3)
-                if last[c].get("pan") != pan:
-                    vg.ym(port, 0xB4 + ch, pan)
-                    last[c]["pan"] = pan
+                b4 = pan | ins.lfo
+                if last[c].get("pan") != b4:
+                    vg.ym(port, 0xB4 + ch, b4)
+                    last[c]["pan"] = b4
                 blk, fn = ym_freq(hz)
                 fr = (blk << 11) | fn
                 if kon_now:
@@ -579,6 +919,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
                     last[c]["att"] = att
                 if kon_now:
                     vg.ym(0, 0x28, 0xF0 | (port << 2) | ch)
+                if notes is not None and kon_now:     # (medir: la altura de cada nota de cada voz)
+                    notes.append((f, voice, hz, hz))
                 if trace is not None:
                     trace.append((f, c, ins, hz, att, pan, kon_now, 0))
             elif kind == "psg":
@@ -592,6 +934,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
                 if last[c].get("att") != att:
                     vg.psg(0x90 | (i << 5) | att)
                     last[c]["att"] = att
+                if notes is not None and kon_now:
+                    notes.append((f, voice, hz, PSG_CLOCK / (32 * nn)))
                 if trace is not None:
                     trace.append((f, c, ins, hz, att, pan, kon_now, 0))
             else:                                    # ruido: blanco, la velocidad según la altura
@@ -605,10 +949,17 @@ def convert_track(st, instrs, loop, end, mix, trace=None):
                     last[c]["att"] = att
                 if trace is not None:
                     trace.append((f, c, ins, hz, att, pan, kon_now, rate))
+        if stats is not None:                         # (medir: cuántos cuadros tuvo canal cada voz)
+            for c in chans:
+                if owner[c] is not None:
+                    stats[owner[c]] = stats.get(owner[c], 0) + 1
         vg.wait()
     for c in chans:
         if owner[c] is not None:
             release(c)
+    if stats is not None:
+        stats["meta"] = meta
+        stats["sonando"] = [int(((env[:n, vo] > 0) | kon[:n, vo]).sum()) for vo in range(NV)]
     return vg
 
 
@@ -776,6 +1127,13 @@ def main():
     for f in snd.glob("*"):
         f.unlink()
     table = read_instr_table(HERE / "instrumentos.txt")
+    style_rules, style_table, style_patches = {}, table, {}
+    if ESTILO:                                         # (docs/55, "Estilos")
+        style_rules = read_rules(ESTILO)
+        st_tab, style_patches = read_style(ESTILO)
+        style_table = dict(table)
+        style_table.update(st_tab)
+        log(f"estilo {ESTILO}: {len(style_rules)} pistas con arreglos, {len(style_patches)} parches")
     romb = open(rom, "rb").read()
     romb = romb[len(romb) & 0x7FFF:]
 
@@ -796,7 +1154,9 @@ def main():
         ram = (work / f"ram{song:02X}.bin").read_bytes()
         v = st[:end, :96].reshape(-1, 8, 12)
         used = sorted(set(v[:, :, 0][v[:, :, 9] > 0].tolist()))
-        instrs = {s: make_instr(ram, song, s, table) for s in used}
+        styled = (song, track) in style_rules
+        tab, patches = (style_table, style_patches) if styled else (table, None)
+        instrs = {s: make_instr(ram, song, s, tab, patches) for s in used}
         if analizar:
             for s in used:
                 ins = instrs[s]
@@ -807,7 +1167,16 @@ def main():
                       f"voces={sorted(set(np.nonzero(m)[1].tolist()))} armónicas={np.round(h, 2).tolist()} "
                       f"pista={track}")
                 write_sample(work / "muestras" / f"{song:02X}_{s}.wav", x, l)
-        vg = convert_track(st, instrs, loop, end, MIX)
+        if styled:
+            import bateria
+            want = {m for ins in instrs.values() if ins.kind == "bateria" for _, m in ins.golpes}
+            drums = {k: b for k, b in bateria.kit(ESTILO).items() if k in want} or None
+            vg = convert_track(st, instrs, loop, end, MIX, rules=Rules(style_rules[(song, track)], patches),
+                               drums=drums)
+            log(f"  estilo {ESTILO}: {len(style_rules[(song, track)])} reglas, batería "
+                f"{sorted(drums) if drums else '-'} ({sum(len(b) for b, _ in (drums or {}).values())} bytes)")
+        else:
+            vg = convert_track(st, instrs, loop, end, MIX)
         vgm = snd / f"{name}.vgm"
         vgm.write_bytes(vg.bytes())
         xgc = snd / f"{name}.xgc"

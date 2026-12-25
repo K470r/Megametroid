@@ -1,7 +1,8 @@
 # 55 — Música y efectos del cartucho (XGM2)
 
 Fecha: 2026-10-28 (de la intro a Zebes, rama `intro-audio`); 2026-11-03 (todo el juego, rama `musica-juego`: ver
-"Todo el juego" abajo). Opción elegida por Edwin: **XGM2 de SGDK** (la A de la propuesta).
+"Todo el juego" abajo). Opción elegida por Edwin: **XGM2 de SGDK** (la A de la propuesta). 2026-12-25: dos estilos de
+música para elegir a oído, al compilar (`make snd MM_SND_ESTILO=a|b`): ver "Estilos" al final.
 
 Qué suena:
 - **Las 37 canciones del juego** (`musica.txt`) y las voces de la intro, en los mismos cuadros que el SNES (los pide la
@@ -509,3 +510,206 @@ función con `QueueMusic_*`/`QueueSfx*` contra la del port con el mismo nombre):
   cinemáticas del final.
 - Lo que corre fuera del motor ya pide lo suyo: el título (música y chillidos), el menú de partidas y las opciones
   (arreglado aquí), el fin de juego (`gameover.c`: conjunto $03 y pista 4).
+
+## Estilos: "al estilo Sega con la identidad de Samus" (2026-12-25, rama `tas-partida-completa`)
+
+Prueba pedida por Edwin: que la música suene como un buen juego de la Genesis sin perder la identidad de Super Metroid.
+Decisión: **las notas, el ritmo y los lazos se quedan exactos** (salen del N-SPC como siempre) y **cambia la
+orquestación**. Dos estilos para que Edwin elija escuchando; él no diseña los instrumentos.
+
+Referencias (de la escuela; no se copió ningún sonido, parche ni muestra: todo se diseñó aquí):
+- **A, "Bloodlines"**: Castlevania: Bloodlines (oscuro, bajos FM agresivos con golpe, metales, órgano, batería con
+  fuerza) y, desde el 2026-12-25, también **The Adventures of Batman & Robin**, que a Edwin le parece genial: FM
+  densa e industrial, bajos y leads muy agresivos, golpes metálicos, batería con mucho peso. Se tomó sobre todo para
+  A y para la pelea con Ridley.
+- **B, "Gauntlet IV"**: más atmosférico y "de aventura": pads amplios, leads melódicos claros, colores de orquesta.
+
+Canciones de la prueba (solo estas; las otras 29 suenan como hoy en los dos estilos): el título ($03/5), la intro con
+el diario ($36/5), el vuelo a Ceres ($2D/5), la sala con su ambiente ($2D/6), la pelea con Ridley ($24/5), la huida
+($24/7), la explosión y el viaje ($2D/7) y la explosión con Samus dentro ($2D/8).
+- Las frases del principio ($3F/5 "The last Metroid is in captivity" y $42/5 "The galaxy is at peace") van antes del
+  prólogo y no se tocan: son una sola voz cada una (2 muestras de voz en la voz 0, 2,9 y 2,3 s), no música con
+  instrumentos; siguen como PCM con el eco del SNES. Terminan antes de que empiece $36 (cuadros 2390 y 2678).
+- "Los sonidos de Ceres" son el ambiente y la música (lo confirmó Edwin): los efectos (disparos, explosiones de
+  misiles y similares) no se tocan, siguen siendo las grabaciones del SNES.
+
+### Cómo se elige al compilar
+
+    make snd MM_SND_ESTILO=a        (o b; también MM_SND_ESTILO=a make snd)
+    make snd                        vuelve a la música de hoy
+
+`mksnd.py` lee `MM_SND_ESTILO`: las pistas que nombra `tools/snd/arreglos.txt` para ese estilo se convierten con su
+paleta (`tools/snd/estilo_a.txt`, `estilo_b.txt`, encima de `instrumentos.txt`, que no cambió), sus reglas y su
+batería (`tools/snd/bateria.py`). Sin la variable sale todo como hoy: los VGM de las 37 pistas comparados con los de
+antes del cambio, iguales byte a byte. Un `make rom` después usa el sonido que quedó en `res/gen`.
+
+### La paleta
+
+Parches FM de verdad (algoritmos 0, 2, 4, 5, 6 y 7 con moduladores, realimentación, desafinado, LFO y AM), en vez de
+la FM aditiva de hoy. Formato (`estilo_a.txt`): `@nombre parche=alg,fb,S1,S3,S2,S4 [lfo=fms:ams] [am=...]` y
+`CONJ SRCN usa=nombre`. Los portadores siguen llevando la envolvente del SNES en el TL; su RR es la cola al soltar.
+
+Estilo A (13 parches):
+
+| parche | qué es | muestras del SNES (conjunto muestra) |
+|---|---|---|
+| `a_bajo_golpe` | sierra con realimentación + chasquido que decae (mul 3) | 24 25 (el bajo de Ridley y la huida) |
+| `a_bajo_sub` | bajo muy grave con la octava de arriba para que se oiga | 36 24 (los pulsos de la intro, 34-61 Hz) |
+| `a_sierra` | dos sierras desafinadas, la segunda una octava arriba | 24 29 (el lead/arpegio en sierra) |
+| `a_metal` | metales: los moduladores entran despacio | 24 26, 24 27 |
+| `a_organo` | 8', 4', 2' y 8' desafinado, vibrato | 03 24 (el teclado grave del título), 36 25 |
+| `a_cuerdas` | dos sierras suaves desafinadas que crecen | 24 28, 36 27 |
+| `a_coro` | un modulador para tres portadores, entrada lenta | 03 29, 03 31, 36 11, 2D 11 |
+| `a_campana` | campana oscura (mul 7 contra 2) | 03 30 (la nota que repite en el título) |
+| `a_lead` | lead hueco "de cristal" con vibrato | 03 25, 03 26, 36 36 |
+| `a_timbal` | golpe grave con altura | la capa FM de 36 31 y de la muestra 8 en 2D |
+| `a_chispa` | chispa metálica | 2D 12 (los destellos agudos de Ceres) |
+| `a_ambiente` | realimentación 7 en serie, el portador late con el LFO | 2D 24 (el retumbo de la sala) |
+| `a_aire` | siseo de arriba del ambiente | doblando 2D 24 (arreglos) |
+
+Estilo B (14 parches):
+
+| parche | qué es | muestras |
+|---|---|---|
+| `b_bajo` | bajo redondo | 24 25 |
+| `b_pizz` | pizzicato de contrabajo | 36 24 |
+| `b_trompeta` | metal claro, lead | 24 29 |
+| `b_trompas` | metal suave y ancho | 24 26, 24 27 |
+| `b_cuerdas` | cuerdas de orquesta (desafinadas + octava), entrada lenta | 24 28, 36 27 |
+| `b_pad` | senos desafinados que crecen, brillo del LFO | 36 11, 2D 11 |
+| `b_catedral` | órgano de catedral suave (8', 4', 2 2/3', 2') | 03 24, 36 25 |
+| `b_coro` | "aah": mul 3 sobre tres portadores | 03 29, 03 31 |
+| `b_flauta` | soplo al empezar y la octava de aire, vibrato | 03 25, 03 26, 36 36 |
+| `b_celesta` | golpe brillante y cuerpo | 03 30, 2D 12 |
+| `b_timbal` | timbal de orquesta | 36 31, la capa FM de la muestra 8 en 2D |
+| `b_viento` | viento: realimentación 7 que sube y baja | 2D 24 |
+| `b_brisa` | el aire de arriba del viento | doblando 2D 24 |
+| `b_arpa` | arpa | (en la paleta para las demás canciones; no la usa la prueba) |
+
+### La percusión y los canales PCM
+
+Hoy los platillos y golpes van al ruido del PSG y suenan flojos. Con estilo hay tres caminos, según el golpe:
+- **Golpes sin altura con cuerpo** (los platillos graves del título 03 28, el golpe grande del vuelo 2D 25, los acentos
+  de la caja en Ridley 24 24): una **muestra PCM** en el DAC, sintetizada en `tools/snd/bateria.py` (senos, barridos de
+  altura y ruido filtrado, semilla fija; nada del SNES ni de otros juegos). A: `bombo_a`, `caja_a`, `metal_a`,
+  `impacto_a`; B: `bombo_b`, `caja_b`, `gong_b`, `golpe_b`. Además sigue la **capa de ruido del PSG** con la envolvente
+  de la grabación (la cola del platillo y los hi-hats), así el ritmo no se pierde si un efecto ocupa el canal PCM.
+  `golpes=muestra:umbral`: solo los golpes que no están más de `umbral` dB debajo del más fuerte de la pista (en Ridley,
+  la caja va solo en los acentos: 18 de 190 golpes en A).
+- **Golpes con altura** (los timbales de la intro 36 31, la muestra 8 de la explosión de Ceres): una nota **FM**
+  (`a_timbal`, `b_timbal`) a la altura del SNES; en A además el bombo PCM en los golpes más fuertes (`capa=@parche`).
+- **Hi-hats y ruidos agudos** (24 24, 36 34, 24 30): el ruido del PSG como hoy (es más brillante que una muestra a
+  13 kHz).
+
+Cómo conviven con los efectos: el VGM lleva las muestras en un bloque de datos y las toca con un flujo al DAC (0x67,
+0x90-0x93); `xgm2tool` las pasa a muestras de la pista XGM2, que **siempre van al canal PCM 1 con la prioridad baja de
+la música** (`XGMFMCommand.createPCMCommand`, canal 0, sin el bit de prioridad). Los efectos de la biblioteca 1 van
+también al canal 1 pero con `XGM2_playPCMEx(..., 15, ...)`: el controlador solo cambia la muestra si la nueva tiene
+prioridad mayor o igual, así **un efecto siempre le gana a un golpe** y un golpe nunca corta un efecto. El golpe que se
+pierde mientras suena un disparo se oye igual en el ruido del PSG; el siguiente vuelve al DAC. Los canales 2 y 3 (las
+bibliotecas 2 y 3: Ridley, los chillidos, el tecleo del diario) no se tocan. Las voces de la intro ($3F y $42) usan el
+canal 1, pero suenan sin música. La percusión FM "cuando no hay canal" se descartó: los 5 FM ya van llenos en Ridley y la
+huida (5-7 voces del SNES) y un bombo FM le quitaría el canal a una nota.
+
+### Los arreglos (`tools/snd/arreglos.txt`)
+
+Solo números y reglas; los aplica `apply_rules` (mksnd.py) sobre las voces del SPC antes de repartir los canales:
+
+| regla | qué hace |
+|---|---|
+| `eco voz=V cuadros=N db=X [clase=psg] [pan=opuesto]` | eco falso: una voz "de mentira" con la voz V N cuadros después, X dB más suave, en un canal libre |
+| `doblar voz=V oct=N db=X [usa=parche]` | la voz doblada N octavas o con otro parche, a la vez |
+| `arpegio voces=A,B,C cuadros=2 minimo=12` | un acorde sostenido pasa a un arpegio en el PSG y libera canales FM (lista; la prueba no la usa) |
+| `cola voces=eco psg=N` | al soltar la nota (KOF) la FM sigue con el RR del parche y el PSG baja N pasos por cuadro (las voces con eco del SNES: EON, que ahora anota `spcrun.c`) |
+| `lfo hz=0..7` | el LFO del YM2612 para el vibrato y el trémolo de los parches |
+| `vol`, `pan`, `peso`, `clase`, `quitar` | volumen, paneo, prioridad para quedarse con un canal, FM o PSG a la fuerza, simplificar un pasaje |
+
+Las voces de mentira (eco, doblado, arpegio) nunca le quitan el canal a una voz del SNES y son las primeras en perderlo.
+Con estilo, además, una nota más grave que 110 Hz no va al PSG (no baja de 109 Hz): hoy esas notas suenan fuera de
+altura (249 en la intro y 103 en Ridley); con estilo van a FM o, si no hay, no suenan.
+
+El eco del SNES en estas canciones (`MM_ECO_LOG`): EDL 2 (32 ms) en todas; EFB 120 en el título (cola larga), 50 en la
+intro, 70 en Ridley y la huida, 10 en Ceres (casi sin realimentación).
+
+| canción | A | B |
+|---|---|---|
+| título | LFO; cola de las voces con eco; los leads (voces 0, 1) con peso 2; eco de la voz 0 en el PSG (12 cuadros, -10 dB) | igual, eco de las voces 0 y 1 (10 cuadros, -9 dB) |
+| intro | LFO; cola; el bajo (voz 0) doblado una octava arriba en el PSG (-9 dB) | LFO; cola; eco de los leads (voces 4-6) en el PSG (9 cuadros, -10 dB) |
+| vuelo y explosión-viaje | LFO; eco de los destellos (voces 4, 5) en el PSG (6 cuadros, -9 dB) | igual, 8 cuadros, -8 dB |
+| sala de Ceres | el ambiente doblado con `a_aire` (-26 dB, izquierda y derecha); LFO lento | igual con `b_brisa` |
+| explosión con Samus | solo la paleta | solo la paleta |
+| Ridley | LFO; el bajo (voces 0, 1) con peso 1,5; eco del lead (voz 6) en el PSG (5 cuadros, -10 dB) | igual, 8 cuadros, -9 dB |
+| huida | LFO; el bajo (voz 1) con peso 1,5; eco del lead en sierra (voz 3) en el PSG | igual, 8 cuadros |
+
+Qué se simplifica en los pasajes densos: en el título el acorde grave son 4 voces (2, 3, 5, 6) y los leads 2: no entran
+en 5 FM; la voz 6 del acorde se queda sin canal (como hoy: suena el 6 % de lo que suena en el SNES). En la huida las
+dos voces del ruido sostenido comparten el canal de ruido (la voz 0 casi no suena, como hoy).
+
+### Cómo se escucha y se mide (`tools/snd/estilos.py`)
+
+    EXPFL=-DMD_SND_ROCOLA make rom          después de `make snd [MM_SND_ESTILO=a|b]`
+    python3 tools/snd/estilos.py sm/sm.smc out/entrega/musica_prueba hoy=hoy.bin a=a.bin b=b.bin
+    python3 tools/snd/estilos.py sm/sm.smc --notas a
+
+La **rocola** (`EXPFL=-DMD_SND_ROCOLA`, `md_main.c`) es una ROM sin el juego que toca el conjunto y la pista que se
+escriben en `md_rocola` (`poke` de retrorun). `estilos.py` graba cada canción en la Genesis (Genesis Plus GX, RR_WAV) y en
+el SNES (el N-SPC del decomp con eco), las corta en el mismo tramo desde que empieza a sonar, las iguala de volumen y
+las guarda en MP3; `--notas` compara la altura de cada nota de cada voz del SNES con estilo contra la de hoy.
+
+### Lo medido (2026-12-25)
+
+Las notas (`estilos.py --notas`): cada nota de cada voz del SNES que suena en la Genesis tiene la misma altura con A,
+con B y hoy, en las 8 pistas (título 268, intro 794, vuelo 33, sala 2, Ridley 765, huida 623, explosión-viaje 184,
+explosión con Samus 88). Las notas fuera de altura (una nota grave que hoy va al PSG, que no baja de 109 Hz): hoy 249 en
+la intro y 103 en Ridley; con A y con B, 0.
+
+Contra el SNES (`medidas.txt`; croma = las 12 notas, 1 igual; "+0" = el mejor acuerdo sin correr las notas):
+
+| canción | croma hoy / A / B (cada 0,1 s) | en el tramo | envolvente hoy / A / B | agudos (SNES) hoy / A / B |
+|---|---|---|---|---|
+| título | 0,85 / 0,73 / 0,80 | 0,95 / 0,91 / 0,97, +0 | 0,81 / 0,81 / 0,80 | -30: -22 / -19 / -15 dB |
+| intro | 0,81 / 0,74 / 0,72 | 0,97 / 0,96 / 0,93, +0 | 0,94 / 0,94 / 0,95 | -32: -27 / -20 / -29 |
+| vuelo | 0,60 / 0,63 / 0,53 | 0,88 / 0,94 / 0,91, +0 | 0,71 / 0,63 / 0,60 | -22: -25 / -24 / -17 |
+| sala (ambiente) | sin notas: el croma no dice nada | | 0,82 / 0,73 / 0,52 | -50: -34 / -16 / -23 |
+| Ridley | 0,67 / 0,63 / 0,63 | 0,45 / 0,40 / 0,39 | 0,76 / 0,81 / 0,88 | -22: -22 / -11 / -18 |
+| huida | 0,75 / 0,66 / 0,72 | 0,73 / 0,63 / 0,70, +0 | 0,47 / 0,25 / 0,47 | -20: -25 / -21 / -22 |
+| explosión-viaje | 0,62 / 0,60 / 0,48 | 0,90 / 0,91 / 0,90, +0 | 0,96 / 0,90 / 0,88 | -30: -28 / -23 / -23 |
+| explosión con Samus | casi todo ruido | | 0,99 / 0,99 / 0,94 | -45: -37 / -23 / -30 |
+
+El croma baja un poco con los estilos porque los parches tienen armónicos de verdad (la FM de hoy es casi un seno por
+voz): las notas son las mismas (lo dice `--notas`); cambia el timbre. En Ridley el croma de todo el tramo es bajo en los
+tres (la batería y el ruido llenan el espectro). A es más brillante a propósito (Batman & Robin); en Ridley queda 11 dB
+más brillante que el SNES. La envolvente de la huida en A baja (0,25) porque el bajo con golpe marca cada nota; es
+lo que se busca en ese estilo, pero si a Edwin le parece demasiado se le sube el `ar` al modulador de `a_bajo_golpe`.
+
+Cuadros perdidos (cuadros de la consola que repiten el cuadro del motor en las grabaciones de `regress.sh`, ROM con
+`TEST=1`, contados por el cuadro del motor; la referencia aprobada contada igual):
+
+| | referencia | hoy | A | B |
+|---|---|---|---|---|
+| intro | 61 | 62 | 63 | 62 |
+| Ceres hasta 7000 / 7000-9900 / Zebes | 35 / 7 / 18 | 35 / 8 / 19 | 36 / 8 / 21 | 35 / 8 / 19 |
+| Zebes (escena zebes) | 37 / 7 / 18 | 37 / 8 / 19 | 38 / 8 / 21 | 37 / 8 / 19 |
+
+(Con esta cuenta la referencia da otros números que la tabla de 2026-11: aquellos se contaron con otra referencia.)
+La regresión de imagen con A y con B: intro 0 distintos; Ceres y Zebes 34-39 distintos en 5101-5357 y 9998-10074, lo
+normal (rc=1).
+
+Tamaño: las pistas de la prueba (con sus golpes PCM) ocupan con A 97 KB (hoy 54 KB) y con B 91 KB. El sonido sigue con su parte fija de
+502 KB; las páginas: hoy 5 (6, 14, 15, 16, 17), B 5 (las mismas), A 6 (6, 14-17 y la 26, con 213 KB: la ROM con A pasa
+de 12,6 a 13,25 MB). `.data` + 0x16a = 0x2FFCAA, debajo de 0x300000 (la música va en las páginas, no en la parte fija).
+
+Las ROM y audios de la prueba (no van a git): `out/entrega/musica_prueba/` (4 audios por canción, `LEEME.txt`,
+`medidas.txt`), `out/entrega/Megametroid_beta_097_dev_MUSICA_A.zip` y `_MUSICA_B.zip` (arrancan en la intro: el
+laboratorio en el cuadro 900, con sonido).
+
+### Para llevar el estilo elegido a las 37 canciones
+
+1. Asignar en `estilo_<x>.txt` las muestras de las otras canciones (`CONJ SRCN usa=parche`, o `tipo=bateria`); la
+   paleta ya está y cubre bajos, leads, metales, cuerdas, pads, coro, campanas, timbales y ambientes. `mksnd.py`
+   escribe en su registro las muestras que usa cada pista.
+2. Poner una línea por pista en `arreglos.txt` (`x CONJ PISTA estilo` basta para usar la paleta sin más reglas).
+3. Escucharlas con la rocola y `estilos.py` (sumar las canciones a `CANCIONES`) y medir las notas con `--notas`.
+4. Ver las páginas: A ya pide una página más solo con la prueba; con todo el juego quizá 2-3 más (hay libres).
+5. Cuando Edwin elija, que el estilo sea el de siempre (que `make snd` sin la variable lo use) y volver a aprobar.
+`make fur` (`mkfur.py`) todavía no conoce los estilos: hace los proyectos de Furnace con los instrumentos de hoy.

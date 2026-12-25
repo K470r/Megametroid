@@ -1,0 +1,72 @@
+# MegaMetroid — estilo A, "Bloodlines" (docs/55, "Estilos"): la paleta FM y la batería de la prueba de música.
+# Referencias de la escuela (sin copiar sonidos ni parches: todo diseñado aquí): Castlevania: Bloodlines (oscuro, bajos
+# FM con golpe, metales, órgano, batería con fuerza) y The Adventures of Batman & Robin (FM densa e industrial, bajos y
+# leads agresivos, golpes metálicos, batería pesada).
+# Se usa con MM_SND_ESTILO=a (make snd MM_SND_ESTILO=a) en las pistas que nombra tools/snd/arreglos.txt; encima de
+# tools/snd/instrumentos.txt (que no cambia: sin estilo todo suena como hoy).
+#
+# @nombre parche=alg,fb,S1,S3,S2,S4 [lfo=fms:ams] [am=S1,S3,S2,S4] [vol=dB]
+#   cada operador dt:mul:tl:ks:ar:d1r:sl:d2r:rr, en el orden de los registros (S1, S3, S2, S4), como instrumentos.txt.
+#   Los portadores llevan además la envolvente del SNES en el TL; su RR es la cola al soltar la nota (el eco del SNES).
+# CONJ SRCN usa=nombre [oct= vol= f0=]                   la muestra del SNES con ese parche
+# CONJ SRCN tipo=bateria golpes=muestra:umbral[,...] [capa=1|@parche] [ruido=0..2] [decae=dB]
+#   un golpe de tools/snd/bateria.py en el DAC si el golpe del SNES no está más de `umbral` dB debajo del más fuerte de
+#   la pista; capa=1: además el ruido del PSG como hoy (decae: se apaga antes); capa=@parche: además una nota FM.
+
+# ---- la paleta (13 parches) y la batería (tools/snd/bateria.py: bombo_a, caja_a, metal_a, impacto_a)
+# bajo con golpe: sierra con realimentación (S1->S2) + chasquido que decae (S3->S4, mul 3): Ridley y la huida
+@a_bajo_golpe parche=4,6,0:1:25:0:31:6:2:3:15,3:3:31:1:31:16:8:8:15,0:1:0:1:31:2:1:1:9,7:1:6:1:31:9:5:4:9
+# bajo sub: muy grave (34-61 Hz en la intro): la octava de arriba (S4 mul 2) lo hace oír en una tele
+@a_bajo_sub parche=4,5,0:1:26:0:31:5:2:2:15,0:4:36:1:31:14:6:6:15,0:1:0:0:31:3:1:1:10,3:2:8:1:31:8:4:3:10
+# sierra agresiva: dos sierras desafinadas (dt +3 / -3), la segunda una octava arriba
+@a_sierra parche=4,7,0:1:20:0:31:3:1:2:15,3:2:30:0:31:5:2:2:15,0:1:0:0:31:1:1:0:9,7:1:4:0:31:2:1:1:9
+# metales: los moduladores entran despacio (ar 20-22): el "bwaa" de un metal
+@a_metal parche=4,4,0:1:24:0:22:6:3:2:15,3:1:30:0:20:5:3:2:15,0:1:0:0:28:2:1:1:9,7:1:3:0:27:2:1:1:9
+# órgano: cuatro portadores (8', 4', 2' y 8' desafinado), un poco de vibrato
+@a_organo parche=7,3,0:1:0:0:31:0:0:0:6,0:2:8:0:31:0:0:0:6,3:4:16:0:31:0:0:0:6,7:1:4:0:31:0:0:0:6 lfo=1:0
+# cuerdas oscuras: dos sierras suaves desafinadas que crecen un poco
+@a_cuerdas parche=4,5,0:1:26:0:24:2:1:1:15,0:1:26:0:24:2:1:1:15,2:1:0:0:22:1:1:0:6,6:1:2:0:22:1:1:0:6 lfo=2:0
+# coro oscuro: un modulador para tres portadores desafinados, entrada lenta
+@a_coro parche=5,4,0:2:34:0:20:3:2:1:15,3:1:6:0:18:1:1:0:5,0:2:12:0:18:1:1:0:5,7:1:2:0:18:1:1:0:5 lfo=3:0
+# campana oscura: mul 7 contra mul 2 (3,5: inarmónica), larga
+@a_campana parche=4,0,0:7:36:1:31:8:4:4:15,3:3:36:1:31:10:5:4:15,0:2:2:1:31:5:5:3:5,0:1:0:1:31:4:4:2:5
+# lead de cristal: hueco, con vibrato del LFO
+@a_lead parche=4,3,0:2:32:0:31:3:2:1:15,0:1:38:0:31:2:1:1:15,0:1:0:0:30:1:1:0:7,3:1:4:0:30:1:1:0:7 lfo=2:0
+# timbal: golpe grave con altura, el cuerpo cae (lo lleva también la batería)
+@a_timbal parche=4,3,0:1:28:0:31:12:7:6:15,0:0:32:0:31:14:8:6:15,0:1:0:0:31:7:5:5:8,3:1:6:0:31:9:6:4:8
+# chispa metálica: los destellos agudos de Ceres
+@a_chispa parche=4,0,0:5:38:2:31:12:6:6:15,0:1:40:2:31:8:4:4:15,0:1:0:2:31:6:5:4:8,3:2:8:2:31:7:5:4:8
+# ambiente industrial: S1 con realimentación 7 (ruido) en serie, el portador late con el LFO (AM)
+@a_ambiente parche=0,7,0:9:28:0:31:0:0:0:15,0:2:26:0:31:0:0:0:15,0:3:30:0:31:0:0:0:15,0:4:0:0:24:0:0:0:4 lfo=0:2 am=0,0,0,1
+# aire: el siseo de arriba del ambiente (el SNES tiene un pico en 7,9 kHz)
+@a_aire parche=2,7,0:15:24:0:31:0:0:0:15,0:7:30:0:31:0:0:0:15,0:5:34:0:31:0:0:0:15,0:8:6:0:20:0:0:0:4 lfo=0:3 am=0,0,0,1
+
+# ---- el título (conjunto $03, pista 5)
+0x03 24 usa=a_organo f0=100
+0x03 25 usa=a_lead
+0x03 26 usa=a_lead
+0x03 28 tipo=bateria golpes=metal_a:-40 capa=1 ruido=2 decae=0.15
+0x03 29 usa=a_coro
+0x03 30 usa=a_campana
+0x03 31 usa=a_coro
+# ---- la intro: el diario y los recuerdos ($36)
+0x36 11 usa=a_coro
+0x36 24 usa=a_bajo_sub
+0x36 25 usa=a_organo
+0x36 27 usa=a_cuerdas
+0x36 31 tipo=bateria golpes=bombo_a:-0.7 capa=@a_timbal
+0x36 34 tipo=ruido ruido=0
+0x36 36 usa=a_lead
+# ---- Ceres ($2D): el vuelo, la sala, la explosión y el viaje
+0x2D 8 tipo=bateria golpes=impacto_a:-3 capa=@a_timbal f0=236
+0x2D 11 usa=a_coro
+0x2D 12 usa=a_chispa
+0x2D 24 usa=a_ambiente f0=356
+0x2D 25 tipo=bateria golpes=impacto_a:-40 capa=1 decae=0.08
+# ---- Ridley y la huida ($24)
+0x24 24 tipo=bateria golpes=caja_a:-3 capa=1 ruido=0
+0x24 25 usa=a_bajo_golpe
+0x24 26 usa=a_metal
+0x24 27 usa=a_metal
+0x24 28 usa=a_cuerdas
+0x24 29 usa=a_sierra

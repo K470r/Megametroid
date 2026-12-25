@@ -1,0 +1,64 @@
+# MegaMetroid — estilo B, "Gauntlet IV" (docs/55, "Estilos"): la paleta FM y la batería de la prueba de música.
+# Referencia de la escuela (sin copiar sonidos ni parches: todo diseñado aquí): Gauntlet IV, más atmosférico y "de
+# aventura": pads amplios, leads melódicos claros, colores de orquesta (trompas, cuerdas, celesta, timbales).
+# Se usa con MM_SND_ESTILO=b. El formato, en tools/snd/estilo_a.txt.
+
+# ---- la paleta (14 parches) y la batería (tools/snd/bateria.py: bombo_b, caja_b, gong_b, golpe_b)
+# bajo redondo: poca realimentación, el ataque lo da S3 (mul 2) que decae
+@b_bajo parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9
+# pizzicato grave: contrabajo punteado, corto
+@b_pizz parche=4,2,0:1:30:1:31:10:5:5:15,0:3:40:1:31:14:7:6:15,0:1:0:1:31:8:6:5:7,0:2:10:1:31:10:7:5:7
+# trompeta: lead de metal claro, el modulador entra un poco después
+@b_trompeta parche=4,3,0:1:26:0:24:4:2:2:15,0:3:42:0:26:6:3:2:15,0:1:0:0:29:1:1:1:8,0:1:6:0:29:1:1:1:8 lfo=2:0
+# trompas: metal suave, ancho (dos portadores desafinados)
+@b_trompas parche=4,2,0:1:34:0:20:3:2:1:15,0:1:36:0:18:3:2:1:15,3:1:0:0:24:1:1:0:7,7:1:4:0:24:1:1:0:7 lfo=2:0
+# cuerdas de orquesta: un modulador para tres portadores (dos desafinados y la octava), entrada lenta
+@b_cuerdas parche=5,5,0:1:30:0:20:2:1:1:15,2:1:4:0:18:1:1:0:5,6:1:4:0:18:1:1:0:5,0:2:14:0:18:1:1:0:5 lfo=3:0
+# pad amplio: senos desafinados que crecen despacio, con un brillo del LFO
+@b_pad parche=6,2,0:2:40:0:16:2:1:0:15,3:1:6:0:15:0:0:0:4,0:1:4:0:15:0:0:0:4,7:1:6:0:15:0:0:0:4 lfo=3:1 am=0,1,0,1
+# órgano de catedral suave (los graves del título: 8', 4', 2 2/3' y 2')
+@b_catedral parche=7,0,0:1:0:0:20:0:0:0:5,0:2:10:0:20:0:0:0:5,0:3:18:0:20:0:0:0:5,3:4:20:0:20:0:0:0:5 lfo=2:0
+# coro "aah": mul 3 sobre tres portadores (formante), entrada lenta
+@b_coro parche=5,0,0:3:38:0:18:2:1:0:15,3:1:2:0:17:1:1:0:5,0:2:10:0:17:1:1:0:5,7:1:4:0:17:1:1:0:5 lfo=3:0
+# flauta: soplo al principio (S3 mul 4 que decae rápido) y la octava de aire
+@b_flauta parche=4,0,0:1:42:0:26:2:1:1:15,0:4:50:0:31:10:6:4:15,0:1:0:0:24:1:1:0:7,3:2:22:0:24:1:1:0:7 lfo=3:0
+# celesta: golpe brillante (mul 14) y cuerpo de mul 4
+@b_celesta parche=4,0,0:4:34:2:31:10:5:5:15,0:14:44:2:31:16:8:8:15,0:1:0:2:31:6:5:3:6,0:4:10:2:31:8:6:4:6
+# timbal de orquesta
+@b_timbal parche=4,2,0:1:32:0:31:8:5:4:15,0:2:40:0:31:12:7:5:15,0:1:0:0:31:5:4:3:6,3:1:8:0:31:6:5:3:6
+# viento: realimentación 7 con entrada lenta, sube y baja con el LFO
+@b_viento parche=2,7,0:6:30:0:31:0:0:0:15,0:1:30:0:31:0:0:0:15,0:2:34:0:31:0:0:0:15,0:4:0:0:14:0:0:0:3 lfo=0:3 am=0,0,0,1
+# brisa: el aire de arriba del viento
+@b_brisa parche=2,6,0:12:30:0:31:0:0:0:15,0:6:34:0:31:0:0:0:15,0:3:38:0:31:0:0:0:15,0:8:10:0:12:0:0:0:3 lfo=0:2 am=0,0,0,1
+# arpa: los arpegios de la intro y el eco suave de los leads
+@b_arpa parche=4,0,0:2:36:1:31:8:5:4:15,0:1:44:1:31:10:6:4:15,0:1:0:1:31:5:5:3:5,0:2:12:1:31:6:6:3:5
+
+# ---- el título (conjunto $03, pista 5)
+0x03 24 usa=b_catedral f0=100
+0x03 25 usa=b_flauta
+0x03 26 usa=b_flauta
+0x03 28 tipo=bateria golpes=gong_b:-40 capa=1 ruido=2 decae=0.25
+0x03 29 usa=b_coro
+0x03 30 usa=b_celesta
+0x03 31 usa=b_coro
+# ---- la intro: el diario y los recuerdos ($36)
+0x36 11 usa=b_pad
+0x36 24 usa=b_pizz
+0x36 25 usa=b_catedral
+0x36 27 usa=b_cuerdas
+0x36 31 usa=b_timbal
+0x36 34 tipo=ruido ruido=0
+0x36 36 usa=b_flauta
+# ---- Ceres ($2D)
+0x2D 8 tipo=bateria golpes=bombo_b:-3 capa=@b_timbal f0=236
+0x2D 11 usa=b_pad
+0x2D 12 usa=b_celesta
+0x2D 24 usa=b_viento f0=356
+0x2D 25 tipo=bateria golpes=golpe_b:-40 capa=1 decae=0.08
+# ---- Ridley y la huida ($24)
+0x24 24 tipo=bateria golpes=caja_b:-1.5 capa=1 ruido=0
+0x24 25 usa=b_bajo
+0x24 26 usa=b_trompas
+0x24 27 usa=b_trompas
+0x24 28 usa=b_cuerdas
+0x24 29 usa=b_trompeta

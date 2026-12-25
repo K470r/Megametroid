@@ -1,0 +1,60 @@
+# MegaMetroid — arreglos de la música por estilo (docs/55, "Estilos"): solo números y reglas, nada de notas del juego.
+# Los aplica tools/snd/mksnd.py (apply_rules) con MM_SND_ESTILO=a|b sobre las voces del SPC: las notas, el ritmo y los
+# lazos salen del N-SPC como hoy; cambia la orquestación. Una pista lleva el estilo si tiene al menos una línea aquí.
+#
+# ESTILO CONJ PISTA REGLA clave=valor ...      (ESTILO: a, b o a,b)
+#   estilo                         la pista va con la paleta del estilo (sin más reglas)
+#   lfo hz=0..7                    el LFO del YM2612 (0: 3,98 Hz ... 3: 6,37 Hz): el vibrato y el trémolo de los parches
+#   cola voces=eco|todas|0,1 psg=N al soltar la nota (KOF del SNES) la FM sigue con el RR del parche y el PSG baja N pasos
+#                                  por cuadro: la cola del eco del SNES (voces=eco: las que tienen el eco puesto, EON)
+#   eco voz=V cuadros=N db=X [pan=opuesto|izq|der|centro] [clase=fm|psg] [usa=parche] [oct=N]
+#                                  eco falso: la voz V repetida N cuadros después, X dB más suave, en un canal libre
+#                                  (es "de mentira": nunca le quita el canal a una voz del SNES)
+#   doblar voz=V oct=N db=X [usa=parche] [clase=] [pan=]   la voz V doblada N octavas (o con otro parche), a la vez
+#   arpegio voces=A,B,C cuadros=2 minimo=12 db=X [usa=parche]
+#                                  un acorde sostenido de esas voces (desde `minimo` cuadros) pasa a un arpegio en el PSG
+#                                  (cada `cuadros`); el ataque del acorde suena como en el SNES y libera canales FM
+#   vol voz=V db=X  |  pan voz=V pan=izq|der|centro  |  peso voz=V w=W  |  clase voz=V clase=fm|psg
+#   quitar voz=V [desde=cuadro hasta=cuadro]          simplificar un pasaje denso
+#   peso: para quedarse con un canal cuando faltan (1 las voces del SNES; las de mentira 0,3)
+#
+# Canales: 5 FM (el 6 es el DAC: la batería y los efectos PCM), 3 cuadradas del PSG (desde 110 Hz: con estilo, una nota
+# más grave no va al PSG) y el ruido.
+
+# ---- el título ($03/5): eco largo en el SNES (EFB 120, voces 0 y 1)
+a,b 0x03 5 lfo hz=2
+a,b 0x03 5 cola voces=eco psg=1
+a,b 0x03 5 peso voz=0,1 w=2
+a   0x03 5 eco voz=0 cuadros=12 db=-10 clase=psg
+b   0x03 5 eco voz=0 cuadros=10 db=-9 clase=psg
+b   0x03 5 eco voz=1 cuadros=10 db=-9 clase=psg
+
+# ---- la intro: el diario y los recuerdos ($36/5)
+a,b 0x36 5 lfo hz=2
+a,b 0x36 5 cola voces=eco psg=2
+a   0x36 5 doblar voz=0 oct=1 db=-9 clase=psg
+b   0x36 5 eco voz=4,5,6 cuadros=9 db=-10 clase=psg
+
+# ---- Ceres: el vuelo ($2D/5), la sala ($2D/6), la explosión y el viaje ($2D/7), la explosión con Samus ($2D/8)
+a,b 0x2D 5 lfo hz=2
+a   0x2D 5 eco voz=4,5 cuadros=6 db=-9 clase=psg
+b   0x2D 5 eco voz=4,5 cuadros=8 db=-8 clase=psg
+a   0x2D 6 doblar voz=0 usa=a_aire db=-18 pan=izq
+a   0x2D 6 doblar voz=1 usa=a_aire db=-18 pan=der
+b   0x2D 6 doblar voz=0 usa=b_brisa db=-18 pan=izq
+b   0x2D 6 doblar voz=1 usa=b_brisa db=-18 pan=der
+a,b 0x2D 6 lfo hz=0
+a,b 0x2D 7 lfo hz=2
+a   0x2D 7 eco voz=4,5 cuadros=6 db=-9 clase=psg
+b   0x2D 7 eco voz=4,5 cuadros=8 db=-8 clase=psg
+a,b 0x2D 8 estilo
+
+# ---- la pelea con Ridley ($24/5) y la huida ($24/7): pasajes densos (5-7 voces): el bajo no se pierde
+a,b 0x24 5 lfo hz=3
+a,b 0x24 5 peso voz=0,1 w=1.5
+a   0x24 5 eco voz=6 cuadros=5 db=-10 clase=psg
+b   0x24 5 eco voz=6 cuadros=8 db=-9 clase=psg
+a,b 0x24 7 lfo hz=3
+a,b 0x24 7 peso voz=1 w=1.5
+a   0x24 7 eco voz=3 cuadros=5 db=-10 clase=psg
+b   0x24 7 eco voz=3 cuadros=8 db=-9 clase=psg

@@ -586,6 +586,204 @@ def hyper_merge(recs, bases):
     return out + beam_merge(rest)
 
 
+# los rayos de Samus en todas las salas de Zebes (docs/57, 2026-12-24): como el hiperrayo, copias de los tiles de la
+# combinación equipada en el orden de un sprite grande de la Genesis (por columnas), y un sprite que voltea el bloque
+# entero (H/V) para las otras direcciones: un tramo recto, vertical o en escalera del disparo es un solo sprite. Los
+# bloques salen solos de los spritemaps de cada combinación (sin cargar y cargados, las 10 direcciones): los
+# rectángulos de piezas alineadas que más se repiten, por sprites ahorrados por tile. Van en BEAMC_TILE: los tiles
+# 185-222, entre los del HUD (1-184) y el del cañón (223), libres en todas las salas de Zebes. El vblank los sube con
+# los del rayo (UpdateBeamTilesAndPalette: al cargar cada sala, al tomar un rayo, al salir de la pausa).
+BEAMC_TILE = 185
+BEAMC_MAX = 38
+BEAMC_PAGE = 25                   # página del SSF2 que Zebes deja vacía y el sonido no usa (ventana 7)
+bin_sec = {}                      # (bloques que no van en .rodata: símbolo -> sección)
+
+
+def _beamc_pieces(raw):
+    """piezas de 8x8 del rayo (registros de beam_common antes de beam_merge): (x, y) -> (índice, tile 0-7, volteos,
+    prioridad y línea); las que comparten lugar no se juntan"""
+    P = {}
+    for i, (y, sz, at, x) in enumerate(raw):
+        t = (at & 0x7FF) - BEAM_TILE
+        if sz or not 0 <= t < 8:
+            continue
+        P[(x, y)] = None if (x, y) in P else (i, t, (at >> 11) & 1, (at >> 12) & 1, at & 0xE000)
+    return {k: v for k, v in P.items() if v}
+
+
+def _beamc_flip(w, h, cells, fh, fv):
+    out = [[None] * w for _ in range(h)]
+    for r in range(h):
+        for c in range(w):
+            cl = cells[r][c]
+            if cl:
+                out[(h - 1 - r) if fv else r][(w - 1 - c) if fh else c] = (cl[0], cl[1] ^ fh, cl[2] ^ fv)
+    return tuple(tuple(r) for r in out)
+
+
+def _beamc_cands(P):
+    """bloques candidatos de un spritemap: rectángulos de hasta 4x4 celdas con piezas alineadas (al menos 2, sin
+    filas ni columnas vacías en el borde), en su forma con el volteo menor (un bloque sirve volteado entero)"""
+    key = lambda m: tuple(tuple(c if c else (-1,) for c in r) for r in m)
+    out = set()
+    for (px, py) in P:
+        for w in range(1, 5):
+            for h in range(1, 5):
+                if w * h < 2:
+                    continue
+                cells = [[None] * w for _ in range(h)]
+                n = 0
+                for r in range(h):
+                    for c in range(w):
+                        q = P.get((px + 8 * c, py + 8 * r))
+                        if q:
+                            cells[r][c] = q[1:4]
+                            n += 1
+                if n < 2 or not any(cells[0]) or not any(cells[-1]) or not any(r[0] for r in cells) or \
+                        not any(r[-1] for r in cells):
+                    continue
+                out.add((w, h, min((_beamc_flip(w, h, cells, fh, fv) for fh in (0, 1) for fv in (0, 1)), key=key)))
+    return out
+
+
+def _beamc_subs(blocks):
+    """sprites que dan los bloques puestos [(bloque, primer tile)]: tramos de columnas enteras (tiles seguidos; en
+    los de una fila o una columna, cualquier tramo), con los 4 volteos: (piezas, ancho, alto, tile, celdas en el
+    sprite volteado), de más piezas a menos"""
+    subs = []
+    for (w, h, cells), base in blocks:
+        if h == 1 or w == 1:
+            L = max(w, h)
+            parts = [((b - a, 1) if h == 1 else (1, b - a), a, [cells[0][a:b]] if h == 1 else [(cells[r][0],) for r in range(a, b)])
+                     for a in range(L) for b in range(a + 1, L + 1)]
+        else:
+            parts = [((b - a, h), a * h, [cells[r][a:b] for r in range(h)]) for a in range(w) for b in range(a + 1, w + 1)]
+        for (sw, sh), off, cl in parts:
+            full = [(c, r, cl[r][c]) for c in range(sw) for r in range(sh) if cl[r][c]]
+            # (los de una fila, sin huecos: un hueco gasta puntos de la línea, 256 en la Genesis, y en los disparos
+            # rectos con Mother Brain se perdían líneas de otros sprites; los de escalera, en diagonal, sí: sin ellos
+            # no se juntaba casi nada y ahí es donde faltaban sprites)
+            if len(full) < 2 or (sh == 1 and len(full) < sw):
+                continue
+            for fh in (0, 1):
+                for fv in (0, 1):
+                    place = [((sw - 1 - c) if fh else c, (sh - 1 - r) if fv else r, q[0], q[1] ^ fh, q[2] ^ fv)
+                             for c, r, q in full]
+                    subs.append((len(full), sw, sh, base + off, fh, fv, place))
+    subs.sort(key=lambda q: -q[0])
+    return subs
+
+
+def _beamc_merge(raw, P, subs):
+    """registros del spritemap con los sprites de los bloques (el que cubra más piezas primero) y lo que queda como
+    siempre (beam_merge)"""
+    used, out = set(), []
+    while True:
+        best = None
+        for (nf, sw, sh, t0, fh, fv, place) in subs:
+            if best and nf <= len(best[0]):
+                break
+            for (px, py), (i, t, hf, vf, hi) in P.items():
+                if i in used:
+                    continue
+                for (cx, cy, ct, chf, cvf) in place:
+                    if (ct, chf, cvf) != (t, hf, vf):
+                        continue
+                    x0, y0 = px - 8 * cx, py - 8 * cy
+                    got = []
+                    for (dx, dy, tt, thf, tvf) in place:
+                        q = P.get((x0 + 8 * dx, y0 + 8 * dy))
+                        if not q or q[0] in used or q[1:4] != (tt, thf, tvf) or q[4] != hi:
+                            break
+                        got.append(q[0])
+                    else:
+                        if not best or len(got) > len(best[0]):
+                            best = (got, (y0, ((sw - 1) << 10) | ((sh - 1) << 8), hi | (fv << 12) | (fh << 11) |
+                                          (BEAMC_TILE + t0), x0))
+        if not best:
+            break
+        used.update(best[0])
+        out.append(best[1])
+    return out + beam_merge([r for i, r in enumerate(raw) if i not in used])
+
+
+def beam_combo_sms(rom, combo):
+    """spritemaps de los rayos de una combinación (sin cargar y cargados, las 10 direcciones) -> veces que aparecen
+    en sus listas (el peso al elegir los bloques)"""
+    out = Counter()
+    for tab in (0x83C1, 0x83D9):                 # kProjectileData_UnchargedBeams / _ChargedBeams
+        v = rom.w(0x930000 | (tab + 2 * combo))
+        if v < 0x8000:
+            continue
+        for d in range(10):
+            ip = rom.w(0x930000 | (v + 2 + 2 * d))
+            if ip >= 0x8000:
+                for sm in proj_list_sms(rom, ip):
+                    out[sm] += 1
+    return out
+
+
+def beam_copies(rom, btiles, bkeys):
+    """-> [(combo, tiles de sus bloques ya de la Genesis, {spritemap: registros})]: bloques elegidos de a uno, el de
+    más sprites ahorrados por tile, hasta BEAMC_MAX tiles; solo los spritemaps que quedan en menos sprites"""
+    raw = {sm: r for sm, _, r in bkeys}
+    base_n = {sm: len(m) for sm, m, _ in bkeys}
+    done = {}
+    out = []
+    for combo in range(N_BEAM_COMBOS):
+        sms = {sm: w for sm, w in beam_combo_sms(rom, combo).items() if sm in raw and raw[sm]}
+        sig = tuple(sorted(sms.items()))
+        if sig not in done:
+            P = {sm: _beamc_pieces(raw[sm]) for sm in sms}
+            cand = set()
+            for sm in sms:
+                cand |= _beamc_cands(P[sm])
+            cand = sorted(cand, key=repr)
+            chosen, used_t = [], 0
+            cur = dict((sm, base_n[sm]) for sm in sms)
+            while True:
+                best = None
+                for blk in cand:
+                    c = blk[0] * blk[1]
+                    if used_t + c > BEAMC_MAX or any(blk == b for b, _ in chosen):
+                        continue
+                    subs = _beamc_subs(chosen + [(blk, used_t)])
+                    gain = sum(w * (cur[sm] - len(_beamc_merge(raw[sm], P[sm], subs))) for sm, w in sms.items())
+                    if gain > 0 and (not best or gain * best[2] > best[0] * c):
+                        best = (gain, blk, c)
+                if not best:
+                    break
+                chosen.append((best[1], used_t))
+                used_t += best[2]
+                subs = _beamc_subs(chosen)
+                cur = {sm: len(_beamc_merge(raw[sm], P[sm], subs)) for sm in sms}
+            subs = _beamc_subs(chosen)
+            recs = {}
+            for sm in sms:
+                m = _beamc_merge(raw[sm], P[sm], subs)
+                if len(m) < base_n[sm]:
+                    recs[sm] = m
+            done[sig] = (chosen, recs)
+        chosen, recs = done[sig]
+        src = btiles[combo * 256:(combo + 1) * 256]
+
+        def tile(t, hf, vf):
+            rows = [bytes(src[32 * t + 4 * r:32 * t + 4 * r + 4]) for r in range(8)]
+            if hf:
+                rows = [bytes(((b & 15) << 4) | (b >> 4) for b in reversed(r)) for r in rows]
+            if vf:
+                rows = rows[::-1]
+            return b"".join(rows)
+        tl = bytearray()
+        for (w, h, cells), base in chosen:
+            assert len(tl) == 32 * base
+            for c in range(w):
+                for r in range(h):
+                    tl += tile(*cells[r][c]) if cells[r][c] else bytes(32)
+        out.append((combo, bytes(tl), recs))
+    return out
+
+
 def zebes_proj_keys(rom):
     """proyectiles de Samus que no son el rayo, desde la ROM: (spritemaps de $93, tiles de las estelas).
     - $93:83F1 (cada entrada: daño + listas por dirección): misiles (1) y bombas (5; HudSelectionHandler_MorphBall
@@ -645,12 +843,16 @@ def main():
     C = []             # líneas de md_data.c
     Hh = []            # md_data.h
 
-    def binfile(sym, data):
+
+    def binfile(sym, data, sec=None):
         (out_dir / "bins" / f"{sym}.bin").write_bytes(data)
         bins.append((sym, f"{sym}.bin"))
+        if sec:
+            bin_sec[sym] = sec
 
-    def carray(t, name, vals, per=16, fmt="0x%04X"):
-        C.append(f"const {t} {name}[{len(vals)}] = {{")
+    def carray(t, name, vals, per=16, fmt="0x%04X", sec=None):
+        at = f' __attribute__((section("{sec}")))' if sec else ""
+        C.append(f"const {t} {name}[{len(vals)}]{at} = {{")
         for i in range(0, len(vals), per):
             C.append("  " + ", ".join(fmt % v for v in vals[i:i + per]) + ",")
         C.append("};")
@@ -780,6 +982,57 @@ def main():
         if hr is not None and len(hr) < len(recs):
             hkeys.append((sm, put_recs(hr)))
     binfile("kHyperTiles", htiles)
+    # todos los rayos: copias por combinación (beam_copies)
+    bc = beam_copies(rom, btiles, bkeys)
+    # (en la página BEAMC_PAGE, vacía: en lo común no entraban, 30 KB; el vblank y beam_put la ponen un momento)
+    bct, bco, bcn, bcsm, bcrec, bcidx, crecs, cseen = bytearray(), [], [], [], [], [], [], {}
+    for combo, tl, recs in bc:
+        bco.append(len(bct) // 32)
+        bcn.append(len(tl) // 32)
+        bct += tl
+        bcidx.append(len(bcsm))
+        for sm in sorted(recs):
+            blob = rec_header(recs[sm]) + b"".join(struct.pack(">hHHh", *r) for r in recs[sm])
+            if blob not in cseen:
+                cseen[blob] = len(crecs)
+                crecs.extend(struct.unpack(">%dH" % (len(blob) // 2), blob))
+            bcsm.append(sm)
+            bcrec.append(cseen[blob])
+    bcidx.append(len(bcsm))
+    # (por combinación y clave del juego común, en el orden de kBeamKeySm: 1 + el desplazamiento de sus registros en
+    # kBeamCRecs, o 0; md_engine.c beamc_put lo lee con el índice que dejó beam_find, sin buscar)
+    kidx = {sm: j for j, (sm, _, _) in enumerate(bkeys)}
+    bcmap = [0] * (N_BEAM_COMBOS * len(bkeys))
+    for combo in range(N_BEAM_COMBOS):
+        for j in range(bcidx[combo], bcidx[combo + 1]):
+            bcmap[combo * len(bkeys) + kidx[bcsm[j]]] = bcrec[j] + 1
+    assert max(bcmap) < 0x10000
+    # (y en lo común, un bit por combinación y clave: si no tiene copias, beamc_put no cambia de página)
+    nw = (len(bkeys) + 15) // 16
+    bchas = [0] * (N_BEAM_COMBOS * nw)
+    for k_, o_ in enumerate(bcmap):
+        if o_:
+            c_, j_ = divmod(k_, len(bkeys))
+            bchas[c_ * nw + j_ // 16] |= 1 << (j_ & 15)
+    carray("uint16", "kBeamCHas", bchas)
+    psec = ".bank%d" % BEAMC_PAGE
+    binfile("kBeamCTiles", bytes(bct), sec=psec)
+    carray("uint16", "kBeamCOff", bco, fmt="%u", sec=psec)
+    carray("uint16", "kBeamCN", bcn, fmt="%u", sec=psec)
+    carray("uint16", "kBeamCMap", bcmap, fmt="%u", sec=psec)
+    carray("uint16", "kBeamCRecs", crecs, sec=psec)
+    print("rayos con copias: %s tiles por combinación, %d spritemaps juntados, %d palabras de registros" %
+          (bcn, len(bcsm), len(crecs)))
+    Hh.append(f"#define BEAMC_PAGE {BEAMC_PAGE}")
+    Hh.append(f"#define BEAMC_TILE {BEAMC_TILE}")
+    Hh.append(f"#define BEAMC_MAX {BEAMC_MAX}")
+    Hh.append("extern const uint8 kBeamCTiles[];            /* copias de los tiles del rayo de cada combinación (beam_copies) */")
+    Hh.append("extern const uint16 kBeamCOff[];   /* primer tile de cada combinación en kBeamCTiles */")
+    Hh.append("extern const uint16 kBeamCN[];     /* tiles de cada combinación */")
+    Hh.append("#define BEAMC_HASW %d" % nw)
+    Hh.append("extern const uint16 kBeamCHas[];   /* [combinación * BEAMC_HASW + clave / 16]: bit (clave %% 16) si tiene copias */")
+    Hh.append("extern const uint16 kBeamCMap[];   /* [combinación * BEAM_KEYS + clave]: 1 + sus registros en kBeamCRecs, o 0 */")
+    Hh.append("extern const uint16 kBeamCRecs[];             /* (todo esto en la página BEAMC_PAGE) */")
     carray("uint16", "kBeamKeySm", [sm for sm, _, _ in bkeys])
     carray("uint16", "kBeamKeyRec", boff, fmt="%u")
     carray("uint16", "kHyperKeySm", [sm for sm, _ in hkeys])
@@ -2001,7 +2254,7 @@ def write_out(out_dir, C, Hh, bins):
         # bloques de las cinemáticas: CINE_BLOBS, md_cine.s; md_engine.c pone su página al cargarlas)
         if m and int(m.group(1), 16) in (0xC001, 0xC002, 0xC0FF, 0xC0FE):
             continue
-        sec = ".rodata_page7,\"a\"" if m and 0xDF45 <= int(m.group(1), 16) <= 0xE0B5 else ".rodata"
+        sec = ".rodata_page7,\"a\"" if m and 0xDF45 <= int(m.group(1), 16) <= 0xE0B5 else bin_sec.get(sym, ".rodata")
         s += [f"    .section {sec}", "    .align 2", f"    .global {sym}", f"{sym}:", f'    .incbin "bins/{f}"']
     (out_dir / "md_bins.s").write_text("\n".join(s) + "\n")
 

@@ -1655,9 +1655,14 @@ _Static_assert(FRZ_QI_OFF + 2 * FRZ_QI_N + 4 <= MD_BOSS_BYTES && !(FRZ_QI_OFF & 
 #define FRZ_FB_MIN 1                             /* tiles desde los que una clave tiene respaldo (frz_fb): todas (con 48,
                                                     solo las grandes, en la pelea con Draygon faltaban las crías) */
 #endif
-#define FRZ_FB_KEEP 48                           /* tiles desde los que un respaldo no se pisa (las claves grandes) */
-static uint8 frz_is_fb(uint16 id) {              /* (la última pasada no pisa los respaldos grandes: la bebé no
-                                                    desaparece; los chicos se usan solo si siguen puestos) */
+/* tiles desde los que un respaldo no se pisa: los que no entran en la subida inmediata (FRZ_IMM_MAX). Con 48, las
+   poses de 41-48 tiles de la bebé de Mother Brain (6 lugares) quedaban sin proteger */
+#define FRZ_FB_KEEP (FRZ_IMM_MAX + 1)
+/* (las pasadas no pisan los respaldos grandes: la bebé no desaparece; los chicos se suben ya. En la pasada que guarda
+   lo del cuadro anterior (keep 1) también: la bebé que parpadea alterna dos claves, una por cuadro, y la nueva pose
+   pisaba la del respaldo, dibujada hacía 2 cuadros. Solo se miran las de los últimos FRZ_KEEP cuadros: recorrer
+   frz_fb por cada lugar viejo costaba) */
+static uint8 frz_is_fb(uint16 id) {
   if (id >= 0xFFFE || kZebesFrz[4 * id + 2] < FRZ_FB_KEEP) return 0;   /* (con la página ZEBES_FRZ_PAGE puesta) */
   const uint16 *f = frz_fb;
   for (uint16 i = 0; i < FRZ_FB_N + FRZ_EPFB_N; i++) if (f[i] == id) return 1;
@@ -1773,7 +1778,8 @@ static uint16 frz_get(uint16 n) {
       int16 h = j;
       while (h > 0 && frz_id[h] == 0xFFFE) h--;
       uint16 id = frz_id[h];
-      uint8 fr = id == 0xFFFF || (id == 0xFFFE && h == j) || ((uint16)(now - frz_last[h]) > keep && !(keep == 0 && frz_is_fb(id)));
+      uint16 age = (uint16)(now - frz_last[h]);
+      uint8 fr = id == 0xFFFF || (id == 0xFFFE && h == j) || (age > keep && !((keep == 0 || age <= FRZ_KEEP) && frz_is_fb(id)));
       if (!fr) { run = 0; continue; }
       if (++run >= k) { st = (uint16)j; break; }
     }
@@ -1782,7 +1788,8 @@ static uint16 frz_get(uint16 n) {
     uint16 j = h + 1;
     while (j < frz_ns && frz_id[j] == 0xFFFE) j++;
     uint16 id = frz_id[h];
-    if (!(id >= 0xFFFE || ((uint16)(now - frz_last[h]) > keep && !(frz_stream && keep == 0 && frz_is_fb(id))))) { run = 0; h = j; continue; }
+    uint16 age = (uint16)(now - frz_last[h]);
+    if (!(id >= 0xFFFE || (age > keep && !(frz_stream && (keep == 0 || age <= FRZ_KEEP) && frz_is_fb(id))))) { run = 0; h = j; continue; }
     if (!run) st = h;
     run += j - h;
     h = j;
@@ -1998,8 +2005,22 @@ static __attribute__((noinline, noclone, used)) uint8 zebes_obj_draw_slow(uint16
   return ok;
 }
 
-/* (el ensamblador de abajo dibuja lo que ya tiene su lugar sin pasar por aquí, sin poner el respaldo: este lo pone en
-   cada dibujo, para quien necesita que el respaldo sea lo último que se vio) */
+/* el ensamblador de abajo dibuja lo que ya tiene su lugar sin pasar por zebes_obj_draw_slow; al terminar salta aquí
+   con los mismos argumentos para que el respaldo del enemigo (frz_fb) sea la última clave que se vio. Antes no lo
+   ponía: el respaldo quedaba en una clave vieja que ya no estaba en el depósito. La bebé de Mother Brain (3 poses de
+   6 a 13 lugares) cambiaba de pose, la nueva se subía uno o dos cuadros y en ese tiempo el respaldo (una pose de hacía
+   cientos de cuadros, ya pisada) no se podía dibujar: la bebé desaparecía (482 cuadros de lógica en la pelea del TAS,
+   hasta 14 seguidos). Además frz_is_fb protegía esa clave vieja y no la pose de verdad */
+uint16 zfrz_n;                                   /* (el ensamblador: la clave que dibuja) */
+NT_LATE __attribute__((noinline, optimize("Os"))) uint8 zebes_fb_note(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
+  (void)sm; (void)pal; (void)x; (void)y;
+  if (!(tiles & 0xC000) && fbc_en == cur_enemy_index && fbc_lf == frz_lf) {
+    uint16 *fb = fb_slot();
+    if (fb) *fb = zfrz_n;
+  }
+  return 1;
+}
+/* (el cuerpo de Mother Brain cuenta sus piezas aquí: fbc_part por cada dibujo, bosses.c) */
 NT_LATE uint8 zebes_obj_draw_fb(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
   if (cur_enemy_index != fbc_en || frz_lf != fbc_lf) { fbc_en = cur_enemy_index; fbc_lf = frz_lf; fbc_part = 0; }
   else fbc_part++;
@@ -2140,12 +2161,13 @@ __asm__(
   "    tst.b frz_stream\n"                    /* congelado: lo rápido solo con los objetos por cuadro */
   "    beq 89f\n"
   "    movem.l (%sp)+,%d2-%d4\n"
+  "    move.w %d0,zfrz_n\n"                  /* (zebes_fb_note: el respaldo del enemigo) */
   "    move.w 18(%sp),%d1\n"                  /* x */
   "    movea.w 22(%sp),%a1\n"                 /* y */
   "    bsr zfrz_put\n"
   "    tst.w %d0\n"
   "    beq 90f\n"
-  "    rts\n"
+  "    jmp zebes_fb_note\n"                  /* (con los mismos argumentos; devuelve 1) */
   /* los registros de la clave en la página de los objetos (zo->page): esa página un momento y md_putrecs_t */
   "50: move.b md_cur_page,%d3\n"
   "    move.b (%a0),%d2\n"                    /* zo->page */
@@ -2192,7 +2214,8 @@ uint8 zebes_obj_draw(uint16 sm, uint16 pal, uint16 tiles, int16 x, int16 y) {
         map_page(ZEBES_FRZ_PAGE);
         put_recs_t(kZebesFrzRecs + kZebesFrz[4 * n + 3], x, y, frz_t0 + (c << 3));   /* (por cuadro: lugares de 8) */
         map_page(lp);
-        return 1;
+        zfrz_n = n;
+        return zebes_fb_note(sm, pal, tiles, x, y);
       }
     }
   }

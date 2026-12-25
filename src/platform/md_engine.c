@@ -2106,9 +2106,44 @@ void DrawProjectileSpritemap(uint16 k, uint16 x, uint16 y) {  // 0x818A4B
    son los 9-13 de la línea 3 (palette_buffer[225-229]). */
 static const uint8 *beam_dma, *beam_dmal;
 static uint8 hyper_vram;
+/* las copias de los tiles del rayo para sprites grandes (mkmd.beam_copies, docs/57): la combinación que subió el
+   vblank a BEAMC_TILE (0xFF: ninguna) y la que va a subir */
+static uint8 beamc_on = 0xFF, beamc_l = 0xFF, beamc_v = 0xFF;
+static uint16 beam_km;                            /* (la clave que encontró beam_find: beamc_put) */
 void BeamTiles(uint16 combo) {
-  if (combo < BEAM_COMBOS) beam_dmal = kBeamTiles + combo * 256;
+  if (combo < BEAM_COMBOS) { beam_dmal = kBeamTiles + combo * 256; beamc_l = intro_on || cine_stage ? 0xFF : (uint8)combo; }
   hyper_vram = 0;                                 /* (beam_put: las copias del hiperrayo, con la subida) */
+}
+/* (el vblank, con los tiles del rayo) los tiles 185-222 (entre el HUD y el cañón) no los usa nadie en las salas de
+   Zebes; la intro, Ceres y las cinemáticas sí: ahí no se suben y lo que haya se da por perdido */
+NT_LATE __attribute__((noinline, optimize("Os"))) static void beamc_upload(void) {
+  uint8 c = beamc_v;
+  beamc_v = 0xFF;
+  beamc_on = 0xFF;
+  if (c >= BEAM_COMBOS || !md_zebes || cine_stage || intro_on) return;
+  uint8 lp = md_cur_page;                         /* (en la página BEAMC_PAGE) */
+  map_page_ext(BEAMC_PAGE);
+  if (kBeamCN[c]) {
+    vdp_dma_vram(kBeamCTiles + (uint32)kBeamCOff[c] * 32, BEAMC_TILE * 32, kBeamCN[c] * 16);
+    beamc_on = c;
+  }
+  map_page_ext(lp);
+}
+/* la clave de beam_find (beam_km) con las copias de la combinación que está en la VRAM: la dibuja (con la página
+   BEAMC_PAGE puesta) y devuelve cuántos sprites, o 0 si no tiene */
+void md_put_recs(const uint16 *r, int16 x, int16 y);
+NT_LATE __attribute__((noinline, optimize("Os"))) static uint16 beamc_put(int16 x, int16 y) {
+  if (beamc_on >= BEAM_COMBOS || !(kBeamCHas[beamc_on * BEAMC_HASW + (beam_km >> 4)] >> (beam_km & 15) & 1)) return 0;
+  uint8 lp = md_cur_page;
+  map_page_ext(BEAMC_PAGE);
+  uint16 o = kBeamCMap[beamc_on * BEAM_KEYS + beam_km], n = 0;
+  if (o) {
+    const uint16 *r = kBeamCRecs + o - 1;
+    n = r[0];
+    md_put_recs(r, x, y);
+  }
+  map_page_ext(lp);
+  return n;
 }
 NT_LATE __attribute__((noinline, optimize("Os"))) static void hyper_upload(const uint8 *t) {
   if (t == kBeamTiles + HYPER_COMBO * 256 && room_ptr == 0xDD58) {
@@ -2119,7 +2154,7 @@ static const uint16 *beam_find(uint16 sm) {
   int lo = 0, hi = BEAM_KEYS - 1;
   while (lo <= hi) {
     int m = (lo + hi) >> 1;
-    if (kBeamKeySm[m] == sm) return kBeamRecs + kBeamKeyRec[m];
+    if (kBeamKeySm[m] == sm) { beam_km = (uint16)m; return kBeamRecs + kBeamKeyRec[m]; }
     if (kBeamKeySm[m] < sm) lo = m + 1; else hi = m - 1;
   }
   return 0;
@@ -2208,6 +2243,9 @@ NT_LATE __attribute__((noinline, optimize("Os"))) static const uint16 *hyper_fin
   return 0;
 }
 NT_LATE __attribute__((noinline, optimize("Os"))) static void beam_put(uint16 sm, const uint16 *r, int16 x, int16 y) {
+  /* (todos los rayos: los tramos rectos, verticales y en escalera en sprites grandes volteados enteros; en la pelea
+     final, el hiperrayo con sus copias manda) */
+  if (!(boss_id == 10 && hyper_beam_flag) && beamc_put(x, y)) return;
   if (boss_id == 10 && hyper_beam_flag) {
     if (hyper_vram) { const uint16 *h = hyper_find(sm); if (h) r = h; }
     if (hyper_acc < 24) hyper_acc += (uint8)r[0];   /* (md_cap_HandleChargingBeamGfxAudio, el cuadro siguiente) */
@@ -3330,7 +3368,7 @@ static void pipe_take(void) {
   dyn_n = dyn_nl; dyn_nl = 0;
   if (arm_dmal) { arm_dma = arm_dmal; arm_dmal = 0; }
   if (gr_dirty_l) { gr_dirty = 1; gr_dirty_l = 0; }
-  if (beam_dmal) { beam_dma = beam_dmal; beam_dmal = 0; }
+  if (beam_dmal) { beam_dma = beam_dmal; beam_dmal = 0; beamc_v = beamc_l; }
   if (ga_called) ga_want = ga_want_l;
   m7_variant = m7_variant_l;
   if (md_zebes) zebes_take();
@@ -3926,6 +3964,7 @@ void md_vblank(uint16_t late) {
   if (beam_dma) {                    /* (y los 6 de la explosión del rayo, fijos: mkmd.beam_common) */
     vdp_dma_vram(beam_dma, BEAM_TILE * 32, 128); vdp_dma_vram(kBeamExplTiles, BEAM_EXPL_TILE * 32, 96);
     hyper_upload(beam_dma); beam_dma = 0;
+    if (beamc_v != 0xFF) beamc_upload();
   }
   if (intro_on) {
     intro_vblank();

@@ -2111,7 +2111,7 @@ static uint8 hyper_vram;
 static uint8 beamc_on = 0xFF, beamc_l = 0xFF, beamc_v = 0xFF;
 static uint16 beam_km;                            /* (la clave que encontró beam_find: beamc_put) */
 void BeamTiles(uint16 combo) {
-  if (combo < BEAM_COMBOS) { beam_dmal = kBeamTiles + combo * 256; beamc_l = (uint8)combo; }
+  if (combo < BEAM_COMBOS) { beam_dmal = kBeamTiles + combo * 256; beamc_l = intro_on || cine_stage ? 0xFF : (uint8)combo; }
   hyper_vram = 0;                                 /* (beam_put: las copias del hiperrayo, con la subida) */
 }
 /* (el vblank, con los tiles del rayo) los tiles 185-222 (entre el HUD y el cañón) no los usa nadie en las salas de
@@ -3964,9 +3964,8 @@ void md_vblank(uint16_t late) {
   if (beam_dma) {                    /* (y los 6 de la explosión del rayo, fijos: mkmd.beam_common) */
     vdp_dma_vram(beam_dma, BEAM_TILE * 32, 128); vdp_dma_vram(kBeamExplTiles, BEAM_EXPL_TILE * 32, 96);
     hyper_upload(beam_dma); beam_dma = 0;
-    beamc_upload();
+    if (beamc_v != 0xFF) beamc_upload();
   }
-  if (cine_stage || intro_on) beamc_on = 0xFF;
   if (intro_on) {
     intro_vblank();
     md_vdp_busy = 0;

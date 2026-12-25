@@ -39,10 +39,10 @@ b   0x36 5 eco voz=4,5,6 cuadros=9 db=-10 clase=psg
 a,b 0x2D 5 lfo hz=2
 a   0x2D 5 eco voz=4,5 cuadros=6 db=-9 clase=psg
 b   0x2D 5 eco voz=4,5 cuadros=8 db=-8 clase=psg
-a   0x2D 6 doblar voz=0 usa=a_aire db=-18 pan=izq
-a   0x2D 6 doblar voz=1 usa=a_aire db=-18 pan=der
-b   0x2D 6 doblar voz=0 usa=b_brisa db=-18 pan=izq
-b   0x2D 6 doblar voz=1 usa=b_brisa db=-18 pan=der
+a   0x2D 6 doblar voz=0 usa=a_aire db=-26 pan=izq
+a   0x2D 6 doblar voz=1 usa=a_aire db=-26 pan=der
+b   0x2D 6 doblar voz=0 usa=b_brisa db=-26 pan=izq
+b   0x2D 6 doblar voz=1 usa=b_brisa db=-26 pan=der
 a,b 0x2D 6 lfo hz=0
 a,b 0x2D 7 lfo hz=2
 a   0x2D 7 eco voz=4,5 cuadros=6 db=-9 clase=psg

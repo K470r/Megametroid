@@ -35,14 +35,17 @@ def _noise(n, seed):
     return np.random.default_rng(seed).standard_normal(n)
 
 
-def _lp(x, fc, rate):
-    """pasabajos de un polo"""
+def _lp(x, fc, rate, order=1):
+    """pasabajos de `order` polos (cada uno -6 dB por octava)"""
     a = np.exp(-2 * np.pi * fc / rate)
-    y = np.empty_like(x)
-    acc = 0.0
-    for i, v in enumerate(x):
-        acc = (1 - a) * v + a * acc
-        y[i] = acc
+    y = np.asarray(x, dtype=np.float64)
+    for _ in range(order):
+        z = np.empty_like(y)
+        acc = 0.0
+        for i, v in enumerate(y):
+            acc = (1 - a) * v + a * acc
+            z[i] = acc
+        y = z
     return y
 
 
@@ -73,7 +76,7 @@ def bombo_a():
     f = 45 + 110 * np.exp(-t / 0.035)
     body = _sweep(f, r) * np.exp(-t / 0.11)
     click = _hp(_noise(len(t), 1), 1500, r) * np.exp(-t / 0.004) * 0.6
-    return _norm(_drive(body + click, 2.2), 84), r
+    return _norm(_drive(body + click, 2.2), 72), r
 
 
 def caja_a():
@@ -81,8 +84,8 @@ def caja_a():
     t = _t(0.24, r)
     tone = (np.sin(2 * np.pi * 185 * t) + 0.6 * np.sin(2 * np.pi * 280 * t)) * np.exp(-t / 0.045)
     nz = _noise(len(t), 2)
-    band = _hp(_lp(nz, 5500, r), 900, r) * np.exp(-t / 0.075)
-    return _norm(_drive(0.8 * tone + 1.6 * band, 1.8), 76), r
+    band = _hp(_lp(nz, 5000, r, 2), 900, r) * np.exp(-t / 0.075)
+    return _norm(_drive(0.8 * tone + 1.6 * band, 1.8), 58), r
 
 
 def metal_a():
@@ -99,9 +102,9 @@ def impacto_a():
     r = HALF
     t = _t(0.85, r)
     sub = _sweep(35 + 60 * np.exp(-t / 0.08), r) * np.exp(-t / 0.35)
-    rum = _lp(_noise(len(t), 4), 700, r) * np.exp(-t / 0.25) * 2.5
+    rum = _lp(_noise(len(t), 4), 500, r, 3) * np.exp(-t / 0.25) * 6.0
     met = sum(np.sin(2 * np.pi * f * t) * np.exp(-t / 0.3) for f in (147, 233, 389)) * 0.25
-    return _norm(_drive(sub + rum + met, 2.0), 76), r
+    return _norm(_drive(sub + rum + met, 1.4), 64), r
 
 
 def bombo_b():
@@ -109,7 +112,7 @@ def bombo_b():
     t = _t(0.65, r)
     f = 50 + 35 * np.exp(-t / 0.06)
     body = _sweep(f, r) * np.exp(-t / 0.24)
-    skin = _lp(_noise(len(t), 5), 300, r) * np.exp(-t / 0.05) * 1.5
+    skin = _lp(_noise(len(t), 5), 300, r, 3) * np.exp(-t / 0.05) * 4.0
     return _norm(body + skin, 76), r
 
 
@@ -118,8 +121,8 @@ def caja_b():
     t = _t(0.26, r)
     tone = np.sin(2 * np.pi * 230 * t) * np.exp(-t / 0.03)
     nz = _noise(len(t), 6)
-    wires = _hp(_lp(nz, 6000, r), 1800, r) * np.exp(-t / 0.10)
-    return _norm(0.5 * tone + 1.8 * wires, 64), r
+    wires = _hp(_lp(nz, 5500, r, 2), 1800, r) * np.exp(-t / 0.10)
+    return _norm(0.5 * tone + 1.8 * wires, 52), r
 
 
 def gong_b():
@@ -129,7 +132,7 @@ def gong_b():
     x = sum(np.sin(2 * np.pi * f * t + 0.7 * i) * (1 + 0.3 * np.sin(2 * np.pi * (1.3 + i * 0.7) * t))
             * np.exp(-t / d) for i, (f, d) in enumerate(parts))
     x *= np.minimum(1, t / 0.04)                                     # (el tam-tam crece un poco al golpe)
-    x += _lp(_noise(len(t), 7), 1500, r) * np.exp(-t / 0.15) * 0.6
+    x += _lp(_noise(len(t), 7), 1200, r, 2) * np.exp(-t / 0.15) * 1.2
     return _norm(x, 64), r
 
 
@@ -137,8 +140,8 @@ def golpe_b():
     r = FULL
     t = _t(0.80, r)
     body = _sweep(48 + 30 * np.exp(-t / 0.05), r) * np.exp(-t / 0.3)
-    cym = _hp(_noise(len(t), 8), 3000, r) * np.exp(-t / 0.28) * 0.9
-    return _norm(body + cym, 68), r
+    cym = _hp(_lp(_noise(len(t), 8), 6000, r, 2), 3000, r) * np.exp(-t / 0.28) * 1.4
+    return _norm(body + cym, 60), r
 
 
 KITS = {

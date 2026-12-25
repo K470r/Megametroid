@@ -27,14 +27,14 @@
 # timbal de orquesta
 @b_timbal parche=4,2,0:1:32:0:31:8:5:4:15,0:2:40:0:31:12:7:5:15,0:1:0:0:31:5:4:3:6,3:1:8:0:31:6:5:3:6
 # viento: realimentación 7 con entrada lenta, sube y baja con el LFO
-@b_viento parche=2,7,0:6:30:0:31:0:0:0:15,0:1:30:0:31:0:0:0:15,0:2:34:0:31:0:0:0:15,0:4:0:0:14:0:0:0:3 lfo=0:3 am=0,0,0,1
+@b_viento parche=2,7,0:6:34:0:31:0:0:0:15,0:1:30:0:31:0:0:0:15,0:2:34:0:31:0:0:0:15,0:2:0:0:14:0:0:0:3 lfo=0:3 am=0,0,0,1
 # brisa: el aire de arriba del viento
 @b_brisa parche=2,6,0:12:30:0:31:0:0:0:15,0:6:34:0:31:0:0:0:15,0:3:38:0:31:0:0:0:15,0:8:10:0:12:0:0:0:3 lfo=0:2 am=0,0,0,1
 # arpa: los arpegios de la intro y el eco suave de los leads
 @b_arpa parche=4,0,0:2:36:1:31:8:5:4:15,0:1:44:1:31:10:6:4:15,0:1:0:1:31:5:5:3:5,0:2:12:1:31:6:6:3:5
 
 # ---- el título (conjunto $03, pista 5)
-0x03 24 usa=b_catedral f0=100
+0x03 24 usa=b_catedral f0=100 vol=-3
 0x03 25 usa=b_flauta
 0x03 26 usa=b_flauta
 0x03 28 tipo=bateria golpes=gong_b:-40 capa=1 ruido=2 decae=0.25
@@ -54,7 +54,7 @@
 0x2D 11 usa=b_pad
 0x2D 12 usa=b_celesta
 0x2D 24 usa=b_viento f0=356
-0x2D 25 tipo=bateria golpes=golpe_b:-40 capa=1 decae=0.08
+0x2D 25 tipo=bateria golpes=golpe_b:-40 capa=1
 # ---- Ridley y la huida ($24)
 0x24 24 tipo=bateria golpes=caja_b:-1.5 capa=1 ruido=0
 0x24 25 usa=b_bajo

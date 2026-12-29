@@ -10,6 +10,11 @@ volumen (RMS de lo que suena) y las guarda en MP3 (ffmpeg) o WAV. Mide contra el
   - la envolvente: correlación del volumen (dB) cada 0,1 s.
 
 Uso: estilos.py sm.smc carpeta nombre=rocola.bin [nombre=rocola.bin ...]
+     estilos.py sm.smc --percusion b carpeta todo=rocola.bin solo=rocola_solo.bin
+                                      la percusión sola del SNES y de la Genesis (la rocola armada con
+                                      MM_SND_SOLO=percusion), su nivel contra la mezcla, la duración de cada tipo de
+                                      golpe y la tabla de cada golpe: segundo, qué es en el SNES y qué suena en la
+                                      Genesis (percusion_<canción>.txt)
      estilos.py sm.smc --notas a|b    las notas de cada voz del SNES con el estilo contra las de hoy (las mismas
                                       alturas en los mismos cuadros: lo que cambia es solo el instrumento)
   (las ROM se arman con `EXPFL=-DMD_SND_ROCOLA make rom` después de `make snd [MM_SND_ESTILO=a|b]`)
@@ -52,10 +57,11 @@ def env10(x, r):
     return np.array([np.sqrt(np.mean(x[i:i + h] ** 2) + 1e-9) for i in range(0, len(x) - h, h)])
 
 
-def snes(rom, song, track, secs, work):
+def snes(rom, song, track, secs, work, solo=None):
     spc = mksnd.Spc(rom, work)
     frames = int(secs * 60) + 120
-    a, _, _ = spc.run(f"f 1\nup {song}\nf 2\np 0 {track}\nf {frames + 2}\n")
+    so = f"solo {','.join(str(x) for x in solo)}\n" if solo else ""
+    a, _, _ = spc.run(f"{so}f 1\nup {song}\nf 2\np 0 {track}\nf {frames + 2}\n")
     return a[2 * 534:], mksnd.RATE_IN
 
 
@@ -149,7 +155,8 @@ def notas(rom, est):
         res = []
         for T, P, R in ((table, None, None), (st_tab, pat, rules.get((song, track)))):
             instrs = {s: mksnd.make_instr(ram, song, s, T, P) for s in used}
-            want = {m for ins in instrs.values() if ins.kind == "bateria" for _, m in ins.golpes}
+            want = {m for ins in instrs.values() if ins.kind == "bateria" for _, m in ins.golpes} | \
+                {ins.pcm for ins in instrs.values() if ins.kind == "bateria" and ins.pcm}
             drums = {k: b for k, b in bateria.kit(est).items() if k in want} or None
             nt = []
             mksnd.convert_track(st, instrs, loop, end, mksnd.MIX, rules=mksnd.Rules(R, P) if R else None,
@@ -165,9 +172,144 @@ def notas(rom, est):
               f"{len(both)}, la misma nota del SNES {same}); fuera de altura (PSG): hoy {off(h)}, {est} {off(e)}")
 
 
+def golpes(rom, est):
+    """las muestras de percusión de cada canción (perc= en estilo_<x>.txt) y sus golpes en el SNES"""
+    table = mksnd.read_instr_table(HERE / "instrumentos.txt")
+    tab, pat = mksnd.read_style(est)
+    st_tab = dict(table)
+    st_tab.update(tab)
+    work = ROOT / "work" / "snd" / "estilos"
+    spc = mksnd.Spc(rom, work)
+    out = {}
+    for song, track, name, t0, secs in CANCIONES:
+        _, st = mksnd.run_track(spc, song, track, int((t0 + secs) * 60) + 10, work / f"ram{song:02X}.bin")
+        ram = (work / f"ram{song:02X}.bin").read_bytes()
+        V = mksnd.voice_arrays(st)
+        used = sorted(set(V["srcn"][V["kon"]].tolist()))
+        per = {}
+        for s in used:
+            kv = st_tab.get((song, s), {})
+            if "perc" not in kv:
+                continue
+            ins = mksnd.make_instr(ram, song, s, st_tab, pat)
+            if ins.kind == "bateria" and ins.pcm:
+                capa = kv.get("capa", "0")
+                cam = f"PCM {ins.pcm}" + (f" + FM {capa[1:]}" if capa.startswith("@") else
+                                          " + ruido del PSG" if capa == "1" else "")
+            elif ins.kind == "ruido" and ins.noise == 3:
+                cam = f"ruido del PSG brillante (al ritmo del cuadrado 3, N={ins.noise_n})"
+            elif ins.kind == "ruido":
+                cam = f"ruido del PSG (velocidad {ins.noise if ins.noise >= 0 else 'según el brillo'})"
+            elif ins.kind == "bateria" and str(kv.get("capa", "")).startswith("@"):
+                cam = f"FM {kv['capa'][1:]} (con la envolvente de la muestra)"
+            else:
+                cam = f"FM {kv.get('usa', ins.kind)}"
+            per[s] = (kv["perc"], cam, ins)
+        hits = []
+        fs, vs = np.nonzero(V["kon"])
+        for f, v in zip(fs, vs):
+            s = int(V["srcn"][f, v])
+            if s in per:
+                a = V["envmax"][f, v] / 2047.0 * max(abs(V["volL"][f, v]), abs(V["volR"][f, v])) / 127.0
+                hits.append((f, v, s, a))
+        out[(song, track)] = (per, hits)
+    return out
+
+
+def duraciones(hs, per, recs):
+    """cuánto dura cada golpe (ms desde su pico hasta 20 dB menos), por tipo, en cada grabación: solo los golpes con
+    100 ms libres después y que no son casi silencio; el hi-hat, solo lo de arriba de 3 kHz (sin el timbal de al lado)"""
+    on = sorted(t for t, _, _, am in hs if am > 1e-4)
+    w = int(0.005 * RATE)
+    out = {}
+    for lab, x in recs.items():
+        m0 = x.mean(1)
+        top = np.abs(m0).max() or 1.0
+        for t, v, s, am in hs:
+            nxt = [u for u in on if u > t + 0.001]
+            end = min(nxt[0] if nxt else t + 0.6, t + 0.6)
+            if am <= 1e-4 or end - t < 0.1:
+                continue
+            m = m0[int(t * RATE):int(end * RATE)]
+            if per[s][0].startswith("hihat"):
+                sp = np.fft.rfft(m)
+                sp[np.fft.rfftfreq(len(m), 1 / RATE) < 3000] = 0
+                m = np.fft.irfft(sp, len(m))
+            e = np.array([np.sqrt(np.mean(m[k:k + w] ** 2)) for k in range(0, len(m) - w + 1, w)])
+            if not len(e) or e[:10].max() < top * 0.01:
+                continue
+            pk = int(np.argmax(e if per[s][0] in ("ruido_sostenido", "golpe_grande") else e[:10]))
+            lo = np.nonzero(e[pk:] < e[pk] * 0.1)[0]
+            out.setdefault((per[s][0], lab), []).append((lo[0] if len(lo) else len(e) - pk) * 5.0)
+    return out
+
+
+def percusion(rom, est, out, roms):
+    """la percusión sola, SNES contra la Genesis (docs/55, "Estilos": la percusión, segunda vuelta)"""
+    full, solo = roms["todo"], roms["solo"]
+    out.mkdir(parents=True, exist_ok=True)
+    work = ROOT / "work" / "snd" / "estilos"
+    G = golpes(rom, est)
+    rep = []
+    for song, track, name, t0, secs in CANCIONES:
+        per, hits = G[(song, track)]
+        tag = f"{song:02X}_{track}_{name}"
+        if not [x for x in per.values() if x[0] != "ambiente"]:
+            continue                                    # (sin golpes: el ambiente no es percusión)
+        a, ra = snes(rom, song, track, t0 + secs, work)
+        p, _ = snes(rom, song, track, t0 + secs, work, solo=sorted(s for s in per if per[s][0] != "ambiente"))
+        ref = np.stack([resample(a[:, 0], ra, RATE), resample(a[:, 1], ra, RATE)], 1)[:int(secs * RATE)]
+        refp = np.stack([resample(p[:, 0], ra, RATE), resample(p[:, 1], ra, RATE)], 1)[:int(secs * RATE)]
+        g, _ = genesis(full, song, track, secs + 3, work)
+        gp, _ = genesis(solo, song, track, secs + 3, work)
+        sh = align(ref, g, RATE)
+        g, gp = g[sh:sh + len(ref)], gp[sh:sh + len(ref)]
+        k1, k2 = 2500.0 / level(ref), 2500.0 / level(g)          # (la misma ganancia que la mezcla entera)
+        save(out / f"{tag}_5_percusion_snes", refp * k1, RATE)
+        save(out / f"{tag}_6_percusion_{est}", gp * k2, RATE)
+        save(out / f"{tag}_7_percusion_snes_izq_{est}_der", np.stack([refp.mean(1) * k1, gp.mean(1) * k2], 1), RATE)
+        # nivel de la percusión contra la mezcla y la duración de los golpes (hasta -20 dB del pico del golpe)
+        lv = [20 * np.log10(np.sqrt(np.mean(x ** 2)) / np.sqrt(np.mean(y ** 2)) + 1e-9) for x, y in ((refp, ref), (gp, g))]
+        sec0 = mksnd.RATE_IN / 534.0                            # cuadros del SNES por segundo
+        hs = [(f / sec0, v, s, am) for f, v, s, am in hits if f / sec0 < secs]
+        dur = duraciones(hs, per, {"snes": refp, est: gp})
+        line = (f"{tag:32s} percusión contra la mezcla: SNES {lv[0]:+.1f} dB, {est} {lv[1]:+.1f} dB; duración de cada "
+                f"golpe (ms hasta 20 dB debajo de su pico, mediana de los golpes solos): " + ", ".join(
+                    f"{t} SNES {np.median(dur.get((t, 'snes'), [0])):.0f} / {est} {np.median(dur.get((t, est), [0])):.0f}"
+                    for t in sorted({x[0] for x in per.values() if x[0] != 'ambiente'})))
+        rep.append(line)
+        print(line, flush=True)
+        # la tabla de los golpes
+        ref_a = {s: max([am for _, _, ss, am in hits if ss == s] or [1.0]) for s in per}
+        tl = [f"# {tag}: la percusión, golpe por golpe ({secs} s desde que empieza la pista). Las muestras:"]
+        for s, (tp, cam, _) in sorted(per.items()):
+            tl.append(f"#   muestra {s:2d}: {tp:16s} -> {cam}")
+        tl.append("# segundo  voz  muestra  en el SNES        nivel (dB del más fuerte)  en la Genesis")
+        seen = set()
+        for t, v, s, am in hs:
+            tp, cam, ins = per[s]
+            if am > 1e-4 and (round(t, 3), tp) in seen:   # (otra voz con el mismo golpe en el mismo cuadro)
+                tl.append(f"{t:7.2f}  {v}    {s:3d}      {tp:16s}  (el mismo golpe en otra voz)  suena con el de arriba")
+                continue
+            if am > 1e-4:
+                seen.add((round(t, 3), tp))
+            if am <= 1e-4:
+                tl.append(f"{t:7.2f}  {v}    {s:3d}      {tp:16s}  (volumen 0: no suena)      nada")
+                continue
+            db = 20 * np.log10(am / ref_a[s])
+            what = cam
+            if ins.kind == "bateria" and ins.pcm:
+                what = cam.replace(f"PCM {ins.pcm}", f"PCM {ins.pcm} a {mksnd.pcm_level(am, ref_a[s])} dB")
+            tl.append(f"{t:7.2f}  {v}    {s:3d}      {tp:16s}  {db:6.1f}                     {what}")
+        (out / f"percusion_{tag}.txt").write_text("\n".join(tl) + "\n")
+    (out / f"percusion_medidas.txt").write_text("\n".join(rep) + "\n")
+
+
 def main():
     if sys.argv[2] == "--notas":
         return notas(sys.argv[1], sys.argv[3])
+    if sys.argv[2] == "--percusion":
+        return percusion(sys.argv[1], sys.argv[3], Path(sys.argv[4]), dict(a.split("=", 1) for a in sys.argv[5:]))
     rom, out = sys.argv[1], Path(sys.argv[2])
     roms = [a.split("=", 1) for a in sys.argv[3:]]
     out.mkdir(parents=True, exist_ok=True)

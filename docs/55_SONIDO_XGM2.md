@@ -713,3 +713,91 @@ laboratorio en el cuadro 900, con sonido).
 4. Ver las páginas: A ya pide una página más solo con la prueba; con todo el juego quizá 2-3 más (hay libres).
 5. Cuando Edwin elija, que el estilo sea el de siempre (que `make snd` sin la variable lo use) y volver a aprobar.
 `make fur` (`mkfur.py`) todavía no conoce los estilos: hace los proyectos de Furnace con los instrumentos de hoy.
+
+### La percusión del estilo B, segunda vuelta (2026-12-25)
+
+Edwin eligió **el estilo B**. A queda en el repo como estaba, sin trabajarlo más. Su crítica de B: "a veces el
+redoblante suena muy fuerte y a veces suena fuera de lugar". En Ridley de Ceres el SNES no tiene redoblante: tiene un
+**hi-hat cerrado**, corto y suave, en corcheas (del segundo 0 al 19 y desde el 27).
+
+**Qué estaba mal.** La muestra 24 de Ridley es un hi-hat cerrado (77 ms, ataque de 7 ms, centroide de 9,5 kHz,
+tocada cada 8 cuadros), y B la tocaba como caja: la caja PCM sonaba solo en los golpes fuertes (`golpes=caja_b:-1.5`,
+6 de 190) y el ruido en todos. Por eso la caja aparecía "a veces sí, a veces no", siempre al nivel máximo (el PCM del
+XGM2 no tiene volumen). En el título, la muestra 28 no es un golpe: es un ruido sostenido de 2 s, sin ataque, en
+300-3000 Hz (un soplo que crece y se apaga), y B le ponía un tam-tam PCM encima, con un ruido que se cortaba antes
+(`decae`). En el resto, el umbral en dB y el nivel fijo del PCM hacían que los golpes no siguieran al volumen del SNES.
+
+**Cada muestra de percusión, una por una** (medida con `brr.py` a la altura en que la toca el SNES; las muestras solas
+se escriben en `work/snd/muestras/`):
+
+| canción | muestra | qué es en el SNES | medida | en B ahora |
+|---|---|---|---|---|
+| título $03 | 28 | ruido sostenido (soplo) | 2 s sin lazo, sube en 0,35 s, 300-3000 Hz; 31 golpes | ruido del PSG, velocidad 1, con la envolvente de la muestra |
+| intro $36 | 31 | timbal / tom grave con altura | 0,96 s, ataque 10 ms, casi todo < 300 Hz; 333 golpes cada 9 cuadros | FM `b_timbal` a la altura del SNES, con la envolvente de la muestra |
+| intro $36 | 34 | hi-hat cerrado | 57 ms, ataque 5 ms, 12,9 kHz; 16 golpes | ruido brillante del PSG (abajo) |
+| Ceres $2D | 8 | explosión grave (bombo) | 0,5 s, ataque 7 ms, < 150 Hz; 88 golpes cada 5 cuadros | PCM `bombo_b` en cada golpe, a su nivel, + FM `b_timbal` |
+| Ceres $2D | 25 | golpe grande (estruendo) | 2,3 s, ataque 70 ms, 100-1000 Hz; en 6 voces a la vez | PCM `golpe_b` (nuevo: estruendo de 1,8 s, nada agudo) a su nivel -4 dB (`pcm_db`) + ruido del PSG, velocidad 2 |
+| Ceres $2D | 24 | ambiente (el retumbo de la sala) | lazo, 20-40 Hz | FM `b_viento` (no es percusión) |
+| Ridley $24/5 | 24 | **hi-hat cerrado** (no una caja) | 77 ms, ataque 7 ms, 9,5 kHz; 190 golpes cada 8 cuadros, de -33 a -10 dB | ruido brillante del PSG (abajo) |
+| huida $24/7 | 30 | ambiente (ruido sostenido con lazo) | 0,84 s en lazo, 1,3 kHz | el ruido del PSG, como hoy (no es percusión) |
+
+Las demás muestras de estas canciones son instrumentos con altura (las 12 y 29 son ondas de 1-12 ms en lazo).
+
+**Las reglas nuevas** (`perc=` en `estilo_b.txt`; mksnd.py):
+- Cada golpe del SNES suena en el mismo cuadro y con un instrumento del mismo tipo. No se agrega ningún golpe: solo no
+  suenan los que en el SNES tienen volumen 0. Si dos voces tocan el mismo golpe en el mismo cuadro, suena uno.
+- Un tipo de golpe va siempre por el mismo camino. **No hay más umbral** (`golpes=` queda solo para A).
+- `pcm=muestra`: el PCM suena en **cada** golpe, al nivel del golpe del SNES. Como el XGM2 no tiene volumen para el
+  PCM, mksnd.py arma una copia de la muestra por cada nivel que se usa, cada 4 dB y hasta -24 dB (`pcm_level`). Las
+  copias son pocas: en Ceres los golpes van todos a 0 dB.
+- El ruido de la percusión sigue la envolvente de la grabación. Toma lo más fuerte de lo que suena en cada cuadro, así
+  el ataque no se pierde entre dos cuadros. Mientras suena la muestra, no baja de la atenuación 14: el PSG no baja de
+  -28 dB, y los hi-hats suaves se perdían, o se cortaban en un cuadro.
+- **El hi-hat**: el ruido de velocidad 0 se corre a reloj/32/16 = 7 kHz. Suena como un "shhh" oscuro: centroide de
+  1,6 kHz contra los 4 kHz del SNES. Con `ruido=3 ruido_n=5`, el registro se corre al ritmo del cuadrado 3 del PSG con
+  período 5 (22 kHz), y el brillo queda como el del SNES (centroide 3,8 kHz). Ese cuadrado queda para eso, en
+  silencio, en las pistas que lo usan (Ridley y la intro). Ninguna voz del SNES pierde canal: la cobertura de las
+  voces es la misma que con la velocidad 0. Se probó un hi-hat PCM: el XGM2 lo toca a 13,3 kHz, que no pasa de
+  6,6 kHz (más oscuro que el ruido brillante), y lo cortaría cada disparo de Samus.
+- **Si un efecto ocupa el canal PCM** (le gana siempre a la música), el golpe sigue en su capa: la FM `b_timbal` en la
+  explosión y el ruido grave en el golpe grande. El carácter no cambia: se pierde el cuerpo de ese golpe y el siguiente
+  vuelve al DAC.
+
+**Medido** (`estilos.py --percusion b`; la rocola con `MM_SND_SOLO=percusion`, y el SNES con la orden `solo` de
+spcrun.c, que deja sonar solo esas muestras). Nivel de la percusión contra la mezcla entera, y duración de cada golpe
+(ms desde su pico hasta 20 dB menos; mediana de los golpes con 100 ms libres después):
+
+| canción | percusión contra la mezcla, SNES / B | duración de cada golpe (ms), SNES / B |
+|---|---|---|
+| título | -16,5 / -17,1 dB | ruido sostenido 185 / 285 |
+| intro | -5,0 / -5,2 dB | hi-hat 50 / 50; timbal 130 / 130 |
+| vuelo a Ceres | -3,7 / -2,6 dB | golpe grande 370 / 415 |
+| Ridley | -25,2 / -24,8 dB | hi-hat 70 / 50 |
+| explosión y viaje | -1,6 / -2,3 dB | explosión 75 / 80; golpe grande 565 / 505 |
+| explosión con Samus | (solo hay golpes) | explosión 75 / 80 |
+
+En Ridley, el hi-hat de B suena del segundo 0,2 al 19,7 y del 27,1 en adelante, como el del SNES (la tabla
+`percusion_24_5_ceres_ridley.txt` tiene los 173 golpes de los primeros 30 s). Su brillo: el centroide da 3,8 kHz en B
+y 4,1 kHz en el SNES (antes 1,6 kHz). Es 20 ms más corto que el del SNES porque el PSG cambia el volumen una vez por
+cuadro. El ruido del título dura un poco más que en el SNES por el piso de -28 dB. La sala y la huida no tienen golpes.
+
+`estilos.py --coherencia b [tabla]` revisa sin grabar por qué camino va cada golpe del SNES. Con la tabla del 25/12
+(`git show 5bdbd36:tools/snd/estilo_b.txt`) encuentra el problema de Edwin: "Ridley, muestra 24: 190 golpes, ruido 184,
+PCM caja_b + ruido 6: fuera de lugar". Con la tabla de hoy da 0. Que el tipo sea el correcto (que el golpe del título
+no es un tam-tam) no lo puede ver: eso lo dice la clasificación `perc=` de arriba.
+
+Las notas siguen iguales al SNES (`--notas b`, las 8 pistas). La regresión de imagen con B: intro 0 distintos; Ceres y
+Zebes 33 distintos en 5297-5305 y 9998-10073 (lo normal, rc=1). Cuadros perdidos con B: intro 62; Ceres 37 / 8 / 21;
+Zebes 39 / 8 / 21 (hoy 62; 35 / 8 / 19; 37 / 8 / 19). Con B, el sonido usa 6 páginas (la 26 lleva 2D, 3F y 45), y la
+ROM pasa a 13,25 MB.
+
+Ideas tomadas del análisis de ChronoTriggerGenesis (licencia MIT; solo las ideas, no el código):
+- la de medir los golpes fuera de lugar y probar la medida contra la versión que tenía el problema (`--coherencia`).
+- No hicieron falta: el hi-hat híbrido (el PCM hasta 6 kHz y el ruido arriba), la envolvente del ruido sacada de lo
+  agudo de la muestra y el realce del PCM. El hi-hat de ruido brillante ya da el brillo, el nivel y la duración del
+  SNES, y los golpes PCM de B son graves.
+
+Los archivos: `out/entrega/musica_prueba/*_5_percusion_snes.mp3`, `*_6_percusion_b.mp3` y
+`*_7_percusion_snes_izq_b_der.mp3` (el SNES a la izquierda y B a la derecha, a la vez). Cada `percusion_<canción>.txt`
+lleva la tabla de los golpes (segundo, voz, muestra, qué es en el SNES, nivel, qué suena en B), y
+`percusion_medidas.txt` las medidas.

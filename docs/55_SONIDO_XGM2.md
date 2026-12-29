@@ -550,3 +550,74 @@ un 0,25 % más lento (0,04 semitonos) y con un hueco de media muestra en cada cu
 vblank) está en la `.bss` de la partida y `reset_game_vars` la pone a cero al empezar cada partida: en el juego el
 vblank **no** avisaba al XGM2 de sus DMA (lo que dice "En la Genesis", arriba, no pasaba). Medido en la ROM de la
 intro: `md_snd_frames` = 0 en el cuadro 2000.
+
+### El arreglo
+
+- **`md_snd_frames` vuelve a 1** en `md_snd_reset` (al empezar la partida): el vblank vuelve a poner la bandera
+  `XGM2_IN_DMA` del XGM2 durante sus DMA. Sin ella, el Z80 lee la ROM en medio de la DMA (en el hardware, DMA y
+  muestras corruptas).
+- **La bandera, antes del vblank** (`md_snd_early`, `md_engine.c`). El XGM2 la mira una sola vez por cuadro, en su
+  interrupción del vblank (`waitDMA`), y antes de ese punto solo usa su RAM y el YM. Si el 68000 la pone ya empezado
+  el vblank, ese cuadro el Z80 no espera. Se pone al publicar el cuadro (`md_publish`) o al terminar `pipe_wait` con
+  el cuadro todavía publicado, solo entre la línea 160 (`SND_EARLY`) y la 0xDD: antes, el Z80 puede estar todavía en
+  el principio de su cuadro anterior, se queda esperando hasta el vblank y pierde una interrupción (medido: 31-57
+  vblanks sin cuadro del Z80 en la intro); en las dos últimas líneas o ya en el vblank, puede haber pasado su espera.
+  `md_snd_prot` recuerda cómo está la bandera (no se pone dos veces).
+- **El mando, al final del vblank** (`md_pad_read`, `md_engine.c`; `NT_LATE`, `Os`, las cuatro fases de TH en
+  ensamblador como `joy.c`: en C costaba 1,1 líneas de vblank y 2 cuadros perdidos más en la intro). Si el vblank
+  empezó con la bandera puesta y nadie la soltó (`md_pad_safe`; `md_snd_protect(0)` la borra), el Z80 está en su
+  espera de la DMA y no usa el bus: se lee sin pararlo. Si no (cuadro publicado con el vblank empezado, o una carga de
+  Zebes que soltó la bandera), se lee como SGDK, con el Z80 parado. Es el protocolo de `read6Btn`, que también sirve
+  para el de 3 botones, y deja en `md_pad` el formato de SGDK (tipo << 12 | botones). Una sola lectura por vblank (el
+  mando de 6 botones cuenta los pulsos de TH y vuelve a empezar 1,5 ms después del último).
+- **`md_main.c`**: `read_joy` usa `md_pad` y el bucle ya no llama a `JOY_update` (el título y el menú, fuera de la
+  partida, siguen con SGDK). Al empezar la partida `md_pad` toma lo último que leyó SGDK. La entrada de prueba
+  (`test_input.s`, el TAS, `test_poke_ip`) no cambia: va antes que el mando. **`EXPFL=-DMD_PAD_SGDK`** vuelve a
+  `JOY_update`.
+- **Lo que se pierde:** la lógica del cuadro siguiente casi siempre empieza antes del vblank (`pipe_wait` corta en la
+  línea 184), así que `md_pad` es el del vblank anterior (`z80.py`: "mando del vblank anterior", 99 % de los cuadros):
+  en el hardware, unas 200 líneas (13 ms) más viejo que lo que leía `JOY_update`. En el emulador no se nota (GPGX
+  cambia la entrada una vez por cuadro). Si se nota en la MiSTer, `MD_PAD_SGDK`.
+
+### Lo medido después (Genesis Plus GX)
+
+| | paradas del Z80 por cuadro | del mando | muestras PCM por cuadro | vblanks sin cuadro del Z80 | cuadros perdidos |
+|---|---|---|---|---|---|
+| intro, antes | 1,04 | 0,99 | 221,655 (13282 Hz) | 0 | 63 |
+| intro, después | 2,06 | 0,04 | 222,339 (13323 Hz) | 6 | 63 |
+| Ceres hasta 7000, antes / después | 1,03 / 2,49 | 1,00 / 0,47 | 221,66 / 222,36 | 2 / 2 | 37 / 36 |
+| huida (7000-9900), antes / después | 1,01 / 2,62 | 1,00 / 0,61 | 221,70 / 222,34 | 0 / 4 | 9 / 9 |
+| Zebes (9900-), antes / después | 0,97 / 2,00 | 0,95 / 0,09 | 221,89 / 222,42 | 1 / 1 | 21 / 22 |
+
+(Muestras: solo los cuadros del Z80 de un vblank; `PLAYED_SAMPLES` es de 8 bits. Sin `JOY_update` y sin nada más, la
+prueba de antes daba 222,21 / 222,28 / 222,30 / 222,40: lo de después está a la par.)
+
+- Las paradas suben porque ahora `md_snd_protect` sí avisa al XGM2 (pone y suelta la bandera: 2 por cuadro, unos
+  pocos µs cada una, el bus se pide solo para escribir un byte). Las del mando bajan de 1 a 0,04 en la intro y a
+  0,5-0,6 en Ceres (los cuadros que se publican ya empezado el vblank).
+- **El PCM ya no pierde muestras**: 222,3 por cuadro, como sin mando (13323 Hz contra 13282). Cuadros del Z80 de
+  menos de 215 muestras: 30 → 1 en la intro. Y el XGM2 espera la DMA en 4190 de 8300 vblanks de la intro y 7518 de
+  10200 en Ceres (antes, en ninguno: `DMA_WAIT_TIME`, 0x1FC).
+- Los "vblanks sin cuadro del Z80" (el Z80 se perdió la interrupción) pasan de 0-2 a 1-6 en todo el recorrido.
+- **Cuadros perdidos** (`regress.sh`, contados en las filas): intro 62 → 62; Ceres 37 / 8 / 21 → 36 / 8 / 21; Zebes
+  39 / 8 / 21 → 38 / 8 / 21. En el TAS entero (`gen_cmp.py run`, 240000 cuadros, cuadros de la consola en que el
+  motor no avanzó): 49252 → 49682 (+0,9 %). La lectura del mando no es: el arreglo de `md_snd_frames` solo, con
+  `JOY_update`, da 49647; la ROM nueva sin leer el mando, 48989. Lo que cuesta es que el vblank vuelva a proteger sus
+  DMA (que estaba roto): el Z80 ya no lee la ROM mientras el 68000 está parado por la DMA, sino después, cuando el
+  68000 hace la lógica.
+- **Mando** (ROM de prueba con `kTestInputLen` 1 y una secuencia de botones de retrorun, `RR_PAD` 6 y 3): los
+  botones que ve el motor, `samus_x_pos` y la pose, cuadro a cuadro, iguales a los de antes en los 2065 cuadros con
+  el de 6 botones; con el de 3, 2064 de 2065 (en uno, x 152 contra 154: la carrera arranca un cuadro distinto).
+  El TAS: 114 entradas distintas contra hl, como antes.
+- **`regress.sh`**: intro, 0 distintos. Ceres y Zebes, 51 distintos (antes 33): además de los de siempre (5297-5305,
+  9998-10074), 5059-5062 y 5071-5077 (la pelea con Ridley: los tiles de Samus a medio escribir en algún cuadro; la
+  referencia ya los tiene a medio escribir en 5073-5077, es una carrera del vblank que ya estaba y que el arreglo de
+  la protección corre de sitio), 5357 (diez filas del texto de la cuenta atrás, el cuadro siguiente igual) y 10308
+  (el último, el recorrido acaba un cuadro antes). Hay que mirarlos y, si se aceptan, rehacer la referencia.
+
+### Pendiente
+
+- Probarlo en la MiSTer y en una consola: el retraso de 13 ms del mando y que no haya ruidos con el Z80 sin parar.
+- El título y el menú siguen con `JOY_update` y `SYS_doVBlankProcess` de SGDK (el Z80 parado al leer el mando).
+- Ceres para el Z80 al leer el mando en la mitad de los cuadros (los publicados con el vblank empezado).
+- La carrera de los tiles de Samus en la pelea con Ridley (5059-5077), que ya estaba.

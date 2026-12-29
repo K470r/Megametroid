@@ -24,6 +24,6 @@ P=$WORK/${L}_$SC
 cp $ROOT/out/rom.bin $P.bin; cp $ROOT/out/rom.out $P.out
 A=$(m68k-linux-gnu-nm $P.out | awk '$3=="md_z80_halts"{print $1}')
 F=$(m68k-linux-gnu-nm $P.out | awk '$3=="md_shown_frame"{print $1}')
-printf "trace $P.halts ${A:4}:6,${F:4}:2\nztrace $P.z80\nrowhashseq $P.rows $F\nhold $FR -\nunrowhashseq\nuntrace\nunztrace\n" > $P.txt
+printf "trace $P.halts ${A:4}:8,${F:4}:2\nztrace $P.z80\nrowhashseq $P.rows $F\nhold $FR -\nunrowhashseq\nuntrace\nunztrace\n" > $P.txt
 RR_WAV=$P.wav $RETRORUN $CORE $P.bin $P.txt > /dev/null 2>&1
 echo "$P: listo"

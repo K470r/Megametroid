@@ -1049,6 +1049,7 @@ extern volatile uint32 vtimer;                 /* SGDK: sube al empezar cada vbl
 static uint32 md_vb_tick = 0xFFFFFFFF;          /* vblank en el que se tomó el último cuadro */
 extern volatile uint16 md_snd_frames;          /* md_snd.c: el XGM2 está cargado (el Z80 lee la ROM) */
 void md_snd_protect(uint8 on);
+extern volatile uint8 md_snd_prot;             /* md_snd.c: cómo está la bandera del XGM2 (XGM2_IN_DMA) */
 #ifdef MD_M7LOG
 volatile uint16 md_m7_start;                   /* (medición) cómo empezó el último vblank: tarde << 8 | línea */
 #endif
@@ -1058,7 +1059,7 @@ volatile uint16 md_m7_start;                   /* (medición) cómo empezó el �
 static uint16 vb_enter(uint8 snd) {
   uint8 z80 = 0;
   if (snd) {
-    md_snd_protect(1);
+    md_snd_protect(1);                          /* (si ya la puso md_publish, no hace nada) */
     z80 = 1;
   }
   uint16 sv = (uint16)md_cur_page << 8 | md_hw_page | (z80 ? 0x8000 : 0);
@@ -1074,6 +1075,49 @@ static void vb_exit(uint16 sv) {
   md_hw_page = (uint8)sv;
   *(volatile uint8 *)0xA130FF = md_hw_page;
   if (sv & 0x8000) md_snd_protect(0);
+}
+/* El mando 1, leído en el vblank sin pararle el Z80 (docs/55, "El mando y el Z80"). JOY_update de SGDK le pide el
+   bus al Z80 en cada lectura (HALT_Z80_ON_IO, config.h): según SGDK, algunas MD2 corrompen el Z80 si este usa el bus
+   del 68000 mientras el 68000 toca los puertos del mando. Esa parada le costaba al XGM2 media muestra PCM por cuadro
+   (unas 33 por segundo: el PCM sonaba más lento y con un hueco en cada cuadro).
+   Aquí se lee al final del trabajo del vblank. El XGM2 mira su bandera de DMA (XGM2_IN_DMA, md_snd_protect) una vez
+   por cuadro, en su interrupción del vblank, y hasta ese punto (y mientras espera) solo usa su RAM y el YM: si la
+   bandera estaba puesta antes del vblank (md_snd_early) y nadie la soltó después (md_snd_protect(0) borra
+   md_pad_safe), el Z80 no toca el bus y no hace falta pararlo. Si no (el cuadro se publicó con el vblank empezado, o
+   una carga de Zebes soltó la bandera), se lee como SGDK, con el Z80 parado.
+   Es el protocolo de 6 botones de read6Btn (joy.c), que también sirve para el de 3, y el resultado va en el formato
+   de SGDK: tipo << 12 | botones (md_main.c, read_joy). Una sola lectura por vblank: el mando de 6 botones cuenta los
+   pulsos de TH y vuelve a empezar 1,5 ms después del último. */
+volatile uint16 md_pad;
+volatile uint8 md_pad_safe;                    /* este vblank empezó con la bandera puesta y sigue puesta */
+/* Una fase: TH abajo, 2 nop, leer; TH arriba, leer (TH_CONTROL_PHASE de joy.c). En ensamblador con la dirección en un
+   registro, como SGDK: en C cada escritura iba con la dirección absoluta y la lectura costaba 1,1 líneas del vblank
+   (2 cuadros perdidos más en la intro). */
+#define PAD_PHASE(r) "move.b %%d2,(%%a0)\n\tnop\n\tnop\n\tmove.b (%%a0)," r "\n\tmove.b %%d1,(%%a0)\n\t" \
+                     "lsl.w #8," r "\n\tmove.b (%%a0)," r "\n\t"
+NT_LATE __attribute__((noinline, optimize("Os"))) static void md_pad_read(void) {
+  volatile uint16 *bus = (volatile uint16 *)0xA11100;
+  uint8 halt = !md_pad_safe && (*bus & 0x0100);  /* (sin la espera segura: como SGDK, con el Z80 parado) */
+  if (halt) {
+#ifdef MD_Z80MEAS
+    { extern volatile uint16 md_z80_halts[4]; md_z80_halts[0]++; md_z80_halts[1]++; }
+#endif
+    *bus = 0x0100;
+    while (*bus & 0x0100);
+  }
+  uint16 v1, v2, v;
+  __asm__ volatile("lea 0xA10003,%%a0\n\tmoveq #0x40,%%d1\n\tmoveq #0,%%d2\n\t"
+                   PAD_PHASE("%0")            /* - 0 s a 0 0 d u - 1 c b r l d u */
+                   PAD_PHASE("%2")            /* (la segunda: el mismo dato) */
+                   PAD_PHASE("%1")            /* - 0 s a 0 0 0 0 - 1 c b m x y z */
+                   PAD_PHASE("%2")            /* - 0 s a 1 1 x x - 1 c b r l d u */
+                   : "=&d"(v1), "=&d"(v2), "=&d"(v) : : "a0", "d1", "d2", "memory", "cc");
+  if (halt) *bus = 0x0000;
+  /* (como read6Btn: el de 6 botones da 0000 en la parte alta de la tercera y no 00 en los bits 10-11 de la cuarta) */
+  if ((v2 & 0x0F00) || !(v & 0x0C00)) v2 = 0x0F00;                     /* 3 botones (tipo 0) */
+  else v2 = 0x1000 | (v2 & 0x000F) << 8;                                /* 6 botones (tipo 1) */
+  v = ((v1 & 0x3000) >> 6) | (v1 & 0x003F) | v2;
+  md_pad = v ^ 0x0FFF;
 }
 static void md_vblank_lag(void);
 static int16 vb_lines_left(void);
@@ -1100,6 +1144,7 @@ static void md_vblank_run(uint16 late) {
 #ifdef MD_HUDLOG
   md_hud_el = VDP_VCOUNT >> 8;
 #endif
+  md_pad_read();                                /* (el Z80 espera el fin de la DMA: no usa el bus) */
   vb_exit(sv);
   if (!md_vb_room) {
     int16 l1 = vb_lines_left();
@@ -1117,6 +1162,7 @@ static void md_vblank_run(uint16 late) {
 
 /* interrupción vertical: si hay un cuadro listo, su vblank; si no, lo que se puede adelantar (md_vblank_lag) */
 void md_vint(void) {
+  md_pad_safe = md_snd_prot;                    /* (puesta antes del vblank: el XGM2 la ve y espera) */
 #ifdef MD_HUDLOG
   md_hud_vl = VDP_VCOUNT >> 8; md_hud_pub = md_pub; md_hud_tl = 0xFF;
 #endif
@@ -1128,6 +1174,24 @@ void md_vint(void) {
 #ifndef LATE_MAX
 #define LATE_MAX 0xEA
 #endif
+/* La bandera del XGM2 (XGM2_IN_DMA) puesta antes del vblank que va a tomar el cuadro publicado (docs/55, "El mando y el
+   Z80"): el XGM2 la mira al llegar a su espera de la DMA, al principio de su cuadro, y la ve aunque el vblank empiece
+   con poco trabajo. No antes de la línea SND_EARLY: el Z80 todavía podría estar en el principio de su cuadro
+   anterior (se quedaría esperando hasta el vblank y perdería una interrupción). Ni en las dos últimas líneas antes del
+   vblank ni ya en él: el Z80 podría haber pasado su espera. Desde md_publish y desde pipe_wait (md_main.c), al empezar
+   la lógica del cuadro siguiente con el cuadro todavía publicado. */
+#ifndef SND_EARLY
+#define SND_EARLY 160
+#endif
+NT_LATE __attribute__((noinline, optimize("Os"))) void md_snd_early(void) {
+  uint16 sr;
+  __asm__ volatile("move.w %%sr,%0\n\tmove.w #0x2700,%%sr" : "=d"(sr) : : "memory");
+  uint16 vc = VDP_VCOUNT >> 8;
+  if (md_snd_frames && md_pub && !(*(volatile uint16 *)0xC00004 & 8) && vc >= SND_EARLY && vc <= 0xDD)
+    md_snd_protect(1);
+  __asm__ volatile("move.w %0,%%sr" : : "d"(sr) : "memory");
+}
+
 /* (fuera de las interrupciones) el cuadro está listo: lo toma el próximo vblank. Si el vblank ya empezó sin cuadro
    (el anterior tardó) y todavía queda lo que necesita (md_vb_need), se escribe ya */
 static int16 ga_job_lines;      /* huida: líneas de vblank que pide su cambio en este cuadro (ga_post) */
@@ -1139,6 +1203,7 @@ void md_publish(void) {
   uint16 sr;
   __asm__ volatile("move.w %%sr,%0\n\tmove.w #0x2700,%%sr" : "=d"(sr) : : "memory");
   md_pub = 1;
+  md_snd_early();
   uint16 vc = VDP_VCOUNT >> 8;
   if ((*(volatile uint16 *)0xC00004 & 8) && vc >= 0xE0 && vc <= LATE_MAX && vtimer != md_vb_tick &&
       vb_lines_left() >= md_vb_need + ga_job_lines)

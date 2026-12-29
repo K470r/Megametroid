@@ -125,6 +125,12 @@ static bool six;
 static u16 start_frames;
 static u8 start_used;                           /* mando de 3 botones: START ya sirvió con abajo (cancelar) */
 
+/* El mando 1: lo lee el vblank sin parar el Z80 (md_pad, md_engine.c; docs/55, "El mando y el Z80"), en el formato
+   de SGDK (tipo << 12 | botones). Ojo: la lógica del cuadro siguiente suele empezar antes del vblank (pipe_wait), así
+   que md_pad tiene unas 200 líneas (13 ms) más que la lectura de JOY_update. EXPFL=-DMD_PAD_SGDK vuelve a JOY_update
+   de SGDK, con el Z80 parado (HALT_Z80_ON_IO). */
+extern volatile u16 md_pad;
+
 static u16 read_joy(void) {
 #ifdef MD_TEST_INPUT
 #ifdef MD_TEST_WARP_AT
@@ -223,9 +229,14 @@ static u16 read_joy(void) {
   if (test_pos < kTestInputLen)
     return test_rle_next();
 #endif
-  u16 pad = JOY_readJoypad(JOY_1);
   u16 s = 0;
+#ifdef MD_PAD_SGDK
+  u16 pad = JOY_readJoypad(JOY_1);
   six = JOY_getJoypadType(JOY_1) == JOY_TYPE_PAD6;   /* cada cuadro: el mando puede cambiar */
+#else
+  u16 pad = md_pad;
+  six = pad >> 12 == JOY_TYPE_PAD6;               /* cada cuadro: el mando puede cambiar */
+#endif
   if (pad & BUTTON_UP) s |= SNES_UP;
   if (pad & BUTTON_DOWN) s |= SNES_DOWN;
   if (pad & BUTTON_LEFT) s |= SNES_LEFT;
@@ -332,6 +343,8 @@ static void pipe_wait(u16 cost) {
     u16 vc = *(vu16 *)0xC00008 >> 8;
     if (vc < 0xE0 && vc >= 224 - PIPE_TS) break;
   }
+  extern void md_snd_early(void);
+  md_snd_early();                                 /* (el cuadro sigue publicado: la bandera del XGM2, md_engine.c) */
 }
 
 /* Las variables del juego como al encender (md_ssf2.ld): para empezar otra partida sin reiniciar la consola.
@@ -402,10 +415,20 @@ static u16 play_game(u16 mode) {
   SYS_setHIntCallback(md_hint);
   SYS_setVIntCallback(md_vint);
   SYS_enableInts();
+#ifndef MD_PAD_SGDK
+  /* (md_pad está en la .bss de la partida: hasta el primer vblank con cuadro, lo último que leyó SGDK en el título o
+     el menú. Sin JOY_update aquí: dos lecturas a menos de 1,5 ms confunden al mando de 6 botones) */
+  md_pad = JOY_readJoypad(JOY_1) | JOY_getJoypadType(JOY_1) << 12;
+#endif
   u16 cost = 0;
   for (;;) {
     pipe_wait(cost);
+#ifdef MD_PAD_SGDK
     JOY_update();
+#endif
+#ifdef MD_Z80MEAS
+    { extern volatile u16 md_z80_halts[4]; extern volatile u8 md_pub; if (md_pub) md_z80_halts[3]++; }
+#endif
     md_busy = 1;
 #ifdef MD_STATESUM
     { extern void md_state_sum(void); md_state_sum(); }

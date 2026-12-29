@@ -74,10 +74,11 @@ void md_snd_init(void) {
 
 #ifdef MD_Z80MEAS
 /* (medición, docs/55 "El mando y el Z80": EXPFL=-DMD_Z80MEAS y LDFL="-Wl,--wrap=Z80_requestBus
-   -Wl,--wrap=Z80_getAndRequestBus -Wl,--wrap=JOY_update") cuántas veces el 68000 para el Z80 (le pide el bus estando libre): md_z80_halts[0]
-   todas, [1] las del mando (JOY_update de SGDK, con HALT_Z80_ON_IO), [2] las de md_snd_protect. La ROM normal no
-   tiene nada de esto. */
-volatile u16 md_z80_halts[3];
+   -Wl,--wrap=Z80_getAndRequestBus -Wl,--wrap=JOY_update") cuántas veces el 68000 para el Z80 (le pide el bus estando
+   libre): md_z80_halts[0] todas, [1] las del mando (JOY_update de SGDK, con HALT_Z80_ON_IO, o md_pad_read sin la
+   espera segura), [2] las de md_snd_protect; [3] los cuadros del motor que leen el mando antes de que el vblank tome
+   el cuadro anterior (md_main.c: md_pad viene del vblank de antes). La ROM normal no tiene nada de esto. */
+volatile u16 md_z80_halts[4];
 extern void __real_Z80_requestBus(bool wait);
 extern bool __real_Z80_getAndRequestBus(bool wait);
 extern void __real_JOY_update(void);
@@ -101,9 +102,17 @@ bool __wrap_Z80_getAndRequestBus(bool wait) {
 #endif
 
 /* el vblank, antes y después de sus DMA: el Z80 no lee la ROM mientras tanto (como Z80_setBusProtection de SGDK,
-   sin tocar las interrupciones: se llama desde la interrupción) */
+   sin tocar las interrupciones: se llama desde la interrupción). El XGM2 mira la bandera una vez por cuadro, en su
+   interrupción del vblank (waitDMA): si se pone después, ese cuadro no espera. Por eso md_snd_early (md_engine.c) la
+   pone antes del vblank, y md_snd_prot recuerda cómo está: no se pone dos veces; soltarla, siempre. Al soltarla, el
+   Z80 sale de su espera y el vblank ya no lee el mando sin pararlo (md_pad_safe; docs/55, "El mando y el Z80"). */
+volatile u8 md_snd_prot;
+extern volatile u8 md_pad_safe;
 void md_snd_protect(u8 on) {
   volatile u16 *bus = (volatile u16 *)0xA11100;
+  if (on && md_snd_prot) return;                   /* (ya puesta: md_snd_early la pone antes del vblank) */
+  md_snd_prot = on;
+  if (!on) md_pad_safe = 0;
   if (!(*bus & 0x0100)) {                          /* (el bus ya lo tiene el 68000) */
     *(volatile u8 *)0xA00161 = on;                 /* XGM2_IN_DMA: Z80_DRV_VARS + 0x51 */
     return;
@@ -181,6 +190,8 @@ static void snd_map_page(u8 pg) {
    encender (snd_page 6), pero el registro de la ventana 6 y el Z80 siguen como estaban (el título y el menú). Se calla
    todo y la página queda "no sé" (0): el primer conjunto la pone. */
 void md_snd_reset(void) {
+  md_snd_frames = 1;                               /* (está en la .bss de la partida: reset_game_vars lo dejaba en 0 y el
+                                                      vblank no avisaba al XGM2 de sus DMA; docs/55, "El mando y el Z80") */
   music_silence();
   for (u16 j = 0; j < 3; j++) lib_stop(j);
   snd_page = 0;

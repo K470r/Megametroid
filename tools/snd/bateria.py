@@ -108,7 +108,7 @@ def impacto_a():
 
 
 def bombo_b():
-    r = HALF
+    r = FULL                                                          # (a 13 kHz: sin el siseo de las imágenes)
     t = _t(0.65, r)
     f = 50 + 35 * np.exp(-t / 0.06)
     body = _sweep(f, r) * np.exp(-t / 0.24)
@@ -137,11 +137,14 @@ def gong_b():
 
 
 def golpe_b():
+    """el golpe grande de Ceres (2026-12-25, segunda vuelta): como el del SNES, un estruendo de ruido grave y medio
+    (120-900 Hz) que dura casi 2 s, con un golpe de bombo al principio; nada agudo"""
     r = FULL
-    t = _t(0.80, r)
-    body = _sweep(48 + 30 * np.exp(-t / 0.05), r) * np.exp(-t / 0.3)
-    cym = _hp(_lp(_noise(len(t), 8), 6000, r, 2), 3000, r) * np.exp(-t / 0.28) * 1.4
-    return _norm(body + cym, 60), r
+    t = _t(1.80, r)
+    body = _sweep(46 + 30 * np.exp(-t / 0.05), r) * np.exp(-t / 0.22)
+    rum = _hp(_lp(_noise(len(t), 8), 900, r, 3), 120, r) * np.exp(-t / 0.65) * 5.0
+    rum *= np.minimum(1, t / 0.02)
+    return _norm(_drive(0.8 * body + rum, 2.0), 116), r              # (saturado: más cuerpo a 8 bits)
 
 
 KITS = {

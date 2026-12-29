@@ -3,7 +3,7 @@
 # aventura": pads amplios, leads melódicos claros, colores de orquesta (trompas, cuerdas, celesta, timbales).
 # Se usa con MM_SND_ESTILO=b. El formato, en tools/snd/estilo_a.txt.
 
-# ---- la paleta (14 parches) y la batería (tools/snd/bateria.py: bombo_b, caja_b, gong_b, golpe_b)
+# ---- la paleta (14 parches) y la batería (tools/snd/bateria.py: bombo_b y golpe_b; caja_b y gong_b ya no se usan)
 # bajo redondo: poca realimentación, el ataque lo da S3 (mul 2) que decae
 @b_bajo parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9
 # pizzicato grave: contrabajo punteado, corto
@@ -33,11 +33,23 @@
 # arpa: los arpegios de la intro y el eco suave de los leads
 @b_arpa parche=4,0,0:2:36:1:31:8:5:4:15,0:1:44:1:31:10:6:4:15,0:1:0:1:31:5:5:3:5,0:2:12:1:31:6:6:3:5
 
+# ---- la percusión (2026-12-25, segunda vuelta): cada golpe del SNES con uno del MISMO tipo (perc=), en el mismo
+# cuadro y con su volumen; ninguno de más. Un tipo de golpe va siempre por el mismo camino:
+#   hihat_cerrado     ruido del PSG con la envolvente de la muestra: corto y suave. ruido=0: el registro
+#                     se corre con el cuadrado 3 del PSG (reloj/32/5 = 22 kHz), el doble de rápido que la velocidad 0
+#                     (7 kHz, un "shhh" oscuro): el brillo del hi-hat del SNES. El cuadrado 3 queda para eso
+#   timbal            FM (b_timbal) a la altura del SNES, con la envolvente de la muestra (se apaga como ella)
+#   explosion_grave   PCM (bombo_b) en cada golpe, al nivel del golpe (pcm=: copias cada 4 dB), + FM b_timbal
+#   golpe_grande      PCM (golpe_b) en cada golpe, al nivel del golpe, + el ruido del PSG (velocidad 2) con la
+#                     envolvente
+#   ruido_sostenido   ruido del PSG con la envolvente de la muestra, en la velocidad 1 (3,5 kHz: el brillo del SNES)
+#   ambiente          como en la paleta (no es un golpe)
+# Si un efecto ocupa el canal PCM (le gana siempre a la música), el golpe sigue en su capa FM o de ruido.
 # ---- el título (conjunto $03, pista 5)
 0x03 24 usa=b_catedral f0=100 vol=-3
 0x03 25 usa=b_flauta
 0x03 26 usa=b_flauta
-0x03 28 tipo=bateria golpes=gong_b:-40 capa=1 ruido=2 decae=0.25
+0x03 28 tipo=ruido ruido=1 vol=2 perc=ruido_sostenido
 0x03 29 usa=b_coro
 0x03 30 usa=b_celesta
 0x03 31 usa=b_coro
@@ -46,17 +58,18 @@
 0x36 24 usa=b_pizz
 0x36 25 usa=b_catedral
 0x36 27 usa=b_cuerdas
-0x36 31 usa=b_timbal
-0x36 34 tipo=ruido ruido=0
+0x36 31 tipo=bateria capa=@b_timbal perc=timbal
+0x36 34 tipo=ruido ruido=3 ruido_n=5 perc=hihat_cerrado
 0x36 36 usa=b_flauta
 # ---- Ceres ($2D)
-0x2D 8 tipo=bateria golpes=bombo_b:-3 capa=@b_timbal f0=236
+0x2D 8 tipo=bateria pcm=bombo_b capa=@b_timbal f0=236 perc=explosion_grave
 0x2D 11 usa=b_pad
 0x2D 12 usa=b_celesta
-0x2D 24 usa=b_viento f0=356
-0x2D 25 tipo=bateria golpes=golpe_b:-40 capa=1
+0x2D 24 usa=b_viento f0=356 perc=ambiente
+0x2D 25 tipo=bateria pcm=golpe_b pcm_db=-4 capa=1 ruido=2 perc=golpe_grande
 # ---- Ridley y la huida ($24)
-0x24 24 tipo=bateria golpes=caja_b:-1.5 capa=1 ruido=0
+0x24 24 tipo=ruido ruido=3 ruido_n=5 vol=3 perc=hihat_cerrado
+0x24 30 tipo=ruido perc=ambiente
 0x24 25 usa=b_bajo
 0x24 26 usa=b_trompas
 0x24 27 usa=b_trompas

@@ -218,6 +218,7 @@ class Instr:
         self.capa = False                           # batería: además del golpe, la capa de ruido del PSG
         self.golpes = []                            # batería: [(umbral dB, muestra)] del más fuerte al más suave
         self.noise_n = 8                            # ruido=3: el período del cuadrado 3 del PSG
+        self.pcm_db = 0.0
         self.pcm = None                             # batería: la muestra de cada golpe, al nivel del golpe del SNES
         self.perc = None                            # qué golpe es en el SNES (hihat_cerrado, caja, bombo...)
 
@@ -326,6 +327,7 @@ def make_instr(ram, song, srcn, table, patches=None):
     ins.perc = kv.get("perc")
     if ins.kind == "bateria" and "pcm" in kv:
         ins.pcm = kv["pcm"]
+        ins.pcm_db = float(kv.get("pcm_db", 0))     # (el PCM más suave: dB que se restan a cada golpe)
     if ins.kind in ("ruido", "bateria"):
         # la percusión es una grabación (un platillo...) que se apaga sola y, sin lazo, el DSP corta la voz al final:
         # su volumen a lo largo de la muestra (RMS cada 64 muestras) y su brillo (centroide del espectro)
@@ -831,7 +833,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 sk = [k for k, x in instrs.items() if x is ins][0]
                 fs, vs = np.nonzero(kon[:n] & (srcn[:n] == sk))
                 for ff, vo in zip(fs, vs):
-                    lv = pcm_level(hit(vo, ff), ins.ref)
+                    lv = pcm_level(hit(vo, ff) * 10 ** (ins.pcm_db / 20), ins.ref)
                     if lv is not None:
                         drums.setdefault(f"{ins.pcm}@{lv}", _scaled(drums[ins.pcm], lv))
         drums = {k: v for k, v in drums.items() if "@" in k or any(
@@ -857,7 +859,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 continue
             if ins.kind == "bateria":                # el golpe: la muestra en el DAC (y su capa de ruido, si tiene)
                 if ins.pcm:                           # (cada golpe, al nivel del SNES)
-                    lv = pcm_level(hit(voice, f), ins.ref)
+                    lv = pcm_level(hit(voice, f) * 10 ** (ins.pcm_db / 20), ins.ref)
                     name = None if lv is None else f"{ins.pcm}@{lv}"
                 else:
                     name = ins.pick(hit(voice, f))

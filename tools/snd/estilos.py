@@ -15,6 +15,9 @@ Uso: estilos.py sm.smc carpeta nombre=rocola.bin [nombre=rocola.bin ...]
                                       MM_SND_SOLO=percusion), su nivel contra la mezcla, la duración de cada tipo de
                                       golpe y la tabla de cada golpe: segundo, qué es en el SNES y qué suena en la
                                       Genesis (percusion_<canción>.txt)
+     estilos.py sm.smc --coherencia b [tabla]  sin grabar: por qué camino va cada golpe de percusión del SNES (un
+                                      tipo de golpe siempre por el mismo; ninguno sin nada). tabla: otra versión de
+                                      estilo_b.txt (git show 5bdbd36:tools/snd/estilo_b.txt > vieja.txt)
      estilos.py sm.smc --notas a|b    las notas de cada voz del SNES con el estilo contra las de hoy (las mismas
                                       alturas en los mismos cuadros: lo que cambia es solo el instrumento)
   (las ROM se arman con `EXPFL=-DMD_SND_ROCOLA make rom` después de `make snd [MM_SND_ESTILO=a|b]`)
@@ -299,13 +302,76 @@ def percusion(rom, est, out, roms):
             db = 20 * np.log10(am / ref_a[s])
             what = cam
             if ins.kind == "bateria" and ins.pcm:
-                what = cam.replace(f"PCM {ins.pcm}", f"PCM {ins.pcm} a {mksnd.pcm_level(am, ref_a[s])} dB")
+                what = cam.replace(f"PCM {ins.pcm}", f"PCM {ins.pcm} a {mksnd.pcm_level(am * 10 ** (ins.pcm_db / 20), ref_a[s])} dB")
             tl.append(f"{t:7.2f}  {v}    {s:3d}      {tp:16s}  {db:6.1f}                     {what}")
         (out / f"percusion_{tag}.txt").write_text("\n".join(tl) + "\n")
     (out / f"percusion_medidas.txt").write_text("\n".join(rep) + "\n")
 
 
+def coherencia(rom, est, estilo_txt=None):
+    """golpes fuera de lugar, sin grabar: por cada golpe del SNES de cada muestra de percusión, qué camino suena en la
+    Genesis (PCM y cuál, capa FM o de ruido, nada). Un tipo de golpe tiene que ir siempre por el mismo camino y ningún
+    golpe que suena en el SNES puede quedar sin nada. estilo_txt: otra tabla del estilo (por ejemplo la de una versión
+    vieja, sacada con git show) para probar que la medida encuentra lo que estaba mal. Devuelve los problemas."""
+    table = mksnd.read_instr_table(HERE / "instrumentos.txt")
+    if estilo_txt:
+        import shutil
+        tmp = HERE / f"estilo_{est}_prueba.txt"
+        shutil.copy(estilo_txt, tmp)
+        try:
+            tab, pat = mksnd.read_style(f"{est}_prueba")
+        finally:
+            tmp.unlink()
+    else:
+        tab, pat = mksnd.read_style(est)
+    st_tab = dict(table)
+    st_tab.update(tab)
+    work = ROOT / "work" / "snd" / "estilos"
+    spc = mksnd.Spc(rom, work)
+    malos = []
+    for song, track, name, _, _ in CANCIONES:
+        _, st = mksnd.run_track(spc, song, track, mksnd.MAX_FRAMES, work / f"ram{song:02X}.bin")
+        loop = mksnd.find_loop(st)
+        play = np.nonzero(st[:, 98])[0]
+        end = loop[1] if loop else (int(play[-1]) + 2 if len(play) and play[-1] < len(st) - 2 else len(st))
+        ram = (work / f"ram{song:02X}.bin").read_bytes()
+        V = mksnd.voice_arrays(st[:end])
+        hit = V["envmax"] / 2047.0 * np.maximum(abs(V["volL"]), abs(V["volR"])) / 127.0
+        for s in sorted(set(V["srcn"][V["kon"]].tolist())):
+            kv = dict(st_tab.get((song, s), {}))
+            ins = mksnd.make_instr(ram, song, s, st_tab, pat)
+            if ins.kind not in ("bateria", "ruido"):
+                continue
+            fs, vs = np.nonzero(V["kon"] & (V["srcn"] == s))
+            hs = [hit[f, v] for f, v in zip(fs, vs) if hit[f, v] > 1e-4]
+            if not hs:
+                continue
+            ref = max(hs)
+            caminos = {}
+            for a in hs:
+                if ins.kind == "ruido":
+                    c = "ruido"
+                else:
+                    ins.ref = 1.0                       # (golpes=: el umbral contra el golpe más fuerte, como mksnd)
+                    pcm = ins.pcm or (ins.pick(a / ref) if ins.golpes else None)
+                    capa = {"fm": "FM", "ruido": "ruido"}.get(ins.capa, "")
+                    c = "+".join(x for x in (f"PCM {pcm}" if pcm else "", capa) if x) or "nada"
+                caminos[c] = caminos.get(c, 0) + 1
+            tipo = kv.get("perc", "?")
+            txt = ", ".join(f"{c}: {n}" for c, n in sorted(caminos.items(), key=lambda x: -x[1]))
+            mal = len(caminos) > 1 or "nada" in caminos
+            print(f"{song:02X}/{track} {name:24s} muestra {s:2d} ({tipo}): {len(hs)} golpes -> {txt}"
+                  + ("   <- FUERA DE LUGAR: el mismo golpe por caminos distintos" if len(caminos) > 1 else "")
+                  + ("   <- golpes del SNES sin nada" if "nada" in caminos else ""))
+            if mal:
+                malos.append((song, track, s, txt))
+    print(f"{len(malos)} muestras con golpes fuera de lugar")
+    return malos
+
+
 def main():
+    if sys.argv[2] == "--coherencia":
+        return 1 if coherencia(sys.argv[1], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None) else 0
     if sys.argv[2] == "--notas":
         return notas(sys.argv[1], sys.argv[3])
     if sys.argv[2] == "--percusion":

@@ -509,3 +509,44 @@ función con `QueueMusic_*`/`QueueSfx*` contra la del port con el mismo nombre):
   cinemáticas del final.
 - Lo que corre fuera del motor ya pide lo suyo: el título (música y chillidos), el menú de partidas y las opciones
   (arreglado aquí), el fin de juego (`gameover.c`: conjunto $03 y pista 4).
+
+## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
+
+Idea tomada de otro port (ChronoTriggerGenesis: lee el mando dentro de la ventana en que el XGM2 no usa el bus; solo
+la idea, no el código). `md_main.c` llamaba a `JOY_update()` en cada cuadro y el SGDK del proyecto tiene
+`HALT_Z80_ON_IO 1` (`third_party/SGDK/inc/config.h`): `joy.c` le pide el bus al Z80 (`Z80_getAndRequestBus`) en cada
+lectura del mando. En SGDK esa opción solo la usa `joy.c` (las lecturas de los mandos, el ratón, las pistolas y el
+multitap); el resto de la E/S no para el Z80. Con el Z80 parado el XGM2 no toca muestras: el PCM (las voces, los
+efectos y el ambiente de Ceres) suena más lento y con un hueco en cada cuadro.
+
+### Cómo se mide (`tools/perf/z80.sh`, `tools/perf/z80.py`)
+
+- `z80.sh etiqueta intro|ceres`: la ROM de prueba de `regress.sh` con `EXPFL=-DMD_Z80MEAS` y
+  `LDFL="-Wl,--wrap=Z80_requestBus -Wl,--wrap=Z80_getAndRequestBus -Wl,--wrap=JOY_update"` (variable nueva del
+  Makefile: opciones de más para el enlace). `md_snd.c` cuenta en `md_z80_halts` las veces que el 68000 le pide el
+  bus al Z80 estando libre: todas, las que pasan dentro de `JOY_update` y las de `md_snd_protect`. La ROM normal no
+  tiene nada de esto.
+- retrorun tiene un comando nuevo, `ztrace archivo`: en cada cuadro guarda los 8 KB de la RAM del Z80 (Genesis Plus
+  GX no la da como memoria del núcleo; se saca del estado guardado, después de la cabecera de 16 bytes y la RAM del
+  68000). Hay que compilarlo de `tools/emu_harness/retrorun.c` (`tools/setup/setup_tools.sh`) y pasarlo en
+  `RETRORUN`. De ahí, las variables de depuración del XGM2: `PLAYED_SAMPLES` (0x159, muestras PCM tocadas en el último
+  cuadro del Z80) y `FRAME_COUNT` (0x15A).
+- `z80.py prefijo [desde-hasta ...]`: por tramos de cuadros del motor, paradas por cuadro, muestras por cuadro y
+  cuadros perdidos (cuadros de la consola que repiten el cuadro del motor que se ve).
+
+### Lo medido antes
+
+| | paradas del Z80 por cuadro | del mando | muestras PCM por cuadro |
+|---|---|---|---|
+| intro | 1,04 | 0,99 | 221,66 |
+| Ceres hasta 7000 / huida (7000-9900) / Zebes | 1,03 / 1,01 / 0,97 | 1,00 / 1,00 / 0,95 | 221,66 / 221,70 / 221,89 |
+
+Sin leer el mando (una prueba que solo saca `JOY_update`), la intro toca 222,16-222,33 muestras por cuadro en los
+mismos tramos en que con el mando toca 221,58-221,79: **la parada del mando le quita 0,55 muestras por cuadro, unas
+33 por segundo** (como las 31-40 medidas en el otro port), unos 41 µs de Z80 parado en cada cuadro. El PCM sonaba
+un 0,25 % más lento (0,04 semitonos) y con un hueco de media muestra en cada cuadro.
+
+**Hallazgo:** las paradas de `md_snd_protect` dan 0. `md_snd_frames` (la bandera "el XGM2 está cargado" que mira el
+vblank) está en la `.bss` de la partida y `reset_game_vars` la pone a cero al empezar cada partida: en el juego el
+vblank **no** avisaba al XGM2 de sus DMA (lo que dice "En la Genesis", arriba, no pasaba). Medido en la ROM de la
+intro: `md_snd_frames` = 0 en el cuadro 2000.

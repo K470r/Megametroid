@@ -72,6 +72,34 @@ void md_snd_init(void) {
   md_snd_frames = 1;
 }
 
+#ifdef MD_Z80MEAS
+/* (medición, docs/55 "El mando y el Z80": EXPFL=-DMD_Z80MEAS y LDFL="-Wl,--wrap=Z80_requestBus
+   -Wl,--wrap=Z80_getAndRequestBus -Wl,--wrap=JOY_update") cuántas veces el 68000 para el Z80 (le pide el bus estando libre): md_z80_halts[0]
+   todas, [1] las del mando (JOY_update de SGDK, con HALT_Z80_ON_IO), [2] las de md_snd_protect. La ROM normal no
+   tiene nada de esto. */
+volatile u16 md_z80_halts[3];
+extern void __real_Z80_requestBus(bool wait);
+extern bool __real_Z80_getAndRequestBus(bool wait);
+extern void __real_JOY_update(void);
+static u8 md_z80_in_joy;
+void __wrap_JOY_update(void) { md_z80_in_joy = 1; __real_JOY_update(); md_z80_in_joy = 0; }
+void __wrap_Z80_requestBus(bool wait) {
+  if (*(volatile u16 *)0xA11100 & 0x0100) { md_z80_halts[0]++; if (md_z80_in_joy) md_z80_halts[1]++; }
+  __real_Z80_requestBus(wait);
+}
+bool __wrap_Z80_getAndRequestBus(bool wait) {
+  bool r = __real_Z80_getAndRequestBus(wait);
+  if (!r) {
+    md_z80_halts[0]++;
+    if (md_z80_in_joy) md_z80_halts[1]++;
+  }
+  return r;
+}
+#define Z80MEAS_PROTECT() (md_z80_halts[0]++, md_z80_halts[2]++)
+#else
+#define Z80MEAS_PROTECT() ((void)0)
+#endif
+
 /* el vblank, antes y después de sus DMA: el Z80 no lee la ROM mientras tanto (como Z80_setBusProtection de SGDK,
    sin tocar las interrupciones: se llama desde la interrupción) */
 void md_snd_protect(u8 on) {
@@ -80,6 +108,7 @@ void md_snd_protect(u8 on) {
     *(volatile u8 *)0xA00161 = on;                 /* XGM2_IN_DMA: Z80_DRV_VARS + 0x51 */
     return;
   }
+  Z80MEAS_PROTECT();
   *bus = 0x0100;
   while (*bus & 0x0100);
   *(volatile u8 *)0xA00161 = on;

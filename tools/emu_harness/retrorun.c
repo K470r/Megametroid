@@ -14,6 +14,10 @@
  *   dumpvram <archivo>             vuelca la VRAM (si el núcleo la expone)
  *   trace <archivo> <addr_hex:len,...>  a partir de aquí, cada frame agrega esos bytes (binario)
  *   untrace
+ *   ztrace <archivo>               a partir de aquí, cada frame agrega los 8 KB de la RAM del Z80 (sacados del
+ *                                  estado guardado de Genesis Plus GX: 16 bytes de cabecera y 64 KB de la RAM del
+ *                                  68000 antes; docs/55, "El mando y el Z80")
+ *   unztrace
  *   (variable RR_PAD=6 / RR_PAD=3: mando de 6 o de 3 botones en Genesis Plus GX)
  *   (variable RR_WAV=archivo.wav: graba lo que suena, 16 bits estéreo a la frecuencia del núcleo: docs/55)
  *   (variable RR_VARS="clave=valor;...": opciones del núcleo, p. ej. snes9x_layer_5=disabled)
@@ -42,6 +46,7 @@ static unsigned pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
 static unsigned cur_buttons;
 static FILE *trace_f;
 static FILE *vtrace_f;                   /* vtrace: VRAM completa (64 KB) en cada cuadro */
+static FILE *ztrace_f; static uint8_t *zst_buf; static size_t zst_sz;   /* ztrace: RAM del Z80 en cada cuadro */
 static char shot_pfx[512]; static long shot_n;   /* shots: una captura por cuadro (prefijo + número) */
 static int ntr, tr_addr[64], tr_len[64];
 static FILE *hash_f; static unsigned hash_addr; static long hash_frame; static int hash_vdp; static FILE *rows_f;
@@ -203,6 +208,11 @@ static void run_frame(void) {
         void *m = p_retro_get_memory_data(RETRO_MEMORY_VIDEO_RAM);
         fwrite(m, 1, p_retro_get_memory_size(RETRO_MEMORY_VIDEO_RAM), vtrace_f);
     }
+    if (ztrace_f) {   /* ztrace: la RAM del Z80 (GPGX no la da como memoria del núcleo: se saca del estado) */
+        if (!zst_buf) { zst_sz = p_retro_serialize_size(); zst_buf = malloc(zst_sz); }
+        p_retro_serialize(zst_buf, zst_sz);
+        fwrite(zst_buf + 16 + 0x10000, 1, 0x2000, ztrace_f);
+    }
     if (ctrace_f) {   /* ctrace: CRAM del VDP por cuadro (núcleo GPGX con mm_cram, 64 x u16 BBBGGGRRR) */
         void *(*cr)(void) = (void *(*)(void)) dlsym(core_h, "mm_cram");
         if (cr) fwrite(cr(), 1, 128, ctrace_f);
@@ -260,6 +270,10 @@ int main(int argc, char **argv) {
             for (int i = atoi(a); i > 0; i--) { run_frame(); frame++; }
         } else if (sscanf(line, "vtrace %511s", a) == 1) {
             vtrace_f = fopen(a, "wb");
+        } else if (sscanf(line, "ztrace %511s", a) == 1) {
+            ztrace_f = fopen(a, "wb");
+        } else if (!strncmp(line, "unztrace", 8)) {
+            if (ztrace_f) fclose(ztrace_f); ztrace_f = 0;
         } else if (!strncmp(line, "unvtrace", 8)) {
             if (vtrace_f) fclose(vtrace_f); vtrace_f = 0;
         } else if (sscanf(line, "rowhashseq %511s %511s", a, b) == 2) {

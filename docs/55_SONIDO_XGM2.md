@@ -512,6 +512,10 @@ función con `QueueMusic_*`/`QueueSfx*` contra la del port con el mismo nombre):
 
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
+**Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando
+varios cuadros en las cargas de sala y eso suena. La rama vuelve a `JOY_update` y a `md_snd_frames` en 0 en la partida,
+como main. Lo que sigue queda como registro de lo que se probó y se midió.
+
 Idea tomada de otro port (ChronoTriggerGenesis: lee el mando dentro de la ventana en que el XGM2 no usa el bus; solo
 la idea, no el código). `md_main.c` llamaba a `JOY_update()` en cada cuadro y el SGDK del proyecto tiene
 `HALT_Z80_ON_IO 1` (`third_party/SGDK/inc/config.h`): `joy.c` le pide el bus al Z80 (`Z80_getAndRequestBus`) en cada
@@ -621,3 +625,65 @@ prueba de antes daba 222,21 / 222,28 / 222,30 / 222,40: lo de después está a l
 - El título y el menú siguen con `JOY_update` y `SYS_doVBlankProcess` de SGDK (el Z80 parado al leer el mando).
 - Ceres para el Z80 al leer el mando en la mitad de los cuadros (los publicados con el vblank empezado).
 - La carrera de los tiles de Samus en la pelea con Ridley (5059-5077), que ya estaba.
+
+## Los chasquidos de la MiSTer y la nota del final del diario (2026-12-29, rama `claude/mando-z80`)
+
+Lo que oyó Edwin en la MiSTer con la ROM de la rama (`5425385`): un chasquido al subir por el primer ascensor y antes
+de que el segundo ojo abra su haz, y la última nota del diario de la intro que seguía sonando suave.
+
+### Los chasquidos: la bandera de DMA (nuevos de la rama)
+
+Se grabó el TAS (`gen_cmp.py build`, 45000 cuadros, `RR_WAV` y `ztrace` de la RAM del Z80) con tres ROM: la rama, la
+rama con `MD_PAD_SGDK` (la bandera sí, el mando de SGDK) y la rama como main (`MD_PAD_SGDK` y `md_snd_frames` en 0).
+
+| | vblanks sin cuadro del Z80 | tramos de 3 o más | esperas de la DMA de 100 muestras o más |
+|---|---|---|---|
+| rama (`5425385`) | 645 | 115 (hasta 14 vblanks seguidos) | 173 |
+| rama con `MD_PAD_SGDK` | 666 | 117 (hasta 14) | 175 |
+| como main / ahora | 17 | 0 (ninguno de más de 1) | 0 |
+
+- Lo causa `md_snd_frames = 1`, no la lectura del mando (con `MD_PAD_SGDK` pasa igual). Con la bandera puesta el XGM2
+  espera en `waitDMA` (su interrupción del vblank), y las cargas de `md_zebes.c` la tienen puesta mientras
+  descomprimen y suben tiles: el Z80 no sale de la espera en varios cuadros (las puertas, el ascensor).
+- En `waitDMA` el XGM2 sigue sacando muestras de su búfer de 256 (4 segmentos de 64, unos 19 ms) pero no lo llena: el
+  lector da la vuelta, repite lo viejo y pasa por el segmento que la mezcla dejó a medias. La RAM del Z80 muestra ahí
+  40-64 bytes 0x00 (el DAC al mínimo): en la grabación, pulsos de -8000 de 2,5 ms, uno por vuelta. En el TAS, al
+  salir de la sala de la bola en el ascensor (cuadro 12641-12643 de la consola): dos pulsos; como main, ninguno. Las
+  otras esperas largas repiten 19 ms del sonido de antes (un zumbido corto). El caso del ojo no cae en el recorrido
+  del TAS (en la sala del ojo no hay esperas); es el mismo mecanismo en la puerta o la carga anterior.
+- **Arreglo:** se revierte `5425385` (la bandera vuelve a no ponerse en la partida y el mando se lee con `JOY_update`).
+  Lo que se ganaba con el mando (0,25 % de muestras PCM) no se oye.
+
+### La nota del diario: el PSG que no se calla (estaba en main)
+
+- El SNES (`CinematicFunction_Intro_Func15b` $8B:B207) pide la pista 0 al terminar la última página: el N-SPC suelta
+  todas las voces y queda el eco, unos 20 cuadros (grabado con `snesref.py`: 1509 → 750 → 12 de RMS en 9460-9480).
+- La Genesis pide lo mismo en el mismo cuadro (`music_play(0)` → `XGM2_stop`). La pista $36/5 (`mksnd.py`) no termina:
+  da la vuelta (lazo 1410-6498); en el cuadro del pedido va por el 1718, con tres voces FM y el **tono 0 del PSG a
+  atenuación 14 (suave)**. El XGM2 calla el FM (SL/RR al máximo y key off; el YM2612 está en el bus del Z80) y pide
+  callar el PSG, que escribe en su interrupción **después de `waitDMA`**: el PSG está en el VDP, en el bus del 68000.
+  Sin la bandera de DMA (main), esa escritura cae durante las DMA del vblank del 68000. Genesis Plus GX no lo
+  modela (con el núcleo MAME y con Nuked se calla en 1 cuadro), el hardware sí puede perderla.
+- Prueba en el emulador: con la ROM de la intro y `PSG_mute` del XGM2 anulado (un `RET` en la ROM, como si la
+  escritura se perdiera), después del pedido queda un tono de RMS 82 hasta el vuelo a Ceres (330 cuadros, 5,5 s): lo
+  que se oía. Con el arreglo, el mismo caso se calla en 3 cuadros (RMS 19 → 1 → 0, como la ROM normal).
+- **Arreglo** (`md_snd.c`): `music_silence` cuenta 3 cuadros (`psg_quiet`, un byte) y `md_snd_frame` calla los
+  cuatro canales del PSG desde el 68000 (`psg_off`, `NT_LATE`, `Os`): para entonces el Z80 ya tomó el pedido y no
+  toca más el PSG, y el 68000 escribe fuera de las DMA. Si antes empieza otra pista (`XGM2_play`) no se hace: la
+  pista nueva escribe su PSG. Vale para todos los silencios (pista 0, cambios de conjunto, al empezar la partida).
+- El resto de la música sigue escribiendo el PSG en la interrupción del Z80, durante las DMA del vblank: en el
+  hardware alguna nota del PSG puede perderse a media pista (se corrige con la nota siguiente). Para eso haría falta la
+  bandera de DMA solo durante la DMA de cada vblank, nunca varios cuadros (pendiente).
+
+### Regresión
+
+`regress.sh`: intro 0 distintos. Ceres y Zebes: con el revertido solo, 33 (los de main, idénticos fila a fila a la
+corrida de antes de la rama); con el PSG, 34: 5297 ya no difiere y difieren 5101 (la pelea con Ridley: los tiles de
+Samus a medio escribir, la carrera del vblank de 5059-5077) y 5357 (el texto de la cuenta atrás, ya visto en la
+rama): `md_snd_frame` corre tres cuadros más después de cada silencio y mueve unas líneas esas carreras que ya
+estaban. El cuadro siguiente a cada uno, igual.
+
+### Pendiente
+
+- En la MiSTer: que ya no haya chasquidos en el ascensor ni en el ojo, y que el diario termine sin la nota.
+- La bandera de DMA bien puesta (solo la DMA de cada vblank) para que el PSG de la música no pierda escrituras.

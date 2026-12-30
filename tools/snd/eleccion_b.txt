@@ -1,7 +1,7 @@
 # MegaMetroid — la variante de cada instrumento del estilo B (tools/snd/timbres.py --elegir; docs/55 "Timbres").
 # Se usa con MM_SND_VARIANTE=eleccion (make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion). Se puede cambiar a mano:
-# CONJ SRCN fiel|media|sega|b   (b: el parche del estilo B tal cual)
-0x03 24 b        # B 42; fiel 69, media 69, sega 71; b_catedral; croma de la canción 0.69 con sega, 0.88 con b
+# CONJ SRCN fiel|media|sega|fiel_croma|media_croma|sega_croma|b_env|b   (b: el parche del estilo B tal cual)
+0x03 24 b_env    # B3 (2026-12-30): el B con otra envolvente (timbres.py --ajustar --croma): nota 73 (B 35), croma de la canción 0.87 (B 0.88); antes b (sus variantes ensuciaban los acordes: croma 0.69-0.72)
 0x03 25 media    # B 41; fiel 76, media 76, sega 67; b_flauta
 0x03 26 media    # B 37; fiel 60, media 60, sega 53; b_flauta
 0x03 29 media    # B 2; fiel 35, media 31, sega 28; b_coro

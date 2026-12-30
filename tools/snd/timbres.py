@@ -33,6 +33,7 @@ Uso:
   timbres.py sm.smc --elegir [--margen 5]   eleccion_b.txt: la variante de cada instrumento (la de nota más alta;
                                      si una con más carácter Sega queda a menos del margen, esa; si ninguna le gana
                                      al B por el margen, b)
+  timbres.py sm.smc --revisar-croma   la elección revisada con la canción entera (que la armonía no se ensucie)
   timbres.py sm.smc --unir otro.txt   de dos corridas del ajuste, la variante de nota más alta de cada una
   timbres.py sm.smc --entrega carpeta   los audios y las tablas de todas las variantes, con su índice (LEEME.txt)
 Todo lo que graba va a work/snd/timbres/ y a la carpeta de audio (out/entrega/instrumentos): son grabaciones del juego,
@@ -1215,7 +1216,18 @@ def entrega(rom, canciones, carpeta, variantes=("b", "fiel", "media", "sega", "e
                 mz.append(f"   muestra {s_:2d} {what:16s} dentro de la mezcla: SNES {x:+6.1f} dB, Genesis {y:+6.1f} dB"
                           f"   -> {y - x:+5.1f} dB")
         (carpeta / f"mezcla_{sub.name}.txt").write_text("\n".join(mz) + "\n")
-        resumen_v[var] = (filas, sub)
+        import json
+        ligero = [dict(song=f["song"], track=f["track"], srcn=f["srcn"], nota=float(f["nota"]),
+                       cancion=f["cancion"], parche=str(f["parche"])) for f in filas]
+        (carpeta / f"resumen_{sub.name}.json").write_text(json.dumps(ligero))
+        del filas                                       # (los audios ocupan mucha memoria)
+    import json
+    for var in ("b", "fiel", "media", "sega", "eleccion"):
+        name = "antes_estilo_b" if var == "b" else f"variante_{var}"
+        f = carpeta / f"resumen_{name}.json"
+        if f.exists():
+            resumen_v[var] = (json.loads(f.read_text()), carpeta / name)
+    variantes = [v for v in ("b", "fiel", "media", "sega", "eleccion") if v in resumen_v]
     # el índice
     L = ["MegaMetroid — los instrumentos de la música, SNES contra Genesis (tools/snd/timbres.py, docs/55 \"Timbres\")",
          "",
@@ -1252,6 +1264,89 @@ def entrega(rom, canciones, carpeta, variantes=("b", "fiel", "media", "sega", "e
         L.append(f"{f['cancion']:24s} {k[0]:02X} {k[2]:2d} {str(f['parche']):20s} " + " ".join(notas))
     L += ["", "(la nota: parecido al SNES de 0 a 100; los archivos se llaman CONJ_MUESTRA_canción_variante_*.mp3)"]
     (carpeta / "LEEME.txt").write_text("\n".join(L) + "\n")
+
+
+def croma_cancion(rom, song, track, elec, secs=90.0, spc=None, _cache={}):
+    """el parecido de las notas de la canción entera con el SNES: la correlación del croma (12 notas, cada 0,1 s;
+    sndcmp.chroma) con la elección `elec` {srcn: variante} y los niveles de "eleccion". Mide lo que la nota por nota
+    no ve: armónicas que caen en otra nota (la 3ª y la 5ª de un órgano aditivo) y que en un acorde ensucian la armonía"""
+    from sndcmp import chroma
+    import bateria
+    key = (song, track)
+    if key not in _cache:
+        c = Cancion(rom, song, track, spc)
+        frames = min(c.end, int(secs * 60))
+        a, _, _ = c.spc.run(f"f 1\nup {song}\nf 2\np 0 {track}\nf {frames + 2}\n")
+        a = a[2 * 534:][:int(frames / 60 * FS)]
+        _cache[key] = (c, frames, chroma(a.mean(1), FS))
+    c, frames, ca = _cache[key]
+    te, pat, reglas = tablas("b", "eleccion")
+    tab = {}
+    for s_ in c.used:
+        v = elec.get(s_, "b")
+        t, _, _ = tablas("b", v)
+        line = {k: x for k, x in t.get((song, s_), {}).items() if not k.startswith("nivel")}
+        line.update({k: x for k, x in te.get((song, s_), {}).items() if k.startswith("nivel")})
+        tab[(song, s_)] = line
+    full = dict(te)
+    full.update(tab)
+    instrs = {s_: mksnd.make_instr(c.ram, song, s_, full, pat) for s_ in c.used}
+    mksnd.apply_track_level(instrs, track)
+    want = {m for i in instrs.values() if i.kind == "bateria" for _, m in i.golpes} | \
+        {i.pcm for i in instrs.values() if i.kind == "bateria" and i.pcm}
+    drums = {k: b for k, b in bateria.kit("b").items() if k in want} or None
+    vg = mksnd.convert_track(c.st[:frames], instrs, None, frames, mksnd.MIX,
+                             rules=mksnd.Rules(reglas[(song, track)], pat), drums=drums)
+    g = to_fs(render_vgm(vg.bytes(), frames / 60 + 0.5, pcm=True), GEN_RATE)[:int(frames / 60 * FS)]
+    cg = chroma(g.mean(1), FS)
+    n = min(len(ca), len(cg))
+    best = -1.0
+    for lag in range(-3, 4):                            # (la Genesis corrida unas muestras: hasta 0,3 s)
+        x, y = ca[max(0, lag):n], cg[max(0, -lag):n]
+        k = min(len(x), len(y))
+        r = [np.corrcoef(u, v)[0, 1] for u, v in zip(x[:k], y[:k]) if u.std() > 0 and v.std() > 0]
+        best = max(best, float(np.mean(r)) if r else -1.0)
+    return best
+
+
+def revisar_croma(rom, canciones, umbral=0.015):
+    """eleccion_b.txt revisada con la canción entera: para cada instrumento elegido, si otra variante (o el B) deja
+    las notas de sus canciones más parecidas al SNES (croma) por más de `umbral`, esa. Devuelve las líneas cambiadas"""
+    path = HERE / "eleccion_b.txt"
+    elec = mksnd.read_choice("b")
+    por = {}
+    for song, track in canciones:
+        for (cs, s_), v in elec.items():
+            if cs == song:
+                por.setdefault((cs, s_), []).append((song, track))
+    base = {k: croma_cancion(rom, k[0], k[1], {s_: v for (cs, s_), v in elec.items() if cs == k[0]})
+            for k in canciones}
+    log("croma con la elección: " + ", ".join(f"{s:02X}/{t} {v:.3f}" for (s, t), v in base.items()))
+    cambios = []
+    for (cs, s_), tracks in sorted(por.items()):
+        prueba = {}
+        for v in ("b", "fiel", "media", "sega"):
+            e2 = {x: y for (c2, x), y in elec.items() if c2 == cs}
+            e2[s_] = v
+            prueba[v] = float(np.mean([croma_cancion(rom, so, tr, e2) if v != elec[(cs, s_)] else base[(so, tr)]
+                                       for so, tr in tracks]))
+        ahora = prueba[elec[(cs, s_)]]
+        mejor = max(prueba, key=prueba.get)
+        log(f"  {cs:02X} {s_}: " + ", ".join(f"{v} {x:.3f}" for v, x in prueba.items()) + f" (elegida {elec[(cs, s_)]})")
+        if prueba[mejor] > ahora + umbral:
+            cambios.append((cs, s_, elec[(cs, s_)], mejor, ahora, prueba[mejor]))
+            elec[(cs, s_)] = mejor
+            for so, tr in tracks:
+                base[(so, tr)] = croma_cancion(rom, so, tr, {x: y for (c2, x), y in elec.items() if c2 == so})
+    lines = path.read_text().splitlines()
+    for cs, s_, old, new, x0, x1 in cambios:
+        for i, line in enumerate(lines):
+            p = line.split("#")[0].split()
+            if len(p) >= 3 and int(p[0], 0) == cs and int(p[1], 0) == s_:
+                com = line.partition("#")[2].strip()
+                lines[i] = f"0x{cs:02X} {s_:2d} {new:6s}   # {com}; croma de la canción {x0:.2f} con {old}, {x1:.2f} con {new}"
+    path.write_text("\n".join(lines) + "\n")
+    return cambios
 
 
 def main():
@@ -1294,7 +1389,8 @@ def main():
             Path(opt("--tabla")).write_text("\n".join(lines) + "\n")
         return 0
     if "--entrega" in args:
-        entrega(rom, canciones, Path(opt("--entrega")), spc=spc)
+        entrega(rom, canciones, Path(opt("--entrega")), spc=spc,
+                variantes=tuple(opt("--variante", "b,fiel,media,sega,eleccion").split(",")))
         return 0
     if "--equilibrar" in args:
         objetivo = float(opt("--objetivo", -3.9))
@@ -1331,6 +1427,10 @@ def main():
     if "--unir" in args:
         unir_variantes(HERE / "variantes_b.txt", Path(opt("--unir")))
         elegir_variantes(HERE / "eleccion_b.txt", leer_notas(HERE / "variantes_b.txt"))
+        return 0
+    if "--revisar-croma" in args:
+        for c_ in revisar_croma(rom, canciones, float(opt("--umbral", 0.015))):
+            log(f"{c_[0]:02X} {c_[1]}: {c_[2]} -> {c_[3]} (croma {c_[4]:.3f} -> {c_[5]:.3f})")
         return 0
     if "--elegir" in args:
         elegir_variantes(HERE / "eleccion_b.txt", leer_notas(HERE / "variantes_b.txt"), float(opt("--margen", 5)))

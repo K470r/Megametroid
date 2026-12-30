@@ -72,6 +72,34 @@ void md_snd_init(void) {
   md_snd_frames = 1;
 }
 
+#ifdef MD_Z80MEAS
+/* (medición, docs/55 "El mando y el Z80": EXPFL=-DMD_Z80MEAS y LDFL="-Wl,--wrap=Z80_requestBus
+   -Wl,--wrap=Z80_getAndRequestBus -Wl,--wrap=JOY_update") cuántas veces el 68000 para el Z80 (le pide el bus estando libre): md_z80_halts[0]
+   todas, [1] las del mando (JOY_update de SGDK, con HALT_Z80_ON_IO), [2] las de md_snd_protect. La ROM normal no
+   tiene nada de esto. */
+volatile u16 md_z80_halts[3];
+extern void __real_Z80_requestBus(bool wait);
+extern bool __real_Z80_getAndRequestBus(bool wait);
+extern void __real_JOY_update(void);
+static u8 md_z80_in_joy;
+void __wrap_JOY_update(void) { md_z80_in_joy = 1; __real_JOY_update(); md_z80_in_joy = 0; }
+void __wrap_Z80_requestBus(bool wait) {
+  if (*(volatile u16 *)0xA11100 & 0x0100) { md_z80_halts[0]++; if (md_z80_in_joy) md_z80_halts[1]++; }
+  __real_Z80_requestBus(wait);
+}
+bool __wrap_Z80_getAndRequestBus(bool wait) {
+  bool r = __real_Z80_getAndRequestBus(wait);
+  if (!r) {
+    md_z80_halts[0]++;
+    if (md_z80_in_joy) md_z80_halts[1]++;
+  }
+  return r;
+}
+#define Z80MEAS_PROTECT() (md_z80_halts[0]++, md_z80_halts[2]++)
+#else
+#define Z80MEAS_PROTECT() ((void)0)
+#endif
+
 /* el vblank, antes y después de sus DMA: el Z80 no lee la ROM mientras tanto (como Z80_setBusProtection de SGDK,
    sin tocar las interrupciones: se llama desde la interrupción) */
 void md_snd_protect(u8 on) {
@@ -80,6 +108,7 @@ void md_snd_protect(u8 on) {
     *(volatile u8 *)0xA00161 = on;                 /* XGM2_IN_DMA: Z80_DRV_VARS + 0x51 */
     return;
   }
+  Z80MEAS_PROTECT();
   *bus = 0x0100;
   while (*bus & 0x0100);
   *(volatile u8 *)0xA00161 = on;
@@ -101,8 +130,21 @@ static void lib_stop(u16 j);
 
 /* La música calla como en el SNES (pista 0, o el SPC subiendo un conjunto): XGM2_stop. El controlador, al tomar el
    pedido, suelta las voces FM (SL y RR al máximo, key off) y calla el PSG: en Genesis Plus GX, 2 cuadros (el SNES, 4). */
+static u8 psg_quiet;                               /* cuadros que faltan para callar el PSG desde el 68000 (0: nada) */
 static void music_silence(void) {
   XGM2_stop();
+  psg_quiet = 3;                                   /* (md_snd_frame; si antes empieza otra pista, no hace falta) */
+  md_snd_pending = 1;
+}
+
+/* El PSG, callado por el 68000 (docs/55, "La nota que quedaba al final del diario"). El XGM2 calla el PSG en su
+   interrupción, justo después de waitDMA: sin la bandera XGM2_IN_DMA esa escritura (el PSG está en el VDP, en el bus del
+   68000) cae durante las DMA del vblank, y si se pierde la nota del PSG sigue sonando, suave, hasta la pista siguiente
+   (en el diario de la intro, unos 5 s). Tres cuadros después del pedido el Z80 ya lo tomó y no toca más el PSG; el
+   68000 escribe fuera del vblank, sin DMA: siempre llega. Como el SNES, que suelta todas sus voces. */
+__attribute__((section(".late_text"), noinline, optimize("Os"))) static void psg_off(void) {
+  volatile u8 *psg = (volatile u8 *)0xC00011;
+  *psg = 0x9F; *psg = 0xBF; *psg = 0xDF; *psg = 0xFF;
 }
 
 /* La ventana 6 con la página del conjunto. Primero se calla lo que suena desde la página (la música, las voces y los
@@ -187,7 +229,7 @@ void music_play(u8 t) {                            /* Music_HandleCmdFromSnes: l
   if (!m || m->kind == 2) XGM2_stopPCM(SOUND_PCM_CH1);
   if (!m || m->kind == 2) music_silence();
   if (!m) return;
-  if (m->kind == 1) XGM2_play(m->data);
+  if (m->kind == 1) { psg_quiet = 0; XGM2_play(m->data); }   /* (la pista nueva escribe su PSG) */
   else XGM2_playPCMEx(m->data, m->len, SOUND_PCM_CH1, 15, FALSE, FALSE);
 }
 
@@ -271,6 +313,10 @@ void sfx_play(u16 j, u8 id) {                      /* Sfx1/2/3_HandleCmdFromSnes
    (la parte sin lazo terminó, sigue el lazo) */
 void md_snd_frame(void) {
   md_snd_pending = 0;
+  if (psg_quiet) {
+    if (--psg_quiet) md_snd_pending = 1;
+    else psg_off();
+  }
   if (pend_page) {
     if ((s32)(vtimer - pend_at) >= 0) snd_page_now();
     else md_snd_pending = 1;

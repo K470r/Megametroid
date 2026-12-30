@@ -975,14 +975,9 @@ make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion                   # la ROM con
 `--canciones todas` toma las 37 canciones (las que tengan estilo en `arreglos.txt`; sin estilo, compara los
 instrumentos de hoy). Para otra canción alcanza con asignarle instrumentos en `estilo_b.txt` y correr lo mismo.
 
-### Lo que queda
+### Lo que queda (actualizado el 2026-12-30, después de B3)
 
-- **Las cuerdas de Ridley y la huida** (24 28) siguen con B: tienen la peor nota (8-9). Su cola es larga (+2,2
-  octavas de duración, envolvente 30 dB), por el RR del parche y la regla `cola`. La variante fiel arreglaba eso, pero
-  ensuciaba la armonía. Habría que probar el parche B con la envolvente de la fiel.
-- **El bajo de Ridley** (24 25): ninguna variante le gana (29-30). Es más oscuro que el SNES: brillo -0,6 octavas y
-  espectro a 9 dB.
-- Sumar el croma de cada nota a la medida del ajuste, para que la búsqueda ya no elija armónicas que ensucian.
+- Las cuerdas, el bajo de Ridley y el croma en el ajuste: hechos en B3 (abajo).
 - **La nota del prólogo que sigue sonando suave.** En la rocola, la pista 0 (lo que pide la intro al terminar el
   prólogo, `QueueMusic_Delayed8(0)`) calla todo en menos de 0,25 s: no se repite así. Hay que grabarlo en el juego.
 - `make fur` todavía no conoce las variantes.
@@ -995,3 +990,92 @@ Los archivos (no van a git):
 - `out/entrega/Megametroid_beta_097_dev_INSTRUMENTOS.zip`: las dos carpetas anteriores;
 - `out/entrega/Megametroid_beta_097_dev_MUSICA_B2.zip`: la ROM. Arranca en la intro: el laboratorio en el cuadro
   900, con sonido.
+
+### B3: la armonía dentro del ajuste y los instrumentos flojos (2026-12-30)
+
+Edwin escuchó B2 y le gustó mucho más que B. Faltaban tres instrumentos: las cuerdas de Ridley y de la huida, el
+bajo de Ridley y el órgano del título. Además, la búsqueda solo veía el croma al final (`--revisar-croma`): podía
+elegir un sonido que suena bien solo pero ensucia los acordes. B3 es la variante `eleccion` de hoy; el estilo B por
+defecto y B2 (git 8e626d5) no cambian.
+
+**Qué cambió en `timbres.py`:**
+
+- **El croma de cada nota** (`croma_espectro`, `PESOS["croma_nota"]`): las 12 notas de 80 a 4000 Hz (como
+  `sndcmp.chroma`), del espectro de alta resolución de la nota sola, contra el del SNES (variación total; unidad
+  0,15). Cuenta como defecto: el peso del carácter Sega (λ) no lo rebaja. La 3ª armónica es la quinta y la 5ª la
+  tercera: un timbre con esas armónicas más fuertes que el SNES las suma al acorde.
+- **La armonía de la canción entera** (`Armonia`): el croma cada 0,1 s de la canción de la Genesis, con el resto de
+  los instrumentos como en la elección de hoy y sus niveles, contra el del SNES, en los tramos en que suena el
+  instrumento. El resto se toca una vez; en cada prueba se toca solo ese instrumento (sus voces, con los arreglos),
+  con la sonoridad que tiene con el parche de hoy, y se suma. Da lo mismo que la canción entera (título 0,873 contra
+  0,880, huida 0,756 contra 0,756) y tarda 0,4-1 s por prueba. Entra en el costo como (1 - r)/0,15 al cuadrado, con
+  tope 16 (`PESO_ARMONIA`); no cuenta si con el parche de hoy r < 0,3 (la sala de Ceres, sin notas).
+- **La envolvente de la canción entera** (log RMS cada 0,1 s, como `estilos.py`; `PESO_ENV_CANCION`): solo cuenta
+  lo que baja contra el parche B aprobado, en unidades de 0,05. Se agregó porque el primer bajo de B3 dejaba la
+  envolvente de la huida en 0,34 (B2 0,53).
+- `--ajustar --croma`: variantes nuevas, con otros nombres para no tocar las de B2 (`fiel_croma`, `media_croma`,
+  `sega_croma`) y **`b_env`**: el parche B tal cual (algoritmo, realimentación, MUL, DT, KS y la envolvente de los
+  moduladores: el carácter) con otra envolvente de los portadores (AR D1R SL D2R RR) y otro brillo (el TL de los
+  moduladores). Parte del B y de él con la envolvente de los portadores de fiel, media y sega de B2. Un trabajo por
+  instrumento y variante; cada uno se guarda en `work/snd/timbres/ajuste_croma/CONJ_SRCN_variante.pkl` apenas
+  termina (si se corta, el mismo comando sigue desde ahí).
+- `tools/snd/semillas_b.txt`: parches pensados a mano (FM nuestros) desde donde también busca, para cuando el B
+  está lejos: el bajo (un modulador MUL 6 da las impares de arriba que tiene el SNES) y las cuerdas.
+- `--comparar-croma`: cada instrumento con cada variante, con la armonía en la nota, y las propuestas.
+- `--escuchar`: SNES / antes / después nota por nota, SNES a la izquierda y después a la derecha, y las medidas.
+- `--equilibrar --solo CONJ:SRCN` (solo el nivel de esos) y `--nivel-cancion` (la canción entera al objetivo).
+- Cada proceso usa su carpeta de spcrun: antes, dos `timbres.py` a la vez se pisaban las grabaciones del SNES.
+
+**Lo que se eligió** (`eleccion_b.txt`): `b_env` en los tres. Antes → después (B2 → B3; nota con la armonía, 0-100;
+crC el croma de la canción en los tramos del instrumento; envC la envolvente de la canción):
+
+| instrumento | nota | envolvente | duración | brillo | espectro | croma nota | crC | envC |
+|---|---|---|---|---|---|---|---|---|
+| órgano del título (03 24) | 35 → 72 | 12,2 → 3,5 dB | +0,44 → +0,03 oct | +0,05 → +0,12 | 4,0 → 3,2 dB | 0,17 → 0,09 | 0,872 → 0,870 | 0,57 → 0,71 |
+| bajo de Ridley (24 25, 24/5) | 10 → 18 | 5,5 → 5,4 dB | +0,12 → +0,13 | -0,58 → +0,41 | 9,3 → 5,3 dB | 0,29 → 0,27 | 0,644 → 0,648 | 0,77 → 0,77 |
+| bajo de la huida (24 25, 24/7) | 15 → 27 | 5,8 → 6,1 dB | +0,17 → +0,18 | -0,59 → +0,41 | 9,6 → 5,4 dB | 0,29 → 0,26 | 0,765 → 0,759 | 0,52 → 0,53 |
+| cuerdas de Ridley (24 28, 24/5) | 5 → 27 | 22,6 → 7,7 dB | +1,34 → -0,45 | +0,53 → +0,09 | 4,9 → 3,1 dB | 0,09 → 0,04 | 0,666 → 0,666 | 0,80 → 0,76 |
+| cuerdas de la huida (24 28, 24/7) | 7 → 55 | 30,7 → 6,3 dB | +2,23 → +0,20 | +0,42 → +0,09 | 4,7 → 2,9 dB | 0,11 → 0,05 | 0,787 → 0,789 | 0,51 → 0,51 |
+
+- **El órgano** queda con los cuatro tubos del B; cambia cómo entra y cómo se apaga cada uno. La armonía del título
+  no baja (las variantes de B2 la llevaban de 0,88 a 0,69-0,72).
+- **Las cuerdas** pierden la cola de 1 s (RR 5 → 8-14) y tienen menos modulación (S1 TL 30 → 42): en el cuerpo de
+  la nota el B era +0,5 octavas más brillante que el SNES. En Ridley quedan algo cortas (-0,45 octavas contra el
+  SNES con su eco).
+- **El bajo**: el modulador del segundo portador modula más (S3 TL 40 → 16: la 2ª y las armónicas de arriba del
+  SNES) y otra envolvente. La búsqueda daba S1 TL 27 (`b_env_brillante`, nota 26-33, croma 0,68/0,77), pero la
+  envolvente de la huida bajaba a 0,45; con S1 en TL 33 (a mano) queda en 0,53 y la nota en 18-27.
+- Los niveles de Ridley, la huida y el título, otra vez como en el SNES (`--equilibrar --umbral-perc 3`): cada
+  instrumento dentro de ±0,5 dB (la celesta del título +1,8) y las tres canciones a -3,9/-4,1 dB.
+
+**Las 8 canciones en la rocola** (`estilos.py`, B2 → B3): título croma 0,87 → 0,88, envolvente 0,90 → 0,91;
+Ridley croma 0,64 → 0,62 (en el tramo 0,33 → 0,36), envolvente 0,90 → 0,89; huida croma 0,72 → 0,72 (tramo 0,65 →
+0,66), envolvente 0,54 → 0,53. Las otras cinco, iguales. El volumen RMS de Ridley y la huida baja 0,4-0,6 dB (la
+sonoridad K, la que se iguala, queda como el SNES: el bajo nuevo tiene más agudos). `--notas b` con la elección: las
+mismas notas que B2; `--coherencia b`: 0 golpes fuera de lugar. La ROM B3 usa 6 páginas y `.data` + 0x16e =
+0x2FFAAE.
+
+**Para elegir** (`variantes_b.txt` tiene `b_env` de los 19 instrumentos; `--comparar-croma` con B3,
+`out/entrega/instrumentos_b3/comparar_croma_B3.txt`). Le ganan a la elegida por 5 puntos o más sin bajar el croma:
+
+- 36 25, órgano del prólogo: media → `b_env`, nota 22 → 29, croma 0,84 → 0,92 (la más clara);
+- 03 31, coro del título: fiel → `b_env`, nota 28 → 34, croma 0,89 → 0,92;
+- 24 26, trompas: sega → `b_env`, nota 29 → 36, croma igual.
+
+No se cambiaron: están en `out/entrega/instrumentos_b3/propuestas/` para oírlas. Para probar una, se cambia su línea
+en `eleccion_b.txt` (por ejemplo `0x36 25 b_env`) y se corre `--equilibrar --variante eleccion --umbral-perc 3` en
+su canción. Las demás variantes de B2 no mejoran con el croma (03 29 fiel queda 3 puntos arriba y baja el croma).
+
+```
+python3 tools/snd/timbres.py sm/sm.smc --ajustar --croma --solo 03:24,24:25,24:28 --canciones 03/5,24/5,24/7 --procesos 4
+python3 tools/snd/timbres.py sm/sm.smc --comparar-croma --variantes b,eleccion,fiel,media,sega,b_env
+python3 tools/snd/timbres.py sm/sm.smc --escuchar carpeta --solo 03:24,24:25,24:28 --canciones 03/5,24/5,24/7 \
+    --antes b --despues eleccion --nombres B2,B3
+python3 tools/snd/timbres.py sm/sm.smc --equilibrar --variante eleccion --umbral-perc 3 --canciones 03/5,24/5,24/7
+make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion                   # la ROM B3
+```
+
+Los archivos (no van a git): `out/entrega/instrumentos_b3/` (los tres instrumentos: SNES, B2 y B3 seguidos; SNES a
+la izquierda y B3 a la derecha; `medidas_instrumentos.txt`; las propuestas), `out/entrega/musica_prueba_b3/` (las 8
+canciones en SNES, B2 y B3), `Megametroid_beta_097_dev_INSTRUMENTOS_B3.zip` y `Megametroid_beta_097_dev_MUSICA_B3.zip`
+(la ROM; arranca hasta la intro: el laboratorio en el cuadro 900, con sonido).

@@ -31,6 +31,8 @@ Uso:
                                      la canción entera con el resto como en la elección de hoy (Armonia); variantes
                                      *_croma y b_env (el B con otra envolvente y brillo); se guarda por variante en
                                      work/snd/timbres/ajuste_croma/ y se retoma. Parten también de semillas_b.txt
+  timbres.py sm.smc --escuchar carpeta --solo CONJ:SRCN,... [--antes b] [--despues eleccion] [--nombres B2,B3]
+                                     esos instrumentos: SNES / antes / después nota por nota y sus medidas
   timbres.py sm.smc --comparar-croma [--variantes ...] [--tabla archivo]
                                      cada instrumento con cada variante, en la canción de la elección de hoy, con la
                                      armonía en la nota: lo que mejora la elección
@@ -129,8 +131,8 @@ class Cancion:
 
     def __init__(self, rom, song, track, spc=None):
         self.rom, self.song, self.track = rom, song, track
-        self.work = WORK / "spc"
-        self.spc = spc or mksnd.Spc(rom, self.work)
+        self.spc = spc or mksnd.Spc(rom, WORK / "spc")
+        self.work = self.spc.work                       # (cada proceso con su carpeta: dos a la vez no se pisan)
         _, st = mksnd.run_track(self.spc, song, track, mksnd.MAX_FRAMES, self.work / f"ram{song:02X}.bin")
         self.loop = mksnd.find_loop(st)
         play = np.nonzero(st[:, 98])[0]
@@ -700,6 +702,55 @@ def audios_instrumento(carpeta, nombre, snes, gens, ganancia_gen):
     return f1, f2
 
 
+def audios_antes_despues(carpeta, nombre, snes, antes, despues, g_antes, g_despues):
+    """cada nota en el SNES, con el sonido de antes y con el de después, una tras otra (SNES, antes, después...), y a la
+    vez (SNES a la izquierda, después a la derecha); como audios_instrumento"""
+    sil = np.zeros((int(0.25 * FS), 2))
+    seq, lr = [], []
+    for a, b, c in zip(snes, antes, despues):
+        b, c = b * 10 ** (-g_antes / 20), c * 10 ** (-g_despues / 20)
+        k = max(len(a), len(b), len(c))
+        a2, b2, c2 = (np.concatenate([x, np.zeros((k - len(x), 2))]) for x in (a, b, c))
+        seq += [a2, sil, b2, sil, c2, sil, sil]
+        lr += [np.stack([a2.mean(1), c2.mean(1)], 1), sil]
+    top = max(np.abs(np.concatenate(seq)).max(), 1.0)
+    k = 0.9 * 32767 / top if top > 32767 * 0.9 else 1.0
+    f1 = guardar_audio(carpeta / f"{nombre}_1_snes_antes_despues", np.concatenate(seq) * k)
+    f2 = guardar_audio(carpeta / f"{nombre}_2_snes_izq_despues_der", np.concatenate(lr) * k)
+    return f1, f2
+
+
+def escuchar(rom, canciones, filtro, antes, despues, carpeta, spc=None, nombres=("antes", "despues")):
+    """los instrumentos de filtro: audios SNES / antes / después y la tabla de las medidas (con la armonía de la
+    canción entera, en la elección de hoy) de cada uno"""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    fa, _ = medir_todo(rom, canciones, antes, spc=spc, filtro=filtro, armonia="eleccion")
+    fd, _ = medir_todo(rom, canciones, despues, spc=spc, filtro=filtro, armonia="eleccion")
+    da = {(f["song"], f["track"], f["srcn"]): f for f in fa}
+    L = []
+    for f in fd:
+        k = (f["song"], f["track"], f["srcn"])
+        a = da[k]
+        nom = f"{f['song']:02X}_{f['track']}_{f['srcn']:02d}_{f['cancion']}"
+        audios_antes_despues(carpeta, nom, f["caso"].snes, a["gens"], f["gens"], a["off"], f["off"])
+        L.append((a, f))
+    txt = [f"# {nombres[0]} -> {nombres[1]} (timbres.py --escuchar): nota 0-100 con la armonía; son: dB contra la mezcla;",
+           "# env dB; dur y brillo en octavas; afin cents; crN croma de la nota sola (0 igual); crC croma de la canción",
+           "# en los tramos del instrumento (1 igual)"]
+    for a, f in L:
+        txt.append(f"{f['song']:02X}/{f['track']} {f['srcn']:2d} {f['cancion']}")
+        for nm, x in ((nombres[0], a), (nombres[1], f)):
+            r = x["res"]
+            cr = x["croma"][0]
+            txt.append(f"   {nm:8s} nota {x['nota']:5.1f}  son {r['sonoridad_db'] - x['off']:+5.1f}  env "
+                       f"{r['envolvente_db']:4.1f}  dur {r['duracion_oct']:+5.2f}  cola {r['cola_oct']:+5.2f}  esp "
+                       f"{r['espectro_db']:4.1f}  brillo {r['brillo_oct']:+5.2f}  arm {r['armonicas_db']:4.1f}  afin "
+                       f"{r['afinacion_cents']:+4.0f}  ataque {r['ataque_ms']:+4.0f}ms  crN {r['croma_nota']:.2f}  crC "
+                       + (f"{cr:.3f}" if cr is not None else "-"))
+    (carpeta / "medidas_instrumentos.txt").write_text("\n".join(txt) + "\n")
+    return "\n".join(txt) + "\n"
+
+
 def canciones_de(arg, rom):
     if arg in (None, "piloto"):
         return list(PILOTO)
@@ -836,7 +887,7 @@ def mezcla(rom, song, track, estilo="b", variante="b", secs=60.0, spc=None, solo
         sc[(song, track, None)] = son(snes(None))
     full_s, full_g = sc[(song, track, None)], son(gen(None))
     out = {}
-    for s in (solo or c.used):
+    for s in (c.used if solo is None else solo):
         if (song, track, s) not in sc:
             sc[(song, track, s)] = son(snes([s]))
         out[s] = (sc[(song, track, s)] - full_s, son(gen([s])) - full_g)
@@ -844,22 +895,25 @@ def mezcla(rom, song, track, estilo="b", variante="b", secs=60.0, spc=None, solo
 
 
 def _equilibrar_job(args):
-    rom, song, track, variante, objetivo, umbral_perc = args
+    rom, song, track, variante, objetivo, umbral_perc = args[:6]
+    solo = args[6] if len(args) > 6 else None
     import shutil
     try:
-        return (song, track), equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc)
+        return (song, track), equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc, solo=solo)
     finally:
         shutil.rmtree(WORK / f"spc_eq{os.getpid()}", ignore_errors=True)   # (las grabaciones: ocupan mucho)
 
 
-def equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc=2.0, vueltas=4):
+def equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc=2.0, vueltas=4, solo=None):
     """el nivel de cada instrumento en esta canción (nivelN de las variantes) para que cada uno suene dentro de la
     mezcla como en el SNES, y la canción entera tan fuerte contra el SNES como `objetivo` dB (el mismo en todas: así
     las canciones quedan entre sí como en el SNES). La percusión (aprobada) solo se toca si se aleja más de
     umbral_perc dB (la nave del modo 7: el estruendo de 2D 25). Devuelve {srcn: dB}"""
     spc = mksnd.Spc(rom, WORK / f"spc_eq{os.getpid()}")
     tab0, pat, reglas = tablas("b", variante)
-    tab0 = {k: {a: b for a, b in v.items() if a != f"nivel{track}"} for k, v in tab0.items()}   # (desde cero)
+    # (desde cero; con solo={srcn...}, solo esos: los demás quedan con el nivel que tienen)
+    tab0 = {k: {a: b for a, b in v.items() if a != f"nivel{track}" or (solo and k[1] not in solo)}
+            for k, v in tab0.items()}
     niv, perc_ok, sc, best = {}, set(), {}, None
     for it in range(vueltas):
         tab = {k: dict(v) for k, v in tab0.items()}
@@ -870,7 +924,7 @@ def equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc=2.0, vu
         shift = {}
         for s_, (a, b) in m.items():
             ins = mksnd.make_instr(c.ram, song, s_, tab0, pat)
-            if ins.kind == "no" or a < -45 or b < -60:
+            if ins.kind == "no" or a < -45 or b < -60 or (solo and s_ not in solo):
                 continue
             if not melodico(ins):
                 if it == 0 and abs(a - b) >= umbral_perc:
@@ -882,6 +936,8 @@ def equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc=2.0, vu
         tot0 = sum(10 ** (b / 10) for _, b in m.values())
         tot1 = sum(10 ** ((b + shift.get(s_, 0.0)) / 10) for s_, (_, b) in m.items())
         g = objetivo - (fg - fs_) - 10 * np.log10(max(tot1, 1e-12) / max(tot0, 1e-12))
+        if solo:
+            g = 0.0                                     # (la canción queda como está: solo se mueven esos)
         err = max([abs(v) for v in shift.values()] + [abs(g)])
         if best is None or err < best[0]:
             best = (err, dict(niv))                     # (lo medido: los niveles de esta vuelta)
@@ -890,11 +946,27 @@ def equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc=2.0, vu
         if err < 0.4:
             break
         for s_ in c.used:
-            if mksnd.make_instr(c.ram, song, s_, tab0, pat).kind != "no":
+            if mksnd.make_instr(c.ram, song, s_, tab0, pat).kind != "no" and (not solo or s_ in solo):
                 niv[s_] = niv.get(s_, 0.0) + shift.get(s_, 0.0) + g
     else:
         niv = best[1]                                   # (no se llegó: los niveles de la mejor vuelta medida)
     return {k: round(v * 2) / 2 for k, v in niv.items()}
+
+
+def nivel_cancion(rom, song, track, variante, objetivo, spc=None):
+    """la canción entera al `objetivo` dB contra el SNES (sonoridad K), moviendo igual el nivel de todos sus
+    instrumentos (también la percusión: su nivel va con la canción); dentro de la mezcla todo queda como estaba.
+    Devuelve {srcn: nivel nuevo}"""
+    tab, pat, _ = tablas("b", variante)
+    m, (fs_, fg), c = mezcla(rom, song, track, "b", variante, spc=spc, solo=[])
+    g = round((objetivo - (fg - fs_)) * 2) / 2
+    out = {}
+    for s_ in c.used:
+        if mksnd.make_instr(c.ram, song, s_, tab, pat).kind == "no":
+            continue
+        out[s_] = float(tab.get((song, s_), {}).get(f"nivel{track}", 0)) + g
+    log(f"  {song:02X}/{track} {variante}: la canción {fg - fs_:+.1f} dB contra el SNES; todos {g:+.1f} dB")
+    return out
 
 
 def escribir_niveles(path, niveles, variante):
@@ -1735,7 +1807,11 @@ def main():
     def opt(name, default=None):
         return args[args.index(name) + 1] if name in args else default
     canciones = canciones_de(opt("--canciones"), rom)
-    spc = mksnd.Spc(rom, WORK / "spc")
+    # (una carpeta por proceso: spcrun escribe sus guiones y grabaciones ahí; dos timbres.py a la vez no se pisan)
+    import atexit
+    import shutil
+    spc = mksnd.Spc(rom, WORK / f"spc_{os.getpid()}")
+    atexit.register(shutil.rmtree, spc.work, True)
     filtro = None
     if opt("--solo"):
         filtro = {(int(a, 16), int(b)) for a, b in (x.split(":") for x in opt("--solo").split(","))}
@@ -1771,11 +1847,19 @@ def main():
         entrega(rom, canciones, Path(opt("--entrega")), spc=spc,
                 variantes=tuple(opt("--variante", "b,fiel,media,sega,eleccion").split(",")))
         return 0
+    if "--nivel-cancion" in args:                     # (después de --equilibrar --solo: la canción entera al objetivo)
+        var = opt("--variante", "eleccion")
+        niveles = {(s_, t): nivel_cancion(rom, s_, t, var, float(opt("--objetivo", -3.9)), spc=spc)
+                   for s_, t in canciones}
+        escribir_niveles(HERE / "variantes_b.txt", niveles, var)
+        return 0
     if "--equilibrar" in args:
         objetivo = float(opt("--objetivo", -3.9))
         from multiprocessing import Pool
         for var in opt("--variante", "fiel,media,sega").split(","):
-            jobs = [(rom, s_, t, var, objetivo, float(opt("--umbral-perc", 2.0))) for s_, t in canciones]
+            # (--solo CONJ:SRCN: solo el nivel de esos instrumentos; los demás de la canción quedan como están)
+            jobs = [(rom, s_, t, var, objetivo, float(opt("--umbral-perc", 2.0)),
+                     {x for c_, x in filtro if c_ == s_} if filtro else None) for s_, t in canciones]
             with Pool(int(opt("--procesos", os.cpu_count() or 1))) as pool:
                 niveles = dict(pool.imap_unordered(_equilibrar_job, jobs))
             escribir_niveles(HERE / "variantes_b.txt", niveles, var)
@@ -1818,6 +1902,11 @@ def main():
     if "--revisar-croma" in args:
         for c_ in revisar_croma(rom, canciones, float(opt("--umbral", 0.015))):
             log(f"{c_[0]:02X} {c_[1]}: {c_[2]} -> {c_[3]} (croma {c_[4]:.3f} -> {c_[5]:.3f})")
+        return 0
+    if "--escuchar" in args:
+        a, d = opt("--antes", "b"), opt("--despues", "eleccion")
+        print(escuchar(rom, canciones, filtro, a, d, Path(opt("--escuchar")), spc=spc,
+                       nombres=tuple(opt("--nombres", f"{a},{d}").split(","))))
         return 0
     if "--comparar-croma" in args:
         vs = opt("--variantes", "b,eleccion," + ",".join(VARIANTES)).split(",")

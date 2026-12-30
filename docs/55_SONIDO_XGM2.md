@@ -605,8 +605,10 @@ Cómo conviven con los efectos: el VGM lleva las muestras en un bloque de datos 
 0x90-0x93); `xgm2tool` las pasa a muestras de la pista XGM2, que **siempre van al canal PCM 1 con la prioridad baja de
 la música** (`XGMFMCommand.createPCMCommand`, canal 0, sin el bit de prioridad). Los efectos de la biblioteca 1 van
 también al canal 1 pero con `XGM2_playPCMEx(..., 15, ...)`: el controlador solo cambia la muestra si la nueva tiene
-prioridad mayor o igual, así **un efecto siempre le gana a un golpe** y un golpe nunca corta un efecto. El golpe que se
-pierde mientras suena un disparo se oye igual en el ruido del PSG; el siguiente vuelve al DAC. Los canales 2 y 3 (las
+prioridad mayor o igual, así un efecto le gana a un golpe. **Corrección (2026-12-30):** esa comparación la hace solo el
+68000; el Z80, al tocar un golpe de la pista, cambia la muestra sin mirarla, y **el golpe siguiente sí corta el
+efecto** (la superbomba de la explosión de Ceres: abajo, "La nave del modo 7 en el juego y la superbomba"). Desde
+entonces, con una pista con golpes, los efectos de la biblioteca 1 van a un canal libre de las otras dos. Los canales 2 y 3 (las
 bibliotecas 2 y 3: Ridley, los chillidos, el tecleo del diario) no se tocan. Las voces de la intro ($3F y $42) usan el
 canal 1, pero suenan sin música. La percusión FM "cuando no hay canal" se descartó: los 5 FM ya van llenos en Ridley y la
 huida (5-7 voces del SNES) y un bombo FM le quitaría el canal a una nota.
@@ -1188,6 +1190,67 @@ Los archivos (no van a git):
   SNES a la izquierda y la variante a la derecha; `LEEME.txt` con los tiempos y `medidas.txt`;
 - `Megametroid_beta_097_dev_PLATO.zip`: esa carpeta;
 - `Megametroid_beta_097_dev_MUSICA_B3_PLATO.zip`: la ROM.
+
+### La nave del modo 7 en el juego y la superbomba (2026-12-30)
+
+Edwin, con B3: "en los vuelos de la nave, el vuelo 1 y la explosión-viaje, la música suena bien pero el sonido de la
+nave está muy fuerte, algo más fuerte que en el SNES". Y: "se ve una animación de superbomba que creo recordar que
+sonaba su efecto después de la explosión, pero ahora no se escucha".
+
+**Cómo se midió, en el juego** (no en la rocola):
+- **SNES**: el motor del PC sobre las grabaciones del SNES, cuadro a cuadro con la RAM del SNES (`host/check` en modo 1,
+  con `MM_SNDLOG`), y esos pedidos tocados con el N-SPC del decomp (`tools/snd/snesref.py`), música y efectos.
+- **Genesis**: el vuelo ($2D/5) con la ROM de prueba de la intro (`tests/regress/inputs/intro.s`); la explosión y el
+  viaje ($2D/7) con la ROM del TAS (`tools/tas/gen_cmp.py build`), en Genesis Plus GX con `RR_WAV`, desde el pedido de
+  la pista. La ROM de prueba de Ceres (`full.s`) no sirve para esto: llega al tiempo agotado (estado 37) y toca $2D/8.
+- **La medida**: la sonoridad K del tramo donde suena la nave contra la del resto de la canción, en cada uno (así no
+  cuenta que la Genesis entera suena unos 4 dB más baja que el SNES). La de `timbres.py --mezcla` (la nave sola contra
+  la canción entera) aquí engaña: en el vuelo la nave es casi toda la canción.
+
+**Qué es "la nave".** Es música, no un efecto: la muestra 25 del conjunto $2D (SRCN $19), el estruendo de 2,3 s, en
+6 voces. En el vuelo suena de 0 a 3,9 s (solo ella hasta los 3 s); en la explosión, de 6,0 a 8,4 s (con la explosión,
+muestra 8, y la superbomba) y de 18,3 a 20,4 s (cuando la nave pasa hacia Zebes). En B es el PCM `golpe_b` más el ruido
+del PSG (`estilo_b.txt`), con los niveles `nivel5`/`nivel7` de la variante `eleccion` (`variantes_b.txt`).
+
+| escena | tramo de la nave | contra el resto: SNES | B3 antes | B3 ahora |
+|---|---|---|---|---|
+| vuelo a Ceres | 0-3 s | +3,0 dB | +5,1 (**+2,1**) | +1,4 (-1,6) |
+| vuelo a Ceres | 0-1,5 s | +3,9 dB | +7,4 (**+3,5**) | +3,7 (-0,2) |
+| vuelo a Ceres | el máximo de 0,4 s | +5,3 dB | +8,2 (**+2,9**) | +4,5 (-0,9) |
+| explosión y viaje | 18,3-20,5 s | -1,5 dB | +0,8 (**+2,3**) | -1,1 (+0,4) |
+| explosión y viaje | 6,0-8,4 s (con la superbomba) | +6,5 dB | +1,5 (-5,0: sin superbomba) | +7,6 (+1,1) |
+
+**El arreglo de la nave**: `0x2D 25 eleccion nivel5=-6.5 nivel7=-10.0` (antes -4,5 y -7). El PCM va en copias cada
+4 dB (`PCM_PASO`): baja un paso en cada canción (de -8 a -12 dB en el vuelo, de -12 a -16 en la explosión) y el ruido
+del PSG lo mismo que el nivel. Con un paso menos (nivel5 = -5,5) el vuelo queda igual que antes (+2,1 / +3,5): es el
+más cercano. La canción del vuelo entera baja 1,7 dB (la nave es casi toda ella); el resto de la música no cambia. Las
+variantes `fiel`, `media`, `sega` y el B de siempre no cambian.
+
+**La superbomba.** El SNES pide el efecto 1/$01 (la explosión de la bomba de poder) en `SpawnPowerBombExplosion`
+($88:8AA4), con el círculo de la explosión de Ceres, 385 cuadros después de pedir $2D/7 (SNES 19231, grabación 8722).
+La Genesis lo pide en el mismo cuadro (`md_snd_ev`), y el efecto está convertido (`efectos.txt`, `kSndPcm0`), pero no
+se oía:
+- en beta_097 (main, `git worktree` en 66e1f63, el sonido de entonces sin estilos) **sí suena**: la correlación con
+  su muestra da 0,74 y la sonoridad sube de -31 a -21 dB en 6,0-7,2 s, como en el SNES (de -21 a -18);
+- en B, B2 y B3 no: 0,15, y nada sube. Se cortaba a los 0,1 s;
+- **por qué**: B toca los golpes de $2D/7 (2D 8, la explosión, 88 golpes; 2D 25) en el canal PCM 1, el mismo de la
+  biblioteca 1. La prioridad del XGM2 solo la mira el 68000 (`XGM2_playPCMEx`); el Z80, al tocar un golpe de la música
+  (`FM_playPCM`), cambia la muestra sin mirar la prioridad. El golpe siguiente cortaba la superbomba. Pasa con todo
+  efecto de la biblioteca 1 durante una pista con golpes en el DAC.
+- **el arreglo** (`md_snd.c`, `sfx_ch`; `mksnd.py`): `kSndMusic` marca las pistas XGM2 con golpes en el DAC (el cuarto
+  byte, `SndMusic.pcm`; hoy 03/5, 2D/5, 2D/7 y 2D/8 en B3; el sonido por defecto no tiene ninguna, sale igual byte a
+  byte). Con una de ellas sonando, el efecto de la biblioteca 1 va al canal 2 o al 3, el de una biblioteca que no está
+  sonando; si suenan las dos, al 1, como antes. Si después la biblioteca dueña de ese canal pide un efecto, se queda
+  con su canal y el de la 1 se corta (en el SNES cada efecto también le quita la voz a otro). Como en el SNES, el efecto
+  le gana a la música.
+- Con el arreglo la correlación da 0,67 y la sonoridad de 6,4-8,4 s sube como en el SNES y en beta_097.
+
+**Comprobado**: `--notas b` y `--coherencia b` con `eleccion` igual que antes (0 golpes fuera de lugar); la ROM B3 y la
+rocola compilan; la ROM arranca hasta la intro (el laboratorio en el cuadro 900); `.data` + 0x16e = 0x2FFAAE.
+
+Los archivos (no van a git): `out/entrega/nave/` (las dos escenas en el SNES, beta_097, B3 antes y B3 ahora, cada una
+también con el SNES a la izquierda y la Genesis a la derecha; la Genesis subida para que el resto de la música suene
+como en el SNES), `Megametroid_beta_097_dev_NAVE.zip` y `Megametroid_beta_097_dev_MUSICA_B3_NAVE.zip` (la ROM).
 
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 

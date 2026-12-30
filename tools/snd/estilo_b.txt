@@ -40,6 +40,13 @@
 # el cuerpo del plato mixto: algoritmo 5, un modulador grave (MUL 0,5) sobre tres portadores 11, 8 y 0,5 de una
 # altura de 98 Hz (f0=813): más metálico, con su anillo (nota 70 sin la mezcla). El roce lo pone el PCM plato_roce
 @b_plato_cuerpo parche=5,1,2:0:14:0:25:0:0:0:15,3:11:0:1:27:0:1:3:12,1:8:12:1:31:3:0:0:15,4:0:3:2:31:12:2:1:8 lfo=0:0
+# piano (el prólogo, 2026-12-30: las muestras 24, 25 y 27 del SNES son pianos): dos pares; el cuerpo (S1 mul 1 sobre
+# S2 mul 1) y el macillo (S3 mul 7 que se apaga enseguida sobre S4 mul 2): brillante al golpear y más oscuro después
+@b_piano parche=4,3,0:1:30:2:31:10:3:5:8,3:7:40:2:31:18:15:0:15,0:1:0:2:31:6:4:3:8,0:2:10:2:31:8:5:4:8
+# timbal con golpe (el prólogo, 2026-12-30): sobre la mitad de la nota principal (la f0 de la muestra 31), S2 mul 2
+# (la principal) con S1 mul 1 que da el golpe sordo (1) y la quinta (3) y se apaga rápido, y S4 mul 4 (la octava).
+# Con caida= en la línea: la altura baja al golpear
+@b_timbal_golpe parche=4,4,0:1:34:0:31:12:6:4:10,0:1:74:0:31:14:8:4:10,0:2:0:0:31:9:4:3:6,0:4:26:0:31:10:6:4:6
 # ---- la percusión (2026-12-25, segunda vuelta): cada golpe del SNES con uno del MISMO tipo (perc=), en el mismo
 # cuadro y con su volumen; ninguno de más. Un tipo de golpe va siempre por el mismo camino:
 #   hihat_cerrado     ruido del PSG con la envolvente de la muestra: corto y suave. ruido=0: el registro

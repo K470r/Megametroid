@@ -1353,6 +1353,102 @@ Los archivos (no van a git):
 Las medidas son `work/snd/nave/paneo/` (`curvas.py`, `son.py`, `grafico.py` y, con `genrender`, `prueba.py` y
 `medir.py`).
 
+### El prólogo (2026-12-30)
+
+Edwin, escuchando el prólogo ($36/5, el diario de la intro): "desde el cero inicia un bajo que parece cuerdas, pero es
+piano; en el segundo 5 y algo entra además un golpe de tambor penetrante; entre el 7 y el 8 entran las voces; entre
+el 23 y 24 entra otra vez un piano y al mismo tiempo tambores haciendo pum puru pum pum, pero en la Genesis es como un
+bajo de cuerdas". Y antes: "una especie de timbales grandes, de esos que suenan bajo en el SNES".
+
+**Qué tiene el SNES** (`tools/snd/prologo.py --inventario`; segundos desde que empieza la canción, que se pide en el
+cuadro 703 de la consola; 6498 cuadros, 108,4 s, y vuelve al 23,53 s):
+
+| muestra | qué es | cuándo suena | voces | eco | B3 lo tocaba con |
+|---|---|---|---|---|---|
+| 24 | piano grave, el ostinato (320 notas de 0,23 s) | 1,18-23,41 y 50,35-72,56 | 0, 1 | 100 % | `b_pizz` (un bajo de cuerdas) |
+| 25 | el mismo piano (los mismos datos que la 24), sostenido 4,6 s: los golpes grandes | 5,47, 14,40, 54,62, 63,56 | 2, 3, 4 | 45 % | `b_catedral` (un órgano) |
+| 31 | timbal (modos 1 : 1,5 : 2, como un timbal de orquesta) | el golpe de 5,47 y 14,40 (dos voces, $3E1, 0,52 s); redobles cada 8-9 cuadros 23,53-50,36 y 72,67-108,30 (2-3 voces a la vez, $1F4-$3EE) | 0-2, 4-6 | 91 % | `b_timbal` FM (40-80 Hz: sonaba a bajo) |
+| 36 | voces, un "uh" de coro (3,3 s, con fundidos) | 7,61, 9,85, 16,55, 18,79, 32,47, 35,81-40,30, 56,77... 84,97-89,46 | 4-6 | 0 % | `b_flauta` |
+| 27 | piano, acordes cortos (0,10 s) | 23,53-40,30 y 72,67-89,46 | 2, 3 | 59 % | `b_cuerdas` |
+| 11 | pad | 23,53, 28,00, 32,47-39,18, 72,67... | 5, 6 | 0 % | `b_pad` |
+| 34 | hi-hat cerrado | 6,49, 8,73, 15,44, 17,67, 55,65... | 4 | 0 % | ruido del PSG |
+
+Lo que oye Edwin: a los 0 s la 24; a los 5,47 s el "golpe penetrante" es el timbal agudo ($3E1, dos voces) junto con
+el piano sostenido (25); a los 7,61 s las voces (36); a los 23,53 s los acordes de piano (27) y los redobles del timbal
+(31). Los efectos del diario (el tecleo y los de la intro) no se tocaron.
+
+**Las variantes** (`variantes_b.txt`, líneas `0x36 24/25/27/31/36`; se elige con `eleccion_b.txt`):
+- piano: `@b_piano` en `estilo_b.txt` (algoritmo 4, el golpe del macillo en el modulador y la caída en los
+  portadores) ajustado con `timbres.py --ajustar --croma` para cada muestra: `piano` (b_env) y `piano_fiel`
+  (fiel_croma);
+- voces: `coro` y `coro_fiel` sobre `b_coro` (entran despacio, como el SNES: 450 ms; `b_flauta` en 100);
+- la propuesta del órgano con `b_env` para la 25 se probó: nota 31 contra 73 del piano;
+- timbal (ninguna pide un canal nuevo):
+  - **`timbal_snes`**: la muestra del SNES en el canal PCM 1, a la altura de cada golpe; se saca de tu ROM al compilar
+    y va a `res/gen`, nunca a git;
+  - `timbal_pcm`: un timbal nuestro, `timbal_b` en `bateria.py` (7 modos con sus caídas, el roce del macillo y un poco
+    de caída de altura al golpe), por el mismo camino;
+  - `timbal_fm`: `@b_timbal_golpe` con `caida=2:1` (el primer cuadro 2 semitonos más agudo: el golpe).
+
+**Los redobles en el PCM** (lo que costó). En el SNES cada golpe sigue sonando mientras entra el siguiente: dos o tres
+voces de timbal a la vez. El canal PCM de la música toca una muestra a la vez:
+- con una copia por golpe, cada golpe cortaba al anterior y quedaban huecos de 0,2-0,3 s en los tramos de timbal
+  solo (la envolvente de 40-50 s, contra el SNES, 0,17; B3 0,75);
+- `pcm_cola=K` (`mksnd.py`): cada copia lleva el golpe nuevo y lo que les queda a los K más recientes que siguen
+  sonando, desde donde van, hasta el golpe siguiente; desde dónde y cuánto, en pasos de 2 cuadros;
+- `pcm_largo=N`: el golpe que se monta con el siguiente suena N cuadros como mucho (14: casi todos los del SNES duran
+  14-15); los que acaban antes del siguiente (los de 31 cuadros, el de 5,47 s) suenan enteros;
+- el XGM2 lleva 123 muestras por pista como mucho: con más, xgm2tool avisa y **pierde golpes** (en el juego, silencios
+  de 250 ms). Con K=2 y N=14 son 96 copias, 271 KB. `mksnd.py` ahora para si xgm2tool da ese aviso;
+- a 6650 Hz (`pcm_hz=6650`, la media velocidad del XGM2) la rocola y el juego también perdían golpes: va a 13 300 Hz;
+- `pcm_corte=1` (la copia hasta el golpe siguiente, sin las colas) quedó como opción: 51 copias, 180 KB, pero con los
+  huecos.
+
+**Lo medido** (`prologo.py --medir`; mezcla: la sonoridad K del instrumento solo contra la canción, Genesis (SNES);
+nota: de 0 a 100, la de `timbres.py`; armonía: la de la canción entera contra el SNES con esa variante; de peor a
+mejor según B3):
+
+| muestra | B3 | nota B3 | elegida | nota | mezcla (SNES) | brillo (SNES 192/151/179/469/552 Hz) | espectro B3 → elegida | otras |
+|---|---|---|---|---|---|---|---|---|
+| 25 piano sostenido | `b_catedral` | 27 | **`piano`** | 73 | -11,9 (-12,2); B3 -12,6 | 146 → 208 Hz | 8,9 → 2,9 dB | piano_fiel 45, b_env 31 |
+| 31 timbal | `b_timbal` | 29 | **`timbal_snes`** | 66 | -4,0 (-4,1); B3 -3,5 | 111 → 161 Hz | 7,8 → 2,8 dB | timbal_pcm 52, timbal_fm 39 |
+| 24 piano grave | `b_pizz` | 31 | **`piano`** | 38 | -8,3 (-8,3); B3 -8,5 | 136 → 198 Hz | 8,3 → 4,9 dB | piano_fiel 36 |
+| 34 hi-hat | ruido | 34 | (igual) | | | | | |
+| 27 piano acordes | `b_cuerdas` | 52 | **`piano`** | 59 | -11,7 (-11,7); B3 -12,4 | 374 → 466 Hz | 6,1 → 5,0 dB | piano_fiel 43 |
+| 36 voces | `b_flauta` | 55 | **`coro`** | 59 | -5,6 (-5,7); B3 -6,3 | 517 → 543 Hz | 4,0 → 3,1 dB | coro_fiel 57 |
+| 11 pad | `b_pad` | 58 | (igual) | | | | | |
+
+El paneo no cambia (FM a L/C/R por canal, como B3; el timbal PCM al centro: el SNES lo abre ±6 dB). El eco tampoco:
+la Genesis no tiene; las colas del timbal suplen un poco el 91 % del SNES.
+
+**En el juego** (la ROM de prueba de la intro, Genesis Plus GX, contra el SNES del motor del PC; la armonía y la
+envolvente cada 0,1 s por bloques de 10 s con el mejor desfase de 0,6 s):
+
+| | sonoridad | armonía | envolvente | el golpe grande, 5,4-7,5 s (contra la canción) |
+|---|---|---|---|---|
+| B3 | -3,6 dB | 0,783 | 0,743 | -2,2 dB |
+| **nueva (`timbal_snes`)** | -3,1 dB | **0,799** | 0,723 | -1,1 dB |
+| con `timbal_pcm` | -3,1 dB | 0,788 | 0,714 | -1,3 dB |
+| con `timbal_fm` | -3,7 dB | 0,791 | 0,744 | -2,6 dB |
+
+- En los tramos de timbal solo (40-50 s y 90-110 s), el SNES tiene entre golpe y golpe la cola con eco; la Genesis,
+  con el PCM, un hueco corto donde el SNES suelta la nota (KOF). Por eso la envolvente baja un poco con el PCM aunque
+  el redoble suene a timbal; con el FM la suelta es más larga.
+- La nota del final del diario sigue cortada: en el juego se para en el cuadro 7510-7520 de la consola, como B3.
+
+**Comprobado**:
+- `--notas b` y `--coherencia b` con `eleccion`: el prólogo da 464 notas en las dos (el timbal ya no cuenta como
+  nota: va por el PCM, 333 golpes), otra nota 0; 0 golpes fuera de lugar;
+- la ROM B3 usa 6 páginas (14 155 776 bytes), compila la rocola; la ROM arranca hasta la intro (el laboratorio en el
+  cuadro 900);
+- `res/gen` quedó con el sonido por defecto; sin las claves nuevas (`pcm_cola`, `pcm_largo`, `pcm_corte`, `caida`)
+  `mksnd.py` da lo de antes;
+- la regresión de imagen.
+
+Los archivos (no van a git): `out/entrega/prologo/` (el prólogo grabado en el juego, los instrumentos solos, las
+tablas, `LEEME.txt`), `Megametroid_<v>_PROLOGO.zip` y `Megametroid_<v>_MUSICA_B3_PROLOGO.zip` (la ROM). Las medidas
+son `tools/snd/prologo.py` y `work/snd/prologo/`.
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando

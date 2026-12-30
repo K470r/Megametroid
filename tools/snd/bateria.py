@@ -19,6 +19,8 @@ Estilo B ("Gauntlet IV"): colores de orquesta.
   golpe_b    golpe de orquesta: bombo de concierto + platillo
   plato_b    plato suspendido grande tocado con maza (el plato del título, a la altura de cada golpe)
   plato_roce el roce de ese plato (0,4 s), con el cuerpo FM b_plato
+  timbal_b   timbal de orquesta (los timbales del prólogo, a la altura de cada golpe): los modos del parche, el golpe
+             del macillo y una caída de altura corta
 
 Uso: bateria.py [carpeta]   escribe cada muestra como WAV (para escucharlas)"""
 import sys
@@ -197,10 +199,34 @@ def plato_roce():
     return _norm(_forma_plato(len(t), r, 11) * e, 120), r
 
 
+# el timbal: la amplitud y el tiempo (s) en que cae a 1/e cada modo, contra la principal; el macillo y la caída
+TIMBAL = dict(modos=((0.5, 0.37, 0.047), (1.0, 1.0, 0.32), (1.5, 0.55, 0.20), (1.98, 0.32, 0.21), (2.44, 0.20, 0.15),
+                     (2.9, 0.13, 0.105), (3.4, 0.08, 0.075)), tau=1.69, golpe=1.6, fc=1440.0, caida=0.06, ataque=0.0008)
+# (buscado a mano y por coordenadas contra los golpes del SNES con tools/snd/prologo.py: la nota y la armonía)
+
+
+def timbal_b(p=None):
+    """el timbal de orquesta del prólogo (2026-12-30), para tocarlo a la altura de cada golpe del SNES (mksnd.py
+    pcm_altura=0x300: la nota principal en 120,75 Hz). Los modos de un timbal afinado (1, 1,5, 2, 2,44, 2,9 de la
+    principal, de los libros de acústica) que se apagan antes cuanto más agudos, el golpe sordo de abajo (0,5) que
+    dura poco, el macillo (ruido grave de 12 ms) y la altura un 6 % más aguda al golpear, que baja en 40 ms"""
+    p = dict(TIMBAL, **(p or {}))
+    r = FULL
+    t = _t(1.2, r)
+    f0 = 120.75
+    glide = 1.0 + p["caida"] * np.exp(-t / 0.04)
+    x = np.zeros(len(t))
+    for k, a, tau in p["modos"]:
+        x += a * _sweep(f0 * k * glide, r) * np.exp(-t / (tau * p["tau"]))
+    golpe = _lp(_noise(len(t), 32), p["fc"], r, 2) * np.exp(-t / 0.012) * p["golpe"]
+    ataque = 1 - np.exp(-t / p["ataque"])
+    return _norm((x + golpe) * ataque, 120), r
+
+
 KITS = {
     "a": {"bombo_a": bombo_a, "caja_a": caja_a, "metal_a": metal_a, "impacto_a": impacto_a},
     "b": {"bombo_b": bombo_b, "caja_b": caja_b, "gong_b": gong_b, "golpe_b": golpe_b, "plato_b": plato_b,
-          "plato_roce": plato_roce},
+          "plato_roce": plato_roce, "timbal_b": timbal_b},
 }
 _cache = {}
 

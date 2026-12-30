@@ -320,6 +320,9 @@ def make_instr(ram, song, srcn, table, patches=None):
     if "f0" in kv:
         ins.f0 = float(kv["f0"])
     ins.oct = int(kv.get("oct", 0))
+    # caida=ST:N (el timbal FM del prólogo, docs/55 "El prólogo"): la nota FM empieza ST semitonos más aguda y baja
+    # a su altura en N cuadros (el golpe del macillo en el parche del timbal)
+    ins.caida = tuple(float(v) for v in kv["caida"].split(":")) if "caida" in kv else None
     ins.vol = float(kv.get("vol", 0)) + (ins.vol if ins.kind == "bateria" else 0)
     ins.noise = int(kv.get("ruido", -1))            # -1: la velocidad sale de la altura (noise_rate)
     ins.noise_n = int(kv.get("ruido_n", 8))         # ruido=3: el período del cuadrado 3 (reloj/32/N por paso)
@@ -353,6 +356,9 @@ def make_instr(ram, song, srcn, table, patches=None):
             ins.pcm_min = float(kv.get("pcm_min", -60))
             ins.pcm_pico = float(kv.get("pcm_pico", 120))
             ins.pcm_forma = float(kv.get("pcm_forma", 0))
+            ins.pcm_corte = kv.get("pcm_corte", "0") == "1"
+            ins.pcm_cola = int(kv.get("pcm_cola", "0"))          # (cuántos golpes que siguen sonando lleva cada copia)
+            ins.pcm_largo = int(kv.get("pcm_largo", "0"))        # (y cuántos cuadros como mucho suena cada golpe; 0: entero)
     if ins.kind in ("ruido", "bateria"):
         # la percusión es una grabación (un platillo...) que se apaga sola y, sin lazo, el DSP corta la voz al final:
         # su volumen a lo largo de la muestra (RMS cada 64 muestras) y su brillo (centroide del espectro)
@@ -898,8 +904,61 @@ def pcm_alto_plan(V, instrs, n, drums, hit, pcm_db_of=None):
             gap = (nxt[0] if nxt else n) - (f + d)
             cut = int(round(d / 6.0)) * 6 / 60.0 * ins.pcm_hz
             return nat if cut >= nat - 0.1 * ins.pcm_hz or gap <= 15 else int(cut)
+        def hasta(f, L):
+            """pcm_corte=1 (los timbales del prólogo, que repiten cada 8 cuadros): la copia dura solo lo que suena
+            hasta el golpe PCM siguiente (que la reemplaza) y un cuadro más, en pasos de 2 cuadros: muchas menos muestras"""
+            if not ins.pcm_corte:
+                return L
+            nxt = [h for h in hits if h > f]
+            if not nxt:
+                return L
+            span = int(np.ceil((nxt[0] - f + 1) / 2.0)) * 2 / 60.0 * ins.pcm_hz
+            return min(L, int(span))
+        if ins.pcm_cola:
+            # pcm_cola=K (el redoble de los timbales del prólogo): en el SNES cada golpe sigue sonando mientras entra
+            # el siguiente (dos o tres voces a la vez); el canal PCM toca una muestra a la vez, así que cada copia
+            # lleva el golpe nuevo y lo que les queda a los que siguen sonando, desde donde van, hasta el golpe
+            # siguiente (y un cuadro más). K: los K golpes más recientes; pcm_largo=N: cada golpe que se monta con el
+            # siguiente suena N cuadros como mucho (sin eso no caben: el XGM2 lleva 123 muestras por pista)
+            fr = ins.pcm_hz / 60.0
+            notas = [(f0, p, lv, d) for f0, g in golpes.items() for p, lv, d in g]
+            sig = dict(zip(hits, hits[1:]))
+
+            def suelto(f0, d):
+                """un golpe que acaba antes del siguiente (el de 5,5 s del prólogo, o los de 31 cuadros de los redobles)"""
+                return sig.get(f0, n) >= f0 + d
+            for i, f in enumerate(hits):
+                nxt = hits[i + 1] if i + 1 < len(hits) else None
+                partes = set()
+                for f0, p, lv, d in notas:
+                    if ins.pcm_largo and not suelto(f0, d):    # (N cuadros como mucho; los golpes sueltos, enteros)
+                        d = min(d, ins.pcm_largo)
+                    if f0 <= f < f0 + d:
+                        # (desde dónde y cuánto, en pasos de 2 cuadros: la mitad de copias; el XGM2 lleva 123 como mucho)
+                        o = 2 * int(round((f - f0) / 2.0))
+                        resto = d - o
+                        if resto <= 0:
+                            continue
+                        L = min(resto, 2 * int(np.ceil((nxt - f + 1) / 2.0))) if nxt is not None else resto
+                        partes.add((p, lv, o, L, int(L >= resto)))     # (1: la nota termina en esta copia)
+                partes = sorted(partes, key=lambda x: x[2])[:ins.pcm_cola]    # (los golpes más recientes)
+                partes = sorted(partes)
+                name = f"{ins.pcm}@" + "+".join(f"{p:x}:{lv}:{o}:{L}:{r}" for p, lv, o, L, r in partes)
+                if name not in bank:
+                    y = np.zeros(int(max(L for _, _, _, L, _ in partes) * fr) + 1)
+                    for p, lv, o, L, r in partes:
+                        seg = una(p)[int(o * fr):int(o * fr) + int(L * fr)].copy()
+                        if r:                         # (la nota termina en esta copia: sin chasquido)
+                            fade = min(len(seg), int(0.012 * ins.pcm_hz))
+                            seg[len(seg) - fade:] *= np.linspace(1, 0, fade)
+                        y[:len(seg)] += seg * 10 ** (lv / 20)
+                    fade = min(len(y), int(0.004 * ins.pcm_hz))
+                    y[len(y) - fade:] *= np.linspace(1, 0, fade)
+                    bank[name] = (_a8(y * gain, ins.pcm_forma), ins.pcm_hz)
+                plan[f] = name
+            continue
         for f, g in sorted(golpes.items()):
-            g = sorted({(p, lv, largo(p, d, f)) for p, lv, d in g})
+            g = sorted({(p, lv, hasta(f, largo(p, d, f))) for p, lv, d in g})
             name = f"{ins.pcm}@" + "+".join(f"{p:x}:{lv}:{L}" for p, lv, L in g)
             if name not in bank:
                 y = np.zeros(max(L for _, _, L in g))
@@ -968,6 +1027,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
         return meta[voice]["clase"] or ins.kind
 
     vpos = [0.0] * NV                                 # dónde va cada voz en su muestra (muestras de 32 kHz)
+    kon_at = [0] * NV                                 # (el cuadro del último KON de cada voz: caida=)
 
     def amp(voice, f):
         e = max(env[f, voice], envmax[f, voice] if kon[f, voice] else 0)
@@ -1201,6 +1261,10 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 att_db = 300.0                        # (medir: callada, con su canal)
             kind, i = c
             hz = (ins.f0 or 0) * pitch[f, voice] / 4096.0 * (2.0 ** ins.oct)
+            if kon[f, voice]:
+                kon_at[voice] = f
+            if getattr(ins, "caida", None) and f - kon_at[voice] < ins.caida[1]:
+                hz *= 2.0 ** (ins.caida[0] * (1.0 - (f - kon_at[voice]) / ins.caida[1]) / 12.0)
             L, R = abs(volL[f, voice]), abs(volR[f, voice])
             pan = 0xC0 if min(L, R) >= 0.4 * max(L, R) else (0x80 if L > R else 0x40)
             if meta[voice]["pan"] is not None:
@@ -1519,6 +1583,8 @@ def main():
                            capture_output=True, text=True)
         if r.returncode or not xgc.exists():
             raise SystemExit(f"xgm2tool: {r.stdout}\n{r.stderr}")
+        if "cannot have more than" in r.stdout + r.stderr:   # (más de 123 muestras: el XGM2 pierde golpes, docs/55 "El prólogo")
+            raise SystemExit(f"xgm2tool, {name}: demasiadas muestras PCM en la pista")
         tracks[(song, track)] = (1, xgc.read_bytes())
         if vg.pcm_hits:
             track_pcm.add((song, track))

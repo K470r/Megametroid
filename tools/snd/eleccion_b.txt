@@ -3,6 +3,7 @@
 # CONJ SRCN fiel|media|sega|fiel_croma|media_croma|sega_croma|b_env|b   (b: el parche del estilo B tal cual)
 # el plato del título (03 28, tools/snd/plato.py): b (el ruido del PSG de B3), plato_fm, plato_mixto, plato_snes o plato_pcm
 # la nave del modo 7 (2D 25): b (al centro, B3), paneo o paneo_vivo (el DAC sigue el paneo del SNES)
+# el prólogo (36, tools/snd/prologo.py): 24/25/27 piano o piano_fiel; 31 timbal_pcm, timbal_snes, timbal_fm o b; 36 coro o coro_fiel
 0x03 24 b_env    # B3 (2026-12-30): el B con otra envolvente (timbres.py --ajustar --croma): nota 73 (B 35), croma de la canción 0.87 (B 0.88); antes b (sus variantes ensuciaban los acordes: croma 0.69-0.72)
 0x03 25 media    # B 41; fiel 76, media 76, sega 67; b_flauta
 0x03 26 media    # B 37; fiel 60, media 60, sega 53; b_flauta
@@ -20,7 +21,8 @@
 0x2D 24 sega     # B 22; fiel 50, media 50, sega 49; b_viento
 0x2D 25 paneo_vivo   # la nave (2026-12-30): el DAC sigue el paneo de la nave del SNES desde 2,5 dB (vuelo: izquierda al empezar, derecha a los 0,6-1,2, 1,7, 2,1-2,4 s; llegada a Zebes: izquierda). En el juego, del lado del SNES 12 de 15 ventanas, correlación 0,73 (B3 2/15, 0,32); paneo: desde 4 dB, menos saltos (7/15, 0,67); b: al centro (B3)
 0x36 11 fiel     # B 4; fiel 33, media 19, sega 7; b_pad
-0x36 24 media    # B 6; fiel 59, media 57, sega 48; b_pizz
-0x36 25 media    # B 15; fiel 45, media 45, sega 23; b_catedral
-0x36 27 media    # B 12; fiel 63, media 59, sega 12; b_cuerdas
-0x36 36 sega     # B 49; fiel 63, media 63, sega 71; b_flauta
+0x36 24 piano    # el prólogo (2026-12-30): es un piano grave en el SNES (B3: b_pizz, un bajo de cuerdas); prologo.py nota 38 (B3 31), brillo 198 Hz (SNES 179, B3 136), espectro 4,9 dB (B3 8,3), mezcla -8,3 dB (SNES -8,3); piano_fiel 36. Antes media
+0x36 25 piano    # el prólogo (2026-12-30): la misma muestra que la 24, sostenida (los golpes grandes de 5,5 y 14,4 s): nota 73 (B3 b_catedral 27), espectro 2,9 dB (B3 8,9); piano_fiel 45. La propuesta b_env (órgano) se probó: 31. Antes media
+0x36 27 piano    # el prólogo (2026-12-30): los acordes cortos de piano desde 23,5 s (B3: b_cuerdas): nota 59 (B3 52); piano_fiel 43. Antes media
+0x36 31 timbal_snes   # el prólogo (2026-12-30): los timbales (el golpe de 5,5 y 14,4 s y los redobles desde 23,5 s; B3: b_timbal FM, sonaba como un bajo) con la muestra del SNES en el canal PCM 1, a la altura de cada golpe, con la cola de los golpes que siguen sonando (pcm_cola): nota 66 (B3 29); en el juego armonía 0,799 (B3 0,783), envolvente 0,723 (B3 0,743). timbal_pcm (un timbal nuestro) 52 / 0,788 / 0,714; timbal_fm 39 / 0,791 / 0,744; b: B3
+0x36 36 coro     # el prólogo (2026-12-30): las voces (un "uh" de coro; B3: b_flauta): nota 59 (B3 55), entra como el SNES (sube en 446 ms; SNES 504, B3 100); coro_fiel 57. Antes sega

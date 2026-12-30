@@ -283,6 +283,32 @@ def escribir_audios(carpeta, t, s_todo, s_solo, audios, gs):
         T.guardar_audio(carpeta / f"plato_{i}_{v}_snes_izq_genesis_der",
                         np.stack([s_solo.mean(1), (g_solo * g)[:len(s_solo)].mean(1)], 1) * kk)
     (carpeta / "tiempos.txt").write_text(tiempos(gs))
+    elec = mksnd.read_choice("b").get((SONG, SRCN), "b")
+    L = ["El plato del título (la canción del principio, $03/5): el SNES y cada variante para la Genesis (estilo B, B3)",
+         "",
+         "Qué es: la muestra 28 del SNES (la 27 apunta a los mismos datos). Es un plato (un crash) grabado brillante",
+         "(7776 muestras, 0,24 s a 32 kHz) que el SNES toca 3 octavas más grave (alturas $1EE y $2ED del DSP): suena como",
+         "un plato suspendido grande tocado con maza. Sin golpe de palillo: entra en 10-20 ms, crece hasta los 0,3 s, se",
+         "sostiene hasta 1 s y se apaga (-20 dB a los 1,7 s); el DSP lo corta al final de la muestra, a los 2,0 s",
+         "(1,33 s el agudo). Todo entre 0,5 y 2,5 kHz, nada arriba de 2,5 kHz. Sin eco. B3 lo tocaba con el ruido del",
+         "PSG (más siseo, sin el cuerpo metálico).",
+         "",
+         "Los archivos (todo a la misma ganancia que su canción, con la Genesis tan fuerte como el SNES):",
+         "  titulo_0_snes            la canción entera en el SNES",
+         "  plato_0_snes             el plato solo en el SNES"]
+    for i, v in enumerate(audios, 1):
+        L.append(f"  titulo_{i}_{v:12s} la canción con {NOMBRE.get(v, v)}" + ("   <- la elegida por defecto" if v == elec else ""))
+        L.append(f"  plato_{i}_{v:13s} el plato solo, con los canales como en la canción")
+        L.append(f"  *_{i}_{v}_snes_izq_genesis_der   el SNES a la izquierda y esa variante a la derecha, a la vez")
+    L += ["", "Ojo con a y b (las FM): los 5 canales FM del título van llenos. Para sonar enteras le quitan el canal a la",
+          "voz 5 del acorde (el órgano, 03 24), que casi no suena (4900 cuadros de 4933); sin eso el plato FM suena solo",
+          "el 41-49 % del tiempo. c y d van por el canal PCM 1 de la música, libre en el título: no le quitan nada a",
+          "nadie (si un efecto lo pisa, ese golpe se pierde). Los audios son de los chips de Genesis Plus GX",
+          "(tools/snd/genrender); la rocola con el XGM2 de verdad da lo mismo dentro de 0,5 dB por banda.",
+          "", "Para elegir otra: en tools/snd/eleccion_b.txt la línea \"0x03 28 plato_pcm\" (b, plato_fm, plato_mixto,",
+          "plato_snes o plato_pcm) y make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion. Las medidas, en medidas.txt.", "",
+          tiempos(gs)]
+    (carpeta / "LEEME.txt").write_text("\n".join(L) + "\n")
 
 
 def main():

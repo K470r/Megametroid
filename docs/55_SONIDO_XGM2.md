@@ -1080,6 +1080,115 @@ la izquierda y B3 a la derecha; `medidas_instrumentos.txt`; las propuestas), `ou
 canciones en SNES, B2 y B3), `Megametroid_beta_097_dev_INSTRUMENTOS_B3.zip` y `Megametroid_beta_097_dev_MUSICA_B3.zip`
 (la ROM; arranca hasta la intro: el laboratorio en el cuadro 900, con sonido).
 
+### El plato del título (2026-12-30)
+
+Edwin, escuchando la canción del título ($03/5): "en el SNES, a los 8 y pico segundos suena un plato grande, se repite
+a los 17 y pico y así por toda la canción; en la Genesis ese sonido se cambió por solo ruido, y con algo más de
+volumen". Es la muestra 28, que la segunda vuelta de la percusión había tomado por un "ruido sostenido" (arriba). Ahora
+`perc=plato_suspendido`.
+
+**Qué es.** La muestra 28 del conjunto $03 (la 27 apunta a los mismos datos, $CE9C): 7776 muestras, 0,24 s a 32 kHz,
+sin lazo. Es un plato (un crash) grabado brillante, con el centroide en 9 kHz. El SNES lo toca 3 octavas más grave
+(alturas $1EE y $2ED del DSP, 0,121 y 0,183), con el ADSR al máximo y sin eco (EON apagado). Así suena como un **plato
+suspendido grande tocado con maza**:
+- no tiene golpe de palillo: entra en 10-20 ms, crece hasta los 0,3 s y se sostiene hasta 1 s;
+- después se apaga (-20 dB a los 1,7 s) y el DSP lo corta al final de la muestra: a los 2,0 s el grave y a los 1,33 s
+  el agudo;
+- todo cae entre 0,5 y 2,5 kHz (el grave tiene el cuerpo en 630-1270 Hz y el agudo en 1-2 kHz); arriba de 2,5 kHz
+  no hay nada;
+- muchos parciales inarmónicos juntos: un lavado metálico, ni ride (no tiene "ping"), ni gong (no tiene altura).
+
+**Dónde suena** (segundos desde que empieza la canción):
+- 8,43 y 17,37: la voz 3, agudo, -5,3 dB;
+- 24,62: tres voces a la vez, a -33 dB (casi no se oyen);
+- desde 25,20 (el lazo) cada 4,09 s: la voz 4, grave, a 0 dB;
+- en 25,20, 57,93 y 90,65 (el empiece de cada vuelta) se suma la voz 6, aguda;
+- la canción vuelve al 25,20 cada 81,8 s.
+
+Lo usa también el menú de partidas ($03/6, 29 golpes), que no tiene estilo: no se tocó. Ningún otro conjunto tiene
+esa muestra.
+
+**Las variantes** (`variantes_b.txt`, líneas `0x03 28`; se elige con `eleccion_b.txt`). Ninguna pide un canal nuevo:
+- **a, `plato_fm`**: plato FM metálico, `@b_plato` en `estilo_b.txt`: algoritmo 4, realimentación 7, MUL 11/12/8/11
+  con desafinado, sobre una altura de 5 Hz (f0=38.98). Las bandas laterales quedan tan juntas que suenan como el
+  lavado del plato. Se buscó con CMA-ES contra los golpes del SNES.
+- **b, `plato_mixto`**: el roce en PCM (`plato_roce`, 0,4 s de ruido con la forma del plato) y el cuerpo FM
+  `@b_plato_cuerpo`: algoritmo 5, más metálico, con anillo.
+- **c, `plato_snes`**: la muestra del SNES en el canal PCM 1 de la música (el de la percusión B, libre en el título),
+  a la altura de cada golpe. Se saca de tu ROM al compilar y va a `res/gen`: nunca a git.
+- **d, `plato_pcm`**: un plato nuestro, `plato_b` en `bateria.py`: ruido con la forma de un plato grande y 36 parciales
+  inarmónicos que baten despacio, con la envolvente de arriba. Va por el canal PCM 1, a la altura de cada golpe.
+
+**Qué cambió en las herramientas.**
+- `mksnd.py`, `pcm=snes` y `pcm=NOMBRE pcm_altura=P` (`pcm_alto_plan`):
+  - la copia de cada golpe va a su altura, a su nivel (cada 4 dB contra el más fuerte) y dura lo que la nota del SNES;
+  - si dos voces tocan el plato en el mismo cuadro, se mezclan en una copia (el canal PCM de la música toca una
+    muestra a la vez);
+  - la ganancia (`pcm_db`, exacta) va sobre el pico `pcm_pico`;
+  - `pcm_min`: los golpes de -33 dB del 24,62 quedarían debajo del piso de 8 bits (pico de 1 sobre 127), así que no
+    suenan y `--coherencia` los cuenta aparte.
+- `mksnd.py`, `peso=` por instrumento: para quedarse con un canal FM.
+- `mksnd.py`, `convert_track(oir=)`: para medir, solo suenan esas muestras, pero los canales se reparten como con
+  todas.
+- `tools/snd/plato.py`: el plato solo y la canción con cada variante contra el SNES (las medidas de `timbres.py`) y la
+  entrega.
+- Sin las claves nuevas, la salida es la de antes: B y B3 dan los mismos VGM de las 8 pistas, byte a byte, y el sonido
+  por defecto las mismas páginas y la misma ROM.
+
+**Lo medido** (`plato.py --medir`, salida en `medidas.txt` de la entrega). Las columnas:
+- **mezcla**: la sonoridad K del plato solo contra la canción entera; el SNES da -12,7 dB;
+- **nota**: de 0 a 100, la de `timbres.py`, con la sonoridad dentro de la mezcla;
+- **envolvente**: la de cada golpe (diferencia media);
+- **brillo**: el centroide; el SNES da 1106 Hz;
+- **espectro**: las bandas mel;
+- **canal**: la parte del tiempo en que el plato tiene canal;
+- **croma**: la armonía de la canción entera contra el SNES.
+
+| variante | mezcla | nota | envolvente | brillo | espectro | canal | croma | lo que cuesta |
+|---|---|---|---|---|---|---|---|---|
+| B3 (ruido del PSG) | -12,5 dB | 20 | 6,1 dB | 1264 Hz (+0,21 oct) | 12,3 dB | 96 % | 0,878 | - |
+| a, plato FM | -12,3 dB | 65 | 4,4 dB | 1138 Hz (+0,04) | 3,7 dB | 100 % | 0,860 | la voz 5 del acorde (el órgano) calla 4900 de 4933 cuadros |
+| b, mixto | -12,9 dB | 52 | 4,1 dB | 1142 Hz (+0,04) | 4,7 dB | 100 % | 0,861 | igual que a; 14 KB de PCM |
+| c, la muestra del SNES | -12,7 dB | 59 | 4,0 dB | 1389 Hz (+0,33) | 4,7 dB | 100 % | 0,871 | 71 KB de PCM |
+| **d, plato nuestro (la elegida)** | -12,9 dB | 64 | 3,6 dB | 1192 Hz (+0,11) | 4,6 dB | 100 % | 0,876 | 71 KB de PCM |
+
+- **El ruido de B3** sonaba más fuerte de lo que mide: queda a la misma sonoridad K, pero es siseo de banda ancha, sin el
+  cuerpo de 0,5-2,5 kHz (espectro a 12,3 dB), y el piso de -28 dB del PSG lo deja sonar más.
+- **Las FM**: los 5 canales FM del título van llenos. Sin `peso`, el plato FM suena solo el 41 % (a) o el 49 % (b) del
+  tiempo y se corta; con `peso=10` suena entero, pero se lleva el canal de la voz 5 del acorde.
+- **c y d** van por el canal PCM 1, que en el título está libre: no le quitan nada a nadie. Si un efecto lo pisa, ese
+  golpe se pierde.
+- **Por qué c y d son algo más brillantes**: el PCM del XGM2 va a 13,3 kHz y 8 bits, y sus imágenes (11-13 kHz,
+  -19 dB) les suben el brillo. c, además, está a 5-6 bits, porque el DAC a pleno es 15 dB más fuerte de lo que pide
+  el plato.
+- **Lo que se probó y no ayudó**: a 6650 Hz la nota de c baja de 59 a 33 (imágenes a 4,6-6,6 kHz); el ruido del
+  redondeo pasado a lo grave (`pcm_forma`) no cambia nada.
+- **Se eligió d**: es la de mejor nota sin quitarle canales a nadie, la que deja la armonía más cerca del SNES (0,876;
+  B3 0,878) y la del brillo más parecido. Es un sonido nuestro, sin datos del SNES.
+- **En la rocola** (el XGM2 de verdad), el título con d da lo mismo que `genrender`: la sonoridad igual (0,0 dB) y
+  cada banda dentro de 0,5 dB.
+
+**Comprobado** con la elección (d):
+- `--notas b`: las mismas notas que B3;
+- `--coherencia b`: 0 golpes fuera de lugar (el plato: 28 golpes por el PCM, y 3 debajo de `pcm_min`);
+- el título pasa de 11,5 a 81 KB y la página 26, de 251 a 320 KB: las páginas siguen siendo 6;
+- `.data` + 0x16e = 0x2FFAAE; la ROM B3 pasa de 13,89 a 14,02 MB;
+- compilan la ROM B3 y la de la rocola; la ROM arranca hasta la intro (en el cuadro 900 se ve el laboratorio);
+- `res/gen` quedó con el sonido por defecto (`make snd`), con las mismas páginas que antes;
+- la regresión de imagen: intro 0 distintos, Ceres y Zebes 40 (lo normal, rc=1).
+
+```
+python3 tools/snd/plato.py sm/sm.smc --medir [--variantes b,plato_fm,plato_mixto,plato_snes,plato_pcm]
+python3 tools/snd/plato.py sm/sm.smc --entrega out/entrega/plato
+make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion     # la ROM B3 con el plato elegido (0x03 28 en eleccion_b.txt)
+```
+
+Los archivos (no van a git):
+- `out/entrega/plato/`: la canción del título y el plato solo, en el SNES y con B3 y cada variante, y cada uno con el
+  SNES a la izquierda y la variante a la derecha; `LEEME.txt` con los tiempos y `medidas.txt`;
+- `Megametroid_beta_097_dev_PLATO.zip`: esa carpeta;
+- `Megametroid_beta_097_dev_MUSICA_B3_PLATO.zip`: la ROM.
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando

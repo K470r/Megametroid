@@ -17,6 +17,8 @@ Estilo B ("Gauntlet IV"): colores de orquesta.
   caja_b     caja de orquesta: más aire y bordonera, menos cuerpo
   gong_b     tam-tam: parciales graves que baten despacio
   golpe_b    golpe de orquesta: bombo de concierto + platillo
+  plato_b    plato suspendido grande tocado con maza (el plato del título, a la altura de cada golpe)
+  plato_roce el roce de ese plato (0,4 s), con el cuerpo FM b_plato
 
 Uso: bateria.py [carpeta]   escribe cada muestra como WAV (para escucharlas)"""
 import sys
@@ -147,9 +149,58 @@ def golpe_b():
     return _norm(_drive(0.8 * body + rum, 2.0), 116), r              # (saturado: más cuerpo a 8 bits)
 
 
+def _forma_plato(n, rate, seed):
+    """ruido con el espectro de un plato grande tocado con maza, hecho para la altura $1EE del DSP (la del plato del
+    título): parejo y 7 dB más bajo entre 80 y 560 Hz, el cuerpo entre 560 y 1400 Hz y nada arriba de 2,1 kHz"""
+    X = np.fft.rfft(_noise(n, seed))
+    f = np.fft.rfftfreq(n, 1 / rate)
+    db = np.where(f < 560, -7.0, 0.0)
+    db = np.where(f > 1400, -12.0 * np.clip((f - 1400) / 300, 0, 1), db)
+    db = np.where(f > 1700, -12.0 - 28.0 * np.clip((f - 1700) / 400, 0, 1), db)
+    db = np.where(f < 80, -30.0, db)
+    return np.fft.irfft(X * 10 ** (db / 20), n)
+
+
+def _env_plato(t):
+    """sin golpe de palillo: entra en 12 ms, crece hasta los 0,3 s, se sostiene hasta 1 s y se apaga (20 dB a 1,9 s)"""
+    e = (1 - np.exp(-t / 0.012)) * (0.6 + 0.4 * np.minimum(1, t / 0.3))
+    return e * np.where(t < 1.0, 1.0, np.exp(-(t - 1.0) / 0.42))
+
+
+def _parciales_plato(t, seed, n=36, lo=560.0, hi=1500.0):
+    """el brillo metálico: senos inarmónicos (al azar, con semilla) que baten despacio, cada uno con su caída"""
+    g = np.random.default_rng(seed)
+    x = np.zeros(len(t))
+    for i in range(n):
+        f = lo * (hi / lo) ** g.random()
+        bat = 1 + 0.35 * np.sin(2 * np.pi * (0.4 + 2.6 * g.random()) * t + 6.3 * g.random())
+        x += np.sin(2 * np.pi * f * t + 6.3 * g.random()) * bat * np.exp(-t / (0.8 + 1.6 * g.random()))
+    return x / np.sqrt(n)
+
+
+def plato_b():
+    """el plato grande del título (2026-12-30): un plato suspendido tocado con maza, para tocarlo a la altura de cada
+    golpe del SNES (mksnd.py pcm_altura=0x1EE). Ruido con la forma del plato y parciales metálicos que baten; dura
+    2 s, como la nota del SNES (el DSP la corta al final de la muestra)"""
+    r = FULL
+    t = _t(2.0, r)
+    x = _forma_plato(len(t), r, 9) + 0.55 * _parciales_plato(t, 10)
+    return _norm(x * _env_plato(t), 120), r
+
+
+def plato_roce():
+    """el roce del plato (2026-12-30): solo el ruido con la forma del plato, los primeros 0,4 s; con el cuerpo FM
+    (b_plato) hace el plato mixto"""
+    r = FULL
+    t = _t(0.4, r)
+    e = (1 - np.exp(-t / 0.012)) * np.exp(-t / 0.16)
+    return _norm(_forma_plato(len(t), r, 11) * e, 120), r
+
+
 KITS = {
     "a": {"bombo_a": bombo_a, "caja_a": caja_a, "metal_a": metal_a, "impacto_a": impacto_a},
-    "b": {"bombo_b": bombo_b, "caja_b": caja_b, "gong_b": gong_b, "golpe_b": golpe_b},
+    "b": {"bombo_b": bombo_b, "caja_b": caja_b, "gong_b": gong_b, "golpe_b": golpe_b, "plato_b": plato_b,
+          "plato_roce": plato_roce},
 }
 _cache = {}
 

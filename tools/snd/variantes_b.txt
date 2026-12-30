@@ -32,6 +32,8 @@
 0x03 28 fiel nivel5=+5.5
 0x03 28 media nivel5=+5.5
 0x03 28 sega nivel5=+5.5
+0x03 28 plato_snes tipo=bateria pcm=snes capa=0 pcm_db=-20 pcm_min=-30 perc=plato_suspendido   # c. la muestra del SNES en el canal PCM 1 (de tu ROM al compilar)
+0x03 28 plato_pcm tipo=bateria pcm=plato_b pcm_altura=0x1EE capa=0 pcm_db=-20 pcm_min=-30 perc=plato_suspendido   # d. un plato nuestro (bateria.py plato_b) en el canal PCM 1
 0x03 29 b_env parche=5,0,0:3:67:0:18:2:1:0:15,3:1:2:0:29:4:0:2:15,0:2:10:0:15:14:10:1:15,7:1:4:0:14:2:10:5:13 lfo=3:0 am=0,0,0,0 vol=-2.0   # nota 62 (B 4); b_coro; titulo; croma 0.99 (B 0.98)
 0x03 29 eleccion nivel5=-2.0
 0x03 29 fiel parche=4,0,1:1:47:1:10:5:0:11:9,3:1:10:2:14:11:4:7:14,1:1:4:0:21:4:9:5:10,3:6:29:0:19:5:4:8:15 lfo=6:1 am=0,0,0,0 vol=+2.0 nivel5=-2.0   # nota 35 (B 2); b_coro; titulo

@@ -248,7 +248,7 @@ def duraciones(hs, per, recs):
             e = np.array([np.sqrt(np.mean(m[k:k + w] ** 2)) for k in range(0, len(m) - w + 1, w)])
             if not len(e) or e[:10].max() < top * 0.01:
                 continue
-            pk = int(np.argmax(e if per[s][0] in ("ruido_sostenido", "golpe_grande") else e[:10]))
+            pk = int(np.argmax(e if per[s][0] in ("ruido_sostenido", "plato_suspendido", "golpe_grande") else e[:10]))
             lo = np.nonzero(e[pk:] < e[pk] * 0.1)[0]
             out.setdefault((per[s][0], lab), []).append((lo[0] if len(lo) else len(e) - pk) * 5.0)
     return out
@@ -356,6 +356,10 @@ def coherencia(rom, est, estilo_txt=None):
             if not hs:
                 continue
             ref = max(hs)
+            piso = 0
+            if getattr(ins, "pcm_alto", False):         # (el plato del título: los golpes más suaves que pcm_min,
+                piso = len([a for a in hs if 20 * np.log10(a / ref) < ins.pcm_min])   # debajo del piso de 8 bits)
+                hs = [a for a in hs if 20 * np.log10(a / ref) >= ins.pcm_min]
             caminos = {}
             for a in hs:
                 if ins.kind == "ruido":
@@ -369,6 +373,8 @@ def coherencia(rom, est, estilo_txt=None):
             tipo = kv.get("perc", "?")
             txt = ", ".join(f"{c}: {n}" for c, n in sorted(caminos.items(), key=lambda x: -x[1]))
             mal = len(caminos) > 1 or "nada" in caminos
+            if piso:
+                txt += f" (y {piso} debajo de pcm_min: en el SNES a menos de {-ins.pcm_min:.0f} dB, en 8 bits no suenan)"
             print(f"{song:02X}/{track} {name:24s} muestra {s:2d} ({tipo}): {len(hs)} golpes -> {txt}"
                   + ("   <- FUERA DE LUGAR: el mismo golpe por caminos distintos" if len(caminos) > 1 else "")
                   + ("   <- golpes del SNES sin nada" if "nada" in caminos else ""))

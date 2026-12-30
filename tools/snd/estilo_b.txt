@@ -42,14 +42,16 @@
 #   explosion_grave   PCM (bombo_b) en cada golpe, al nivel del golpe (pcm=: copias cada 4 dB), + FM b_timbal
 #   golpe_grande      PCM (golpe_b) en cada golpe, al nivel del golpe, + el ruido del PSG (velocidad 2) con la
 #                     envolvente
-#   ruido_sostenido   ruido del PSG con la envolvente de la muestra, en la velocidad 1 (3,5 kHz: el brillo del SNES)
+#   plato_suspendido  (el plato grande del título; hasta el 2026-12-30 se lo tomó por un "ruido sostenido") ruido del
+#                     PSG con la envolvente de la muestra, en la velocidad 1 (3,5 kHz). Las variantes plato_* de
+#                     variantes_b.txt lo hacen plato: FM metálico, mixto, la muestra del SNES o uno nuestro en el PCM
 #   ambiente          como en la paleta (no es un golpe)
 # Si un efecto ocupa el canal PCM (le gana siempre a la música), el golpe sigue en su capa FM o de ruido.
 # ---- el título (conjunto $03, pista 5)
 0x03 24 usa=b_catedral f0=100 vol=-3
 0x03 25 usa=b_flauta
 0x03 26 usa=b_flauta
-0x03 28 tipo=ruido ruido=1 vol=2 perc=ruido_sostenido
+0x03 28 tipo=ruido ruido=1 vol=2 perc=plato_suspendido
 0x03 29 usa=b_coro
 0x03 30 usa=b_celesta
 0x03 31 usa=b_coro

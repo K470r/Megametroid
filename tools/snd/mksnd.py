@@ -331,6 +331,20 @@ def make_instr(ram, song, srcn, table, patches=None):
     if ins.kind == "bateria" and "pcm" in kv:
         ins.pcm = kv["pcm"]
         ins.pcm_db = float(kv.get("pcm_db", 0))     # (el PCM más suave: dB que se restan a cada golpe)
+        # el plato del título (docs/55, "El plato del título"): la muestra suena a la altura de cada golpe, como en el
+        # SNES. pcm=snes: la muestra BRR misma, sacada de la RAM del SPC al compilar (va a res/gen, nunca a git);
+        # pcm=NOMBRE pcm_altura=P: una muestra nuestra de bateria.py hecha para la altura P del DSP. Los golpes del
+        # mismo cuadro se mezclan en una sola copia (el canal PCM de la música toca uno a la vez) y cada copia dura lo
+        # que la nota del SNES. pcm_hz: 13300 o 6650; pcm_min: los golpes más suaves que esto (dB del más fuerte) no
+        # suenan en el PCM; pcm_pico: el pico de la copia del golpe más fuerte (de 127), antes de pcm_db (exacto)
+        if kv["pcm"] == "snes" or "pcm_altura" in kv:
+            ins.pcm_alto = True
+            ins.pcm_brr = np.asarray(x, dtype=np.float64) if kv["pcm"] == "snes" else None
+            ins.pcm_altura = int(kv.get("pcm_altura", "0x1000"), 0)
+            ins.pcm_hz = int(kv.get("pcm_hz", 13300))
+            ins.pcm_min = float(kv.get("pcm_min", -60))
+            ins.pcm_pico = float(kv.get("pcm_pico", 120))
+            ins.pcm_forma = float(kv.get("pcm_forma", 0))
     if ins.kind in ("ruido", "bateria"):
         # la percusión es una grabación (un platillo...) que se apaga sola y, sin lazo, el DSP corta la voz al final:
         # su volumen a lo largo de la muestra (RMS cada 64 muestras) y su brillo (centroide del espectro)
@@ -795,6 +809,96 @@ def _scaled(drum, db):
     return np.clip(np.round(x), -127, 127).astype(np.int8).tobytes(), rate
 
 
+def _resample(x, ratio):
+    """x remuestreada: `ratio` muestras de x por cada muestra nueva (ratio < 1: más grave y más larga; por FFT, sin
+    imágenes)"""
+    n = max(1, int(round(len(x) / ratio)))
+    X = np.fft.rfft(x)
+    k = n // 2 + 1
+    Y = np.zeros(k, dtype=complex)
+    m = min(k, len(X))
+    Y[:m] = X[:m]
+    if ratio > 1:                                     # (más aguda: lo que pasa de la mitad nueva se pierde)
+        Y[m - 1:] = 0
+    return np.fft.irfft(Y, n) * (n / len(x))
+
+
+def _a8(y, forma=0.0):
+    """a 8 bits con signo. forma: el error de cada muestra pasa a la siguiente (e[n-1] * forma): el ruido del
+    redondeo baja arriba (cerca de la mitad de la frecuencia de muestreo, donde el plato no tiene nada) y sube abajo,
+    donde lo tapa el plato"""
+    if not forma:
+        return np.clip(np.round(y), -127, 127).astype(np.int8).tobytes()
+    out = np.empty(len(y), dtype=np.int8)
+    e = 0.0
+    for i, v in enumerate(y):
+        w = v + forma * e
+        q = min(127, max(-127, int(round(w))))
+        e = w - q
+        out[i] = q
+    return out.tobytes()
+
+
+def pcm_alto_plan(V, instrs, n, drums, hit, pcm_db_of=None):
+    """pcm_alto (el plato del título): {cuadro: nombre} de los golpes y {nombre: (bytes s8, Hz)} de sus copias. Cada
+    copia es la muestra a la altura de cada golpe de ese cuadro (mezclados), al nivel del golpe (cada 4 dB contra el
+    más fuerte) y del largo de la nota del SNES (hasta el siguiente KON de la voz o el silencio)"""
+    srcn, pitch, kon, env = V["srcn"], V["pitch"], V["kon"], V["env"]
+    plan, bank = {}, {}
+    for sk, ins in instrs.items():
+        if not getattr(ins, "pcm_alto", False):
+            continue
+        if ins.pcm_brr is not None:
+            src, rate0, base = ins.pcm_brr, 32000.0, 4096.0
+        else:
+            b, r = (drums or {})[ins.pcm]
+            src, rate0, base = np.frombuffer(b, dtype=np.int8).astype(np.float64), float(r), float(ins.pcm_altura)
+        fs, vs = np.nonzero(kon[:n] & (srcn[:n] == sk))
+        golpes = {}
+        for f, vo in zip(fs.tolist(), vs.tolist()):
+            a = hit(vo, f)
+            if a <= 1e-4:
+                continue
+            db = 20 * np.log10(a / max(ins.ref, 1e-6))
+            if db < ins.pcm_min:
+                continue
+            nx = np.nonzero(kon[f + 1:n, vo])[0]
+            fin = f + 1 + int(nx[0]) if len(nx) else n
+            q = np.nonzero(env[f + 1:fin, vo] == 0)[0]
+            fin = f + 1 + int(q[0]) if len(q) else fin
+            golpes.setdefault(f, []).append((int(pitch[f, vo]), int(PCM_PASO * round(db / PCM_PASO)), fin - f))
+        cache = {}
+
+        def una(p):
+            if p not in cache:
+                cache[p] = _resample(src, p / base * rate0 / ins.pcm_hz)
+            return cache[p]
+        top = max((np.abs(una(p)).max() for g in golpes.values() for p, lv, _ in g if lv == 0), default=1.0)
+        gain = ins.pcm_pico / max(top, 1e-9) * 10 ** (ins.pcm_db / 20)
+        hits = sorted(golpes)
+
+        def largo(p, d, f):
+            """la nota entera o, si el SNES la corta antes (KOF) y el golpe siguiente no la corta igual (0,25 s
+            después o menos: el canal toca la muestra nueva en lugar de esta), cortada cada 0,1 s: pocas copias"""
+            nat = len(una(p))
+            nxt = [h for h in hits if h > f]
+            gap = (nxt[0] if nxt else n) - (f + d)
+            cut = int(round(d / 6.0)) * 6 / 60.0 * ins.pcm_hz
+            return nat if cut >= nat - 0.1 * ins.pcm_hz or gap <= 15 else int(cut)
+        for f, g in sorted(golpes.items()):
+            g = sorted({(p, lv, largo(p, d, f)) for p, lv, d in g})
+            name = f"{ins.pcm}@" + "+".join(f"{p:x}:{lv}:{L}" for p, lv, L in g)
+            if name not in bank:
+                y = np.zeros(max(L for _, _, L in g))
+                for p, lv, L in g:
+                    y[:L] += una(p)[:L] * 10 ** (lv / 20)
+                fade = min(len(y), int(0.012 * ins.pcm_hz))     # (sin chasquido al cortar la nota)
+                y[len(y) - fade:] *= np.linspace(1, 0, fade)
+                bank[name] = (_a8(y * gain, ins.pcm_forma), ins.pcm_hz)
+            plan[f] = name
+    return plan, bank
+
+
 def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None, stats=None, notes=None):
     """estados del SPC por cuadro -> VGM (YM2612: canales 0-4; PSG: 0-2 tono, 3 ruido). Con `trace` (una lista)
     anota además lo que suena en cada canal y cuadro, para el proyecto de Furnace (mkfur.py):
@@ -896,10 +1000,13 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
             fs, vs = np.nonzero(m)
             ins.ref = max([hit(vo, ff) for ff, vo in zip(fs, vs)] or [1.0])
     pcm_last = -1                                     # (un golpe de batería por cuadro)
-    if drums:                                         # pcm=: una copia de la muestra por nivel que se usa
+    alto_plan, alto_bank = pcm_alto_plan(V, instrs, n, drums, hit)
+    if alto_bank and not drums:                       # (el plato del título: la muestra a la altura de cada golpe)
+        drums = {}
+    if drums is not None and (drums or alto_bank):    # pcm=: una copia de la muestra por nivel que se usa
         drums = dict(drums)
         for ins in instrs.values():
-            if ins.kind == "bateria" and ins.pcm:
+            if ins.kind == "bateria" and ins.pcm and not getattr(ins, "pcm_alto", False):
                 sk = [k for k, x in instrs.items() if x is ins][0]
                 fs, vs = np.nonzero(kon[:n] & (srcn[:n] == sk))
                 for ff, vo in zip(fs, vs):
@@ -908,6 +1015,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                         drums.setdefault(f"{ins.pcm}@{lv}", _scaled(drums[ins.pcm], lv))
         drums = {k: v for k, v in drums.items() if "@" in k or any(
             x.kind == "bateria" and not x.pcm and k in [m for _, m in x.golpes] for x in instrs.values())}
+        drums.update(alto_bank)
         vg.pcm_bank(drums)                            # la batería: las muestras en un bloque y un flujo al DAC
     for f in range(n):
         for voice in range(NV):                       # avance de cada voz en su muestra
@@ -928,7 +1036,9 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                     vchan[voice] = None
                 continue
             if ins.kind == "bateria":                # el golpe: la muestra en el DAC (y su capa de ruido, si tiene)
-                if ins.pcm:                           # (cada golpe, al nivel del SNES)
+                if getattr(ins, "pcm_alto", False):   # (a la altura del golpe; None: más suave que pcm_min)
+                    name = alto_plan.get(f)
+                elif ins.pcm:                         # (cada golpe, al nivel del SNES)
                     lv = pcm_level(hit(voice, f) * 10 ** (ins.pcm_db / 20), ins.ref)
                     name = None if lv is None else f"{ins.pcm}@{lv}"
                 else:
@@ -1084,6 +1194,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
             for c in chans:
                 if owner[c] is not None:
                     stats[owner[c]] = stats.get(owner[c], 0) + 1
+            stats.setdefault("cuadros", []).append({owner[c] for c in chans if owner[c] is not None})
         vg.wait()
     for c in chans:
         if owner[c] is not None:

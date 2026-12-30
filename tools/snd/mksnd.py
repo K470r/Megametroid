@@ -581,6 +581,7 @@ class Vgm:
         self.samples = 0
         self.loop_off = None
         self.loop_samples = 0
+        self.pcm_hits = 0                              # golpes en el DAC (la pista usa el canal PCM 1 del XGM2)
 
     def ym(self, port, reg, val):
         self.d += bytes([0x52 + port, reg & 0xFF, val & 0xFF])
@@ -609,6 +610,7 @@ class Vgm:
             self.d += b"\x92\x00" + rate.to_bytes(4, "little")
             self.pcm_rate = rate
         self.d += b"\x93\x00" + at.to_bytes(4, "little") + b"\x01" + ln.to_bytes(4, "little")
+        self.pcm_hits += 1
 
     def mark_loop(self):
         self.loop_off = len(self.d)
@@ -1389,6 +1391,8 @@ def main():
 
     # ---- música: cada pista convertida (las 1-4 son del motor: van en lo fijo y suenan con cualquier conjunto)
     tracks = {}                                        # (conjunto, pista) -> (tipo 1 XGM2 / 2 PCM, bytes)
+    track_pcm = set()                                  # las pistas XGM2 con golpes en el canal PCM 1 (SndMusic.pcm:
+                                                       # md_snd.c lleva ahí los efectos de la biblioteca 1 a otro canal)
     for song, track, tipo, frames in read_music(HERE / "musica.txt"):
         a, st = run_track(spc, song, track, frames, work / f"ram{song:02X}.bin")
         loop = find_loop(st) if tipo == "xgm2" else None
@@ -1444,6 +1448,8 @@ def main():
         if r.returncode or not xgc.exists():
             raise SystemExit(f"xgm2tool: {r.stdout}\n{r.stderr}")
         tracks[(song, track)] = (1, xgc.read_bytes())
+        if vg.pcm_hits:
+            track_pcm.add((song, track))
         log(f"música {song:#04x}/{track}: {end} cuadros, lazo {loop}, {len(used)} instrumentos, XGM2 "
             f"{len(tracks[(song, track)][1])} bytes")
 
@@ -1524,7 +1530,8 @@ def main():
         out += ["    .balign 4", f"    .global {name}", f"{name}:"]
         for (s, t) in keys:
             k, b = tracks[(s, t)]
-            out.append(f"    .byte {s if t >= 5 else 0}, {t}, {k}, 0\n    .long {pcm_file(b)}, {len(b)}")
+            out.append(f"    .byte {s if t >= 5 else 0}, {t}, {k}, {int((s, t) in track_pcm)}\n"
+                       f"    .long {pcm_file(b)}, {len(b)}")
         out.append("    .byte 0, 0, 0, 0\n    .long 0, 0")
 
     def emit_files(names, section, out):

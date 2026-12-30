@@ -325,6 +325,8 @@ def make_instr(ram, song, srcn, table, patches=None):
     ins.noise_n = int(kv.get("ruido_n", 8))         # ruido=3: el período del cuadrado 3 (reloj/32/N por paso)
     ins.name = kv.get("nombre")
     ins.perc = kv.get("perc")
+    if "peso" in kv:                                # (para quedarse con un canal, por encima de las notas más suaves)
+        ins.peso = float(kv["peso"])
     # nivelN=dB (las variantes de tools/snd/timbres.py): el instrumento más fuerte o más suave solo en la pista N del
     # conjunto, para que la mezcla de esa canción quede como la del SNES (apply_track_level)
     ins.nivel = {int(k[5:]): float(v) for k, v in kv.items() if k.startswith("nivel") and k[5:].isdigit()}
@@ -899,13 +901,14 @@ def pcm_alto_plan(V, instrs, n, drums, hit, pcm_db_of=None):
     return plan, bank
 
 
-def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None, stats=None, notes=None):
+def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None, stats=None, notes=None, oir=None):
     """estados del SPC por cuadro -> VGM (YM2612: canales 0-4; PSG: 0-2 tono, 3 ruido). Con `trace` (una lista)
     anota además lo que suena en cada canal y cuadro, para el proyecto de Furnace (mkfur.py):
     (cuadro, canal, instrumento, Hz, atenuación (pasos del TL o del PSG), paneo, nota nueva, ruido) o
     (cuadro, canal, None, ...) al soltarlo.
     rules: los arreglos de un estilo (tools/snd/arreglos.txt, docs/55 "Estilos"); drums: las muestras de batería del
-    estilo (tools/snd/bateria.py) por nombre. Sin ellos sale lo de hoy, byte a byte."""
+    estilo (tools/snd/bateria.py) por nombre. Sin ellos sale lo de hoy, byte a byte. oir (medir, tools/snd/plato.py):
+    solo suenan esas muestras, pero los canales se reparten como con todas (lo que suena de verdad en la mezcla)."""
     V = voice_arrays(st)
     glob = {}
     if rules:
@@ -974,8 +977,9 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
             a *= senv[min(k, len(senv) - 1)]
         return a
 
-    def rank(voice, f):                               # para quedarse con un canal
-        return amp(voice, f) * meta[voice]["peso"]
+    def rank(voice, f):                               # para quedarse con un canal (peso= del instrumento: el plato FM)
+        ins = instrs.get(int(srcn[f, voice]))
+        return amp(voice, f) * meta[voice]["peso"] * getattr(ins, "peso", 1.0)
 
     def release(c, keep=False):
         kind, i = c
@@ -1043,7 +1047,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                     name = None if lv is None else f"{ins.pcm}@{lv}"
                 else:
                     name = ins.pick(hit(voice, f))
-                if name and drums and pcm_last != f:
+                if name and drums and pcm_last != f and (oir is None or int(srcn[f, voice]) in oir):
                     vg.pcm_play(drums, name)
                     pcm_last = f
                 if not ins.capa:
@@ -1128,6 +1132,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 release(c, keep=cola)
                 continue
             att_db = -20 * np.log10(max(a, 1e-5)) - ins.vol - master
+            if oir is not None and int(srcn[f, voice]) not in oir:
+                att_db = 300.0                        # (medir: callada, con su canal)
             kind, i = c
             hz = (ins.f0 or 0) * pitch[f, voice] / 4096.0 * (2.0 ** ins.oct)
             L, R = abs(volL[f, voice]), abs(volR[f, voice])

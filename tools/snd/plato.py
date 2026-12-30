@@ -83,12 +83,13 @@ class Titulo:
         c = self.c
         instrs = {s: mksnd.make_instr(c.ram, SONG, s, tab, pat) for s in c.used}
         mksnd.apply_track_level(instrs, TRACK)
-        st = c.st[:self.frames] if not solo else T.st_solo(c.st[:self.frames], [SRCN])
+        st = c.st[:self.frames]                      # (solo: los canales se reparten como en la mezcla)
         want = {m for ins in instrs.values() if ins.kind == "bateria" for _, m in ins.golpes} | \
             {ins.pcm for ins in instrs.values() if ins.kind == "bateria" and ins.pcm}
         drums = {k: b for k, b in bateria.kit("b").items() if k in want} or None
         vg = mksnd.convert_track(st, instrs, None, self.frames, mksnd.MIX,
-                                 rules=mksnd.Rules(reglas[(SONG, TRACK)], pat), drums=drums, stats=stats)
+                                 rules=mksnd.Rules(reglas[(SONG, TRACK)], pat), drums=drums, stats=stats,
+                                 oir={SRCN} if solo else None)
         self.pcm_bytes = sum(ln for _, ln, _ in getattr(vg, "pcm_at", {}).values())
         a = T.to_fs(T.render_vgm(vg.bytes(), self.frames / 60.0 + 0.5, pcm=True), T.GEN_RATE)[:self.n]
         return a
@@ -133,6 +134,7 @@ def medir(rom, variantes, secs=None, audio=None):
     s_todo, s_solo = t.snes(), t.snes(solo=True)
     ks_todo, ks_solo = son(s_todo), son(s_solo)
     e_s = env10(s_solo)
+    cr_s = T.croma_rapido(s_todo.mean(1))           # (la armonía de la canción entera: que el plato no la ensucie)
     # los golpes que se miden: uno de cada clase (altura, nivel, largo) y que no lo pise otro
     vistos, elegidos = set(), []
     for g in gs:
@@ -188,15 +190,22 @@ def medir(rom, variantes, secs=None, audio=None):
         ds = [T.distancias(a, b) for a, b in zip(m_snes, m_gen)]
         nota = T.nota100(T.costo(ds, off=off))
         cor = cor_env(e_s, env10(g_solo))
+        cg = T.croma_rapido(g_todo.mean(1))
+        k = min(len(cr_s), len(cg))
+        croma = float(np.nanmean(T.corr_filas(cr_s[:k], cg[:k])))
         # (cuadros en que una voz del SNES que toca otra cosa que el plato tenía canal con B3 y ahora no; 8+: el eco
         # de mentira de los leads)
         sr = t.c.V["srcn"]
+        son_ = ((t.c.V["env"] > 0) | t.c.V["kon"])[:t.frames, :8] & (sr[:t.frames, :8] == SRCN)
+        tot = [f for f in range(len(stats["cuadros"])) if son_[f].any()]
+        ins28 = mksnd.make_instr(t.c.ram, SONG, SRCN, tabla(v)[0], tabla(v)[1])
+        cob = 1.0 if ins28.kind == "bateria" and ins28.pcm and not ins28.capa else sum(bool(set(np.nonzero(son_[f])[0].tolist()) & stats["cuadros"][f]) for f in tot) / max(1, len(tot))
         perd = {}
         for f, (a0, a1) in enumerate(zip(stats0["cuadros"], stats["cuadros"])):
             for vo in a0 - a1:
                 if vo >= 8 or sr[f, vo] != SRCN:
                     perd[vo] = perd.get(vo, 0) + 1
-        f = dict(v=v, mezcla_s=ks_solo - ks_todo, mezcla_g=kg_solo - kg_todo, off=off, nota=nota, cor=cor, pcm=pcm_b,
+        f = dict(v=v, cob=cob, croma=croma, mezcla_s=ks_solo - ks_todo, mezcla_g=kg_solo - kg_todo, off=off, nota=nota, cor=cor, pcm=pcm_b,
                  perd=perd, ds=ds, m_gen=m_gen)
         for key in ("envolvente_db", "duracion_oct", "ataque_ms", "brillo_oct", "espectro_db", "tiempo_db", "mfcc"):
             f[key] = float(np.mean([d[key] for d in ds]))
@@ -222,7 +231,11 @@ def texto(filas, elegidos, gs):
          "# con la sonoridad dentro de la mezcla). env: la envolvente de cada golpe (dB de diferencia media); cor: la del",
          "# plato en toda la canción (cada 10 ms, correlación, 1 igual). brillo: centroide (Hz) y la diferencia en octavas; espectro:",
          "# las bandas mel (dB); tiempo: las bandas en el tiempo (dB). PCM: los bytes de muestras de la pista.",
-         "# voces sin canal: cuadros que cada voz del SNES suena de menos contra B3 (que el plato no le quite un canal)",
+         "# canal: los cuadros en que suena el plato en el SNES y en la Genesis tiene canal (el ruido o un FM: en el PCM",
+         "# siempre, si no lo pisa un efecto). voces sin canal: cuadros que cada voz del SNES que toca otra cosa suena de",
+         "# menos contra B3 (que el plato no le quite un canal a una nota). El plato solo se graba con los canales",
+         "# repartidos como en la mezcla entera (convert_track oir=): lo que se oye de verdad. croma: la armonía de la",
+         "# canción entera contra el SNES (cada 0,1 s, timbres.croma_rapido; 1 igual)",
          "",
          f"{'variante':32s} {'mezcla':>13s} {'nota':>4s} {'env':>5s} {'cor':>5s} {'sube ms':>9s} {'cuerpo ms':>10s} "
          f"{'dura ms':>10s} {'brillo Hz':>15s} {'espectro':>8s} {'tiempo':>6s} {'PCM':>6s}  voces sin canal"]
@@ -232,7 +245,7 @@ def texto(filas, elegidos, gs):
                  f"{f['envolvente_db']:5.1f} {f['cor']:5.2f} {f['at_g']:4.0f}/{f['at_s']:<4.0f} "
                  f"{f['c6_g']:5.0f}/{f['c6_s']:<4.0f} {f['du_g']:5.0f}/{f['du_s']:<4.0f} "
                  f"{f['cent_g']:5.0f}/{f['cent_s']:<4.0f}{f['brillo_oct']:+5.2f} {f['espectro_db']:8.1f} "
-                 f"{f['tiempo_db']:6.1f} {f['pcm']:6d}  {perd}")
+                 f"{f['tiempo_db']:6.1f} {f['pcm']:6d} {100 * f['cob']:4.0f}% {f['croma']:5.3f}  {perd}")
     L += ["", "# sube: ms hasta 3 dB del máximo del golpe; cuerpo: ms a menos de 6 dB del máximo; dura: ms a menos de 20 dB",
           "# (la envolvente cada 50 ms; Genesis/SNES, el promedio de los golpes medidos)",
           "# (la canción entera, Genesis contra el SNES: " +

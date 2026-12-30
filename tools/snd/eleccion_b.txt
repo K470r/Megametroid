@@ -1,9 +1,11 @@
 # MegaMetroid — la variante de cada instrumento del estilo B (tools/snd/timbres.py --elegir; docs/55 "Timbres").
 # Se usa con MM_SND_VARIANTE=eleccion (make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion). Se puede cambiar a mano:
 # CONJ SRCN fiel|media|sega|fiel_croma|media_croma|sega_croma|b_env|b   (b: el parche del estilo B tal cual)
+# el plato del título (03 28, tools/snd/plato.py): b (el ruido del PSG de B3), plato_fm, plato_mixto, plato_snes o plato_pcm
 0x03 24 b_env    # B3 (2026-12-30): el B con otra envolvente (timbres.py --ajustar --croma): nota 73 (B 35), croma de la canción 0.87 (B 0.88); antes b (sus variantes ensuciaban los acordes: croma 0.69-0.72)
 0x03 25 media    # B 41; fiel 76, media 76, sega 67; b_flauta
 0x03 26 media    # B 37; fiel 60, media 60, sega 53; b_flauta
+0x03 28 plato_pcm   # el plato (2026-12-30): un plato suspendido nuestro en el canal PCM 1, a la altura de cada golpe: nota 64 (B3 20), sonoridad en la mezcla -12,9 dB (SNES -12,7); plato_fm 65 pero le quita la voz 5 del acorde; plato_snes 59; plato_mixto 52
 0x03 29 media    # B 2; fiel 35, media 31, sega 28; b_coro
 0x03 30 media    # B 3; fiel 19, media 18, sega 11; b_celesta
 0x03 31 fiel     # B 14; fiel 31, media 25, sega 14; b_coro

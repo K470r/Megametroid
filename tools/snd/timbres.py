@@ -1,0 +1,1343 @@
+#!/usr/bin/env python3
+"""MegaMetroid — el comparador de instrumentos SNES / Genesis y su ajuste (docs/55, "Timbres").
+
+Para cada instrumento (muestra BRR del SNES, CONJ SRCN) de las canciones que se le piden:
+  1. Elige notas que el SNES toca de verdad en esa canción (las de la altura más grave, la del medio y la más aguda, las
+     más cortas y las más largas, las más fuertes y las más suaves) y graba cada una sola:
+       - en el SNES: el N-SPC del decomp con tu ROM (tools/snd/spcrun.c, orden "voces": solo suena esa voz), con su
+         ADSR/GAIN, su altura, su vibrato y su paneo; seca (sin eco) para el timbre y con eco para la cola;
+       - en la Genesis: lo que escribe tools/snd/mksnd.py (convert_track, con el estilo y su LFO y su cola) para esa voz
+         sola, tocado por los chips de Genesis Plus GX (tools/snd/genrender: el YM2612 de MAME y el PSG, como retrorun).
+  2. Mide en cada nota y compara (medidas()): sonoridad (RMS, pico, ponderación K de la BS.1770), envolvente (ataque,
+     caída a -6 dB, sostén, suelta, duración, cola con eco), afinación (YIN, en cents: una octava corrida se ve como
+     1200), espectro (armónicas, brillo = centroide, bandas mel, MFCC y la distancia en el tiempo de las bandas),
+     vibrato y trémolo.
+  3. Da una nota de parecido de 0 a 100 por instrumento y la tabla de peor a mejor.
+  4. --ajustar: busca el parche FM (algoritmo, realimentación, y de cada operador TL AR D1R SL D2R RR MUL DT KS; LFO)
+     que más se parece, con CMA-ES, empezando por el del estilo B y con un peso que conserva su timbre ("carácter
+     Sega"); cada nota queda tan fuerte como con el parche B. Escribe tres variantes por instrumento (fiel, media,
+     sega) en tools/snd/variantes_b.txt y la elección de cada una en tools/snd/eleccion_b.txt; se usan con
+     MM_SND_VARIANTE=fiel|media|sega|eleccion (mksnd.py). El estilo B de siempre no cambia.
+  5. --mezcla / --equilibrar: cuánto suena cada muestra dentro de su canción (sonoridad K de la muestra sola contra la
+     de la canción entera, en el SNES con eco y en la Genesis con los arreglos y la batería PCM) y el nivel de cada
+     instrumento en cada pista (nivelN=dB) para que la mezcla quede como la del SNES, y todas las canciones igual de
+     fuertes contra el SNES. La percusión (aprobada) solo se toca si se aleja más de 2 dB: la nave del modo 7.
+
+Uso:
+  timbres.py sm.smc --medir [--canciones piloto|todas|03/5,24/5] [--variante b|fiel|media|sega|eleccion] [--audio carpeta]
+  timbres.py sm.smc --ajustar [--canciones ...] [--evals N] [--solo CONJ:SRCN,...]
+  timbres.py sm.smc --mezcla [--canciones ...] [--variante ...] [--tabla archivo]
+                                     cuánto suena cada muestra dentro de su canción, SNES contra Genesis
+  timbres.py sm.smc --equilibrar [--variante fiel,media,sega] [--objetivo -3.9]
+                                     los niveles (nivelN=) de cada variante para que la mezcla quede como la del SNES
+  timbres.py sm.smc --elegir [--margen 5]   eleccion_b.txt: la variante de cada instrumento (la de nota más alta;
+                                     si una con más carácter Sega queda a menos del margen, esa; si ninguna le gana
+                                     al B por el margen, b)
+  timbres.py sm.smc --unir otro.txt   de dos corridas del ajuste, la variante de nota más alta de cada una
+  timbres.py sm.smc --entrega carpeta   los audios y las tablas de todas las variantes, con su índice (LEEME.txt)
+Todo lo que graba va a work/snd/timbres/ y a la carpeta de audio (out/entrega/instrumentos): son grabaciones del juego,
+no van a git. A git van esta herramienta y los parches FM (son nuestros)."""
+import copy
+import ctypes
+import os
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")                     # (los procesos de la búsqueda van en paralelo, uno por núcleo)
+import numpy as np                                     # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import mksnd                                           # noqa: E402
+
+WORK = ROOT / "work" / "snd" / "timbres"
+FS = mksnd.RATE_IN                                     # 32 040 Hz: el análisis va a la frecuencia del SNES
+GEN_RATE = 44100
+PILOTO = [(0x03, 5), (0x36, 5), (0x2D, 5), (0x2D, 6), (0x24, 5), (0x24, 7), (0x2D, 7), (0x2D, 8)]
+NOMBRES = {(0x03, 5): "titulo", (0x36, 5): "prologo", (0x2D, 5): "ceres_vuelo", (0x2D, 6): "ceres_sala",
+           (0x24, 5): "ceres_ridley", (0x24, 7): "ceres_huida", (0x2D, 7): "ceres_explosion_viaje",
+           (0x2D, 8): "ceres_explosion_samus"}
+NOTAS_POR_INSTR = 6
+TAIL_S = 0.8                                           # lo que se graba después de que la nota termina (la cola)
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ------------------------------------------------------------------------------------------------ la Genesis
+_GR = None
+
+
+def genrender():
+    """los chips de Genesis Plus GX (tools/snd/genrender/genrender.c + third_party/gpgx/core/sound) por ctypes"""
+    global _GR
+    if _GR is not None:
+        return _GR
+    WORK.mkdir(parents=True, exist_ok=True)
+    so = WORK / "genrender.so"
+    g = ROOT / "third_party" / "gpgx" / "core" / "sound"
+    src = [HERE / "genrender" / "genrender.c", g / "ym2612.c", g / "ym3438.c", g / "psg.c", g / "blip_buf.c"]
+    if not so.exists() or so.stat().st_mtime < max(s.stat().st_mtime for s in src + [HERE / "genrender" / "shared.h"]):
+        subprocess.run(["gcc", "-O2", "-fPIC", "-shared", "-w", "-DLSB_FIRST", "-DHAVE_YM3438_CORE",
+                        "-I" + str(HERE / "genrender"), "-I" + str(g), "-o", str(so)] + [str(s) for s in src] + ["-lm"],
+                       check=True)
+    lib = ctypes.CDLL(str(so))
+    lib.gr_render.restype = ctypes.c_int
+    lib.gr_render.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_short), ctypes.c_int, ctypes.c_int]
+    _GR = lib
+    return lib
+
+
+def render_vgm(vgm, secs, core=0, pcm=False):
+    """el VGM tocado por el YM2612 (MAME, como retrorun; core=1 el Nuked) y el PSG (y con pcm=True la batería PCM al
+    DAC): estéreo float a 44 100 Hz"""
+    lib = genrender()
+    lib.gr_render_pcm(1 if pcm else 0)
+    n = int(secs * GEN_RATE) + GEN_RATE
+    buf = (ctypes.c_short * (2 * n))()
+    got = lib.gr_render(bytes(vgm), len(vgm), buf, n, core)
+    if got < 0:
+        raise SystemExit("genrender: VGM que no entiende")
+    return np.frombuffer(buf, dtype=np.int16, count=2 * got).reshape(-1, 2).astype(np.float64)
+
+
+def to_fs(x, rin):
+    """a 32 040 Hz (44 100 -> 32 040 = 735 -> 534: los dos son 60 cuadros por segundo)"""
+    from scipy.signal import resample_poly
+    if rin == FS:
+        return x
+    return resample_poly(x, 534, 735, axis=0)
+
+
+# ------------------------------------------------------------------------------------------------ las canciones
+class Cancion:
+    """una pista del SPC: sus estados por cuadro, sus instrumentos (hoy, el estilo, una variante) y sus notas"""
+
+    def __init__(self, rom, song, track, spc=None):
+        self.rom, self.song, self.track = rom, song, track
+        self.work = WORK / "spc"
+        self.spc = spc or mksnd.Spc(rom, self.work)
+        _, st = mksnd.run_track(self.spc, song, track, mksnd.MAX_FRAMES, self.work / f"ram{song:02X}.bin")
+        self.loop = mksnd.find_loop(st)
+        play = np.nonzero(st[:, 98])[0]
+        self.end = self.loop[1] if self.loop else (int(play[-1]) + 2 if len(play) and play[-1] < len(st) - 2
+                                                   else len(st))
+        self.st = st
+        self.ram = (self.work / f"ram{song:02X}.bin").read_bytes()
+        self.V = mksnd.voice_arrays(st[:self.end])
+        self.used = sorted(set(self.V["srcn"][self.V["kon"]].tolist()))
+
+    def nombre(self):
+        return NOMBRES.get((self.song, self.track), f"{self.song:02X}_{self.track}")
+
+    def notas(self, srcn):
+        """cada nota de esa muestra: (voz, cuadro del KON, cuadro de la suelta (KOF) o None, cuadro en que termina
+        (el siguiente KON de la voz o el silencio), altura del DSP, fuerza (envmax * volumen))"""
+        V, n = self.V, self.end
+        out = []
+        for vo in range(8):
+            ks = np.nonzero(V["kon"][:n, vo])[0]
+            for i, f in enumerate(ks):
+                if V["srcn"][f, vo] != srcn:
+                    continue
+                nxt = int(ks[i + 1]) if i + 1 < len(ks) else n
+                e = V["env"][f:nxt, vo]
+                quiet = np.nonzero(e[1:] == 0)[0]
+                fin = f + 1 + int(quiet[0]) if len(quiet) else nxt
+                kof = np.nonzero(V["kof"][f + 1:fin + 1, vo])[0]
+                rel = f + 1 + int(kof[0]) if len(kof) else None
+                vel = V["envmax"][f, vo] / 2047.0 * max(abs(V["volL"][f, vo]), abs(V["volR"][f, vo])) / 127.0
+                if vel <= 1e-4 or V["noise"][f, vo]:
+                    continue
+                out.append(dict(voz=vo, on=int(f), rel=rel, fin=int(fin), sig=int(nxt), pitch=int(V["pitch"][f, vo]),
+                                vel=float(vel), natural=fin < nxt))
+        return out
+
+
+def elegir(notas, k=NOTAS_POR_INSTR):
+    """notas representativas: la más grave, la más aguda, la del medio, la más larga, la más corta, la más fuerte y
+    la más suave (sin repetir), prefiriendo las que terminan solas (no las corta la nota siguiente)"""
+    if not notas:
+        return []
+    top = max(x["vel"] for x in notas)
+    ok = [x for x in notas if x["fin"] - x["on"] >= 3 and x["vel"] >= top * 0.12] or notas   # (sin las de un fundido)
+    nat = [x for x in ok if x["natural"]]
+    pool = nat if len(nat) >= min(k, len(ok)) else ok
+
+    def dur(x):
+        return x["fin"] - x["on"]
+    cands = [min(pool, key=lambda x: x["pitch"]), max(pool, key=lambda x: x["pitch"]),
+             sorted(pool, key=lambda x: x["pitch"])[len(pool) // 2], max(pool, key=dur), min(pool, key=dur),
+             max(pool, key=lambda x: x["vel"]), sorted(pool, key=lambda x: x["vel"])[len(pool) // 8]]
+    out, seen = [], set()
+    for x in cands:
+        key = (x["voz"], x["on"])
+        if key not in seen:
+            seen.add(key)
+            out.append(x)
+    i = 0
+    while len(out) < k and i < len(pool):              # (si hay pocas distintas, las primeras de la canción)
+        x = pool[(i * 7919) % len(pool)]
+        if (x["voz"], x["on"]) not in seen:
+            seen.add((x["voz"], x["on"]))
+            out.append(x)
+        i += 1
+    return sorted(out[:k], key=lambda x: x["on"])
+
+
+def ventana(nota):
+    """los cuadros que se graban de una nota: desde el KON hasta que termina, más la cola"""
+    largo = min(nota["sig"], nota["fin"] + 2) - nota["on"]
+    largo = max(4, min(largo, 6 * 60))
+    return largo, int(TAIL_S * 60)
+
+
+def snes_nota(c, nota, eco):
+    """la nota sola en el SNES: el N-SPC toca la canción con todas las voces calladas salvo esa, desde su KON hasta
+    el siguiente KON de la voz; devuelve estéreo float a 32 040 Hz desde el cuadro del KON"""
+    largo, cola = ventana(nota)
+    f0 = nota["on"] + 2                                 # (run_track: el estado 0 es el cuadro 2 de spcrun)
+    s = [f"voces 0\n", "f 1\n", f"up {c.song}\n", "f 2\n", f"p 0 {c.track}\n"]
+    if not eco:
+        s.insert(0, "noecho\n")
+    s += [f"f {f0}\n", f"voces {1 << nota['voz']}\n", f"f {nota['on'] + largo + 2}\n", "voces 0\n",
+          f"f {nota['on'] + largo + cola + 2}\n"]
+    a, _, _ = c.spc.run("".join(s))
+    return a[f0 * 534:]
+
+
+def estado_nota(c, nota):
+    """los estados del SPC de esa nota sola (las otras voces calladas), desde su KON: lo que lee convert_track"""
+    largo, cola = ventana(nota)
+    st = c.st[nota["on"]:nota["on"] + largo + cola].copy()
+    if len(st) < largo + cola:
+        st = np.concatenate([st, np.zeros((largo + cola - len(st), st.shape[1]), st.dtype)])
+    v = st[:, :96].reshape(-1, 8, 12)
+    for vo in range(8):
+        if vo != nota["voz"]:
+            v[:, vo, 5:11] = 0
+    v[largo:, nota["voz"], 5:11] = 0                    # (después de la nota: la voz se suelta)
+    v[1:, nota["voz"], 9] = 0                           # (un solo KON: el de la nota)
+    st[:, :96] = v.reshape(-1, 96)
+    return st
+
+
+def gen_nota(c, nota, ins, reglas=None, patches=None, core=0):
+    """la nota sola en la Genesis: convert_track con ese instrumento (y el LFO y la cola del estilo), en los chips de
+    Genesis Plus GX; estéreo float a 32 040 Hz desde el cuadro del KON"""
+    st = estado_nota(c, nota)
+    s = int(st[0, nota["voz"] * 12])
+    instrs = {s: copy.copy(ins)}
+    rules = None
+    if reglas is not None:
+        lines = [r for r in reglas if r[0] in ("lfo", "cola")] or [("estilo", {})]
+        rules = mksnd.Rules(lines, patches or {})
+    vg = mksnd.convert_track(st, instrs, None, len(st), mksnd.MIX, rules=rules)
+    a = render_vgm(vg.bytes(), len(st) / 60.0 + 0.1, core)
+    return to_fs(a, GEN_RATE)
+
+
+# ------------------------------------------------------------------------------------------------ las medidas
+def _kweight(x, fs):
+    """la ponderación K de la BS.1770 (un estante de +4 dB arriba de 1,7 kHz y un pasaaltos de 38 Hz)"""
+    from scipy.signal import lfilter
+    f0, G, Q = 1681.974450955533, 3.999843853973347, 0.7071752369554196
+    K = np.tan(np.pi * f0 / fs)
+    Vh, Vb = 10 ** (G / 20), (10 ** (G / 20)) ** 0.4996667741545416
+    a0 = 1 + K / Q + K * K
+    b = [(Vh + Vb * K / Q + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0]
+    a = [1, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0]
+    y = lfilter(b, a, x)
+    f0, Q = 38.13547087602444, 0.5003270373238773
+    K = np.tan(np.pi * f0 / fs)
+    a0 = 1 + K / Q + K * K
+    return lfilter([1, -2, 1], [1, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0], y)
+
+
+_MEL = {}
+
+
+def _melbank(nfft, fs, n=40, lo=40.0, hi=12000.0):
+    key = (nfft, fs, n)
+    if key not in _MEL:
+        def mel(f):
+            return 2595 * np.log10(1 + f / 700.0)
+
+        def imel(m):
+            return 700 * (10 ** (m / 2595.0) - 1)
+        pts = imel(np.linspace(mel(lo), mel(hi), n + 2))
+        fr = np.fft.rfftfreq(nfft, 1 / fs)
+        W = np.zeros((n, len(fr)))
+        for i in range(n):
+            a, b, cc = pts[i], pts[i + 1], pts[i + 2]
+            W[i] = np.clip(np.minimum((fr - a) / (b - a), (cc - fr) / (cc - b)), 0, None)
+        _MEL[key] = W
+    return _MEL[key]
+
+
+def _yin(x, fs, fmin, fmax):
+    """la altura de un tramo (YIN: diferencia normalizada acumulada); (Hz, aperiodicidad)"""
+    tmax = min(int(fs / fmin) + 2, len(x) // 2)
+    tmin = max(2, int(fs / fmax))
+    if tmax <= tmin + 2:
+        return None, 1.0
+    w = len(x) - tmax
+    if w < 64:
+        return None, 1.0
+    x0 = x[:w + tmax]
+    e = np.cumsum(np.concatenate([[0.0], x0 ** 2]))
+    f = np.fft.rfft(x0, 2 * len(x0))
+    seg = np.fft.rfft(x0[:w], 2 * len(x0))
+    corr = np.fft.irfft(f * np.conj(seg))[:tmax]
+    d = e[w] + (e[np.arange(tmax) + w] - e[np.arange(tmax)]) - 2 * corr
+    d[0] = 0
+    cm = d[1:] * np.arange(1, tmax) / np.maximum(np.cumsum(d[1:]), 1e-12)
+    cm = np.concatenate([[1.0], cm])
+    below = np.nonzero(cm[tmin:] < 0.2)[0]
+    if len(below):
+        t = tmin + below[0]
+        while t + 1 < tmax and cm[t + 1] < cm[t]:
+            t += 1
+    else:
+        t = tmin + int(np.argmin(cm[tmin:]))
+    ap = float(cm[t])
+    if 0 < t < tmax - 1:
+        a, b, cc = cm[t - 1], cm[t], cm[t + 1]
+        den = a - 2 * b + cc
+        t = t + (0.5 * (a - cc) / den if den else 0)
+    return fs / t, ap
+
+
+def medidas(x, hz, rel_s=None, fs=FS, rapido=False):
+    """las medidas de una nota (x estéreo a fs, desde el KON). hz: la altura que pide el SNES; rel_s: cuándo se suelta
+    la nota (segundos desde el KON) o None"""
+    m = x.mean(1) if x.ndim == 2 else x
+    n = len(m)
+    hop = 160                                           # 5 ms
+    nf = max(1, n // hop)
+    e = np.array([np.mean(m[i * hop:(i + 1) * hop] ** 2) for i in range(nf)]) + 1e-12
+    edb = 10 * np.log10(e)
+    pk = float(edb.max())
+    act = edb > pk - 45
+    r = {"pico_db": 20 * np.log10(np.abs(m).max() + 1e-9), "env_db": edb, "pk_env": pk}
+    k = _kweight(m, fs)
+    ka = np.repeat(act, hop)[:n]
+    if len(ka) < n:
+        ka = np.concatenate([ka, np.zeros(n - len(ka), bool)])
+    r["rms_db"] = 10 * np.log10(np.mean(m[ka] ** 2) + 1e-12) if ka.any() else -120.0
+    r["sonoridad"] = 10 * np.log10(np.mean(k[ka] ** 2) + 1e-12) if ka.any() else -120.0
+    r["energia"] = 10 * np.log10(np.sum(k ** 2) / fs + 1e-12)
+    # la envolvente
+    ipk = int(np.argmax(edb))
+    a20 = np.nonzero(edb > pk - 20)[0]
+    a3 = np.nonzero(edb > pk - 3)[0]
+    r["ataque_ms"] = (a3[0] - a20[0]) * 5.0 if len(a20) and len(a3) else 0.0   # (de -20 dB a -3 dB del pico)
+    after = edb[ipk:]
+    d6 = np.nonzero(after < pk - 6)[0]
+    r["caida6_ms"] = d6[0] * 5.0 if len(d6) else len(after) * 5.0
+    last = np.nonzero(edb > pk - 30)[0]
+    r["duracion_ms"] = (last[-1] + 1) * 5.0 if len(last) else 0.0
+    last45 = np.nonzero(edb > pk - 45)[0]
+    r["cola_ms"] = (last45[-1] + 1) * 5.0 if len(last45) else 0.0
+    rf = int(rel_s * 1000 / 5) if rel_s else None
+    if rf and ipk + 10 < rf - 4 <= nf:
+        r["sosten_db"] = float(np.median(edb[ipk + 10:rf - 4]) - pk)
+    else:
+        r["sosten_db"] = float("nan")
+    if rf and rf < nf:
+        lv = edb[max(0, rf - 2)]
+        fall = np.nonzero(edb[rf:] < lv - 30)[0]
+        r["suelta_ms"] = fall[0] * 5.0 if len(fall) else (nf - rf) * 5.0
+    else:
+        r["suelta_ms"] = float("nan")
+    # el espectro: bandas mel cada 10 ms (ventana de 1024), el promedio pesado por la energía, el centroide
+    nfft, h2 = 1024, 320
+    pad = np.concatenate([m, np.zeros(nfft)])
+    idx = np.arange(0, max(1, n - nfft // 2), h2)
+    win = np.hanning(nfft)
+    frames = np.stack([pad[i:i + nfft] * win for i in idx])
+    P = np.abs(np.fft.rfft(frames, axis=1)) ** 2 + 1e-9
+    W = _melbank(nfft, fs)
+    mel = 10 * np.log10(P @ W.T + 1e-9)
+    fe = P.sum(1)
+    fdb = 10 * np.log10(fe)
+    fact = fdb > fdb.max() - 40
+    wts = fe * fact
+    fr = np.fft.rfftfreq(nfft, 1 / fs)
+    ltas = (P * wts[:, None]).sum(0) / max(wts.sum(), 1e-12)
+    r["ltas_db"] = 10 * np.log10(ltas + 1e-12)
+    r["mel_db"] = 10 * np.log10((ltas @ W.T) + 1e-12)
+    r["mel_t"] = mel
+    r["mel_act"] = fact
+    # (el brillo y los MFCC solo con lo que está a menos de 30 dB del máximo: el YM2612 tiene un piso de ruido de su
+    # convertidor de 9 bits a -35/-45 dB que ningún parche cambia, y el SNES el de su interpolación)
+    cf = (W * fr).sum(1) / np.maximum(W.sum(1), 1e-12)
+    melv = r["mel_db"] - r["mel_db"].max()
+    pw = np.where(melv > -30, 10 ** (melv / 10), 0.0)
+    r["centroide"] = float((pw * cf).sum() / max(pw.sum(), 1e-12))
+    melv = np.maximum(melv, -30)
+    from scipy.fft import dct
+    r["mfcc"] = dct(melv, type=2, norm="ortho")[1:13]
+    # las armónicas (a la altura que pide el SNES) en el espectro promedio de alta resolución
+    r["armonicas"] = None
+    if hz and hz > 20:
+        N = 1 << int(np.ceil(np.log2(max(4096, min(n, 1 << 16)))))
+        seg = m[:N] if n >= N else np.concatenate([m, np.zeros(N - n)])
+        sp = np.abs(np.fft.rfft(seg * np.hanning(N))) ** 2
+        frq = np.fft.rfftfreq(N, 1 / fs)
+        hs = []
+        for kk in range(1, 13):
+            f = kk * hz
+            if f > fs / 2 - 500:
+                hs.append(-60.0)
+                continue
+            sel = (frq > f * 0.97) & (frq < f * 1.03)
+            hs.append(10 * np.log10(sp[sel].max() + 1e-12) if sel.any() else -60.0)
+        hs = np.array(hs)
+        r["armonicas"] = np.maximum(hs - hs.max(), -50)
+    # la altura y el vibrato: YIN cada 10 ms en lo que suena, ventanas de 60 ms (o más para las notas graves)
+    r["f0"], r["vib_cents"], r["vib_hz"], r["trem_db"] = None, 0.0, 0.0, 0.0
+    if hz and hz > 20:
+        wl = int(max(0.06, 3.0 / hz) * fs)
+        fts, aps, ts = [], [], []
+        for i in range(ipk, nf, 6 if rapido else 1):   # (rápido: cada 30 ms, sin vibrato: para la búsqueda)
+            if not act[i] or edb[i] < pk - 25:
+                continue
+            a = i * hop
+            if a + wl > n:
+                break
+            f, ap = _yin(m[a:a + wl], fs, hz / 2.3, min(hz * 2.3, fs / 4))
+            if f:
+                fts.append(f)
+                aps.append(ap)
+                ts.append(i)
+        fts, aps = np.array(fts), np.array(aps)
+        good = aps < 0.35
+        if good.sum() >= 3:
+            ff = fts[good]
+            r["f0"] = float(np.median(ff))
+            cents = 1200 * np.log2(ff / r["f0"])
+            cents = cents[np.abs(cents) < 300]
+            if len(cents) >= 80 and not rapido:                         # (el vibrato: la onda de 3 a 9 Hz de la altura, 0,4 s o más)
+                c0 = cents - np.polyval(np.polyfit(np.arange(len(cents)), cents, 1), np.arange(len(cents)))
+                win = np.hanning(len(c0))
+                sp = np.abs(np.fft.rfft(c0 * win)) * 2 / win.sum()
+                fq = np.fft.rfftfreq(len(c0), 0.005)
+                sel = (fq >= 3) & (fq <= 9)
+                if sel.any():
+                    j = int(np.argmax(sp[sel]))
+                    r["vib_cents"] = float(sp[sel][j])
+                    r["vib_hz"] = float(fq[sel][j])
+    # el trémolo: lo que el volumen sube y baja en el sostén (dB, sin la tendencia)
+    if rf and ipk + 30 < rf:
+        sus = edb[ipk + 10:rf]
+        t = np.arange(len(sus))
+        if len(sus) > 10:
+            p = np.polyfit(t, sus, 1)
+            r["trem_db"] = float(np.std(sus - np.polyval(p, t)) * np.sqrt(2))
+    return r
+
+
+def alinear(a, b):
+    """el corrimiento de b (en bloques de 5 ms, ±8) que mejor sigue la envolvente de a"""
+    ea, eb = np.maximum(a["env_db"] - a["pk_env"], -50), np.maximum(b["env_db"] - b["pk_env"], -50)
+    best, bs = 0, None
+    for s in range(-8, 9):
+        x = ea[max(0, s):]
+        y = eb[max(0, -s):]
+        k = min(len(x), len(y), 200)
+        if k < 4:
+            continue
+        d = np.mean(np.abs(x[:k] - y[:k]))
+        if bs is None or d < bs:
+            best, bs = s, d
+    return best
+
+
+def distancias(a0, b, w=None):
+    """lo que separa la nota b (Genesis) de la a0 (SNES seca: el timbre); la envolvente, la duración y la cola contra
+    w (el SNES con su eco: lo que se oye; la cola de la Genesis hace de eco), o contra a0 si no hay w"""
+    d = {}
+    a = w if w is not None else a0
+    s = alinear(a, b)
+    ea = np.maximum(a["env_db"] - a["pk_env"], -50)
+    eb = np.maximum(b["env_db"] - b["pk_env"], -50)
+    ea, eb = ea[max(0, s):], eb[max(0, -s):]
+    k = max(len(ea), len(eb))
+    ea = np.concatenate([ea, np.full(k - len(ea), -50.0)])
+    eb = np.concatenate([eb, np.full(k - len(eb), -50.0)])
+    use = (ea > -45) | (eb > -45)
+    d["envolvente_db"] = float(np.mean(np.abs(ea[use] - eb[use]))) if use.any() else 0.0
+    d["sonoridad_db"] = b["sonoridad"] - a0["sonoridad"]
+    d["energia_db"] = b["energia"] - a0["energia"]
+    d["pico_db"] = b["pico_db"] - a0["pico_db"]
+    d["ataque_ms"] = b["ataque_ms"] - a["ataque_ms"]
+    d["duracion_oct"] = float(np.log2(max(b["duracion_ms"], 5) / max(a["duracion_ms"], 5)))
+    d["cola_oct"] = float(np.log2(max(b["cola_ms"], 5) / max(a["cola_ms"], 5)))
+    a = a0
+    # el espectro (bandas mel, cada uno contra su máximo, con piso de -30 dB)
+    ma, mb = np.maximum(a["mel_db"] - a["mel_db"].max(), -30), np.maximum(b["mel_db"] - b["mel_db"].max(), -30)
+    sel = (ma > -30) | (mb > -30)
+    d["espectro_db"] = float(np.sqrt(np.mean((ma[sel] - mb[sel]) ** 2))) if sel.any() else 0.0
+    d["brillo_oct"] = float(np.log2(max(b["centroide"], 1) / max(a["centroide"], 1)))
+    d["mfcc"] = float(np.linalg.norm(a["mfcc"] - b["mfcc"]) / np.sqrt(len(a["mfcc"])))
+    # las bandas en el tiempo (cada 10 ms, cada una contra su pico; la Genesis alineada)
+    s10 = int(round(s / 2))
+    A, B = a["mel_t"], b["mel_t"]
+    A, B = A[max(0, s10):], B[max(0, -s10):]
+    k = min(len(A), len(B))
+    if k:
+        A = np.maximum(A[:k] - A.max(), -40)
+        B = np.maximum(B[:k] - B.max(), -40)
+        u = (A.max(1) > -30) | (B.max(1) > -30)
+        d["tiempo_db"] = float(np.mean(np.sqrt(np.mean((A[u] - B[u]) ** 2, axis=1)))) if u.any() else 0.0
+    else:
+        d["tiempo_db"] = 0.0
+    if a["armonicas"] is not None and b["armonicas"] is not None:
+        d["armonicas_db"] = float(np.sqrt(np.mean((np.maximum(a["armonicas"][:8], -40) -
+                                                    np.maximum(b["armonicas"][:8], -40)) ** 2)))
+    else:
+        d["armonicas_db"] = 0.0
+    if a["f0"] and b["f0"]:
+        c = 1200 * np.log2(b["f0"] / a["f0"])
+        d["afinacion_cents"] = float(c)
+    else:
+        d["afinacion_cents"] = 0.0
+    d["vibrato_cents"] = b["vib_cents"] - a["vib_cents"]
+    d["tremolo_db"] = b["trem_db"] - a["trem_db"]
+    return d
+
+
+# cuánto pesa cada diferencia (la unidad: lo que "se nota claro") y si es timbre (lo que el carácter Sega puede
+# cambiar a propósito) o un defecto (volumen, altura, envolvente, duración: siempre como el SNES)
+PESOS = {
+    "envolvente_db": (6.0, 1.0, "defecto"),
+    "duracion_oct": (0.5, 0.8, "defecto"),
+    "cola_oct": (1.0, 0.3, "defecto"),
+    "afinacion_cents": (25.0, 1.5, "defecto"),
+    "vibrato_cents": (15.0, 0.3, "defecto"),
+    "tremolo_db": (3.0, 0.2, "defecto"),
+    "espectro_db": (6.0, 1.0, "timbre"),
+    "tiempo_db": (8.0, 0.8, "timbre"),
+    "brillo_oct": (0.5, 0.8, "timbre"),
+    "mfcc": (4.0, 0.5, "timbre"),
+    "armonicas_db": (10.0, 0.5, "timbre"),
+}
+PESO_SONORIDAD = (3.0, 1.0)                            # la sonoridad contra la de la mezcla (ver equilibrio)
+
+
+def costo(dists, lam=0.0, dists_b=None, off=0.0):
+    """la distancia total de un instrumento (promedio de sus notas). lam: cuánto del timbre se mide contra el del
+    estilo B en vez del SNES (0 fiel, 1 todo B); off: la sonoridad que se espera (la diferencia de la mezcla)"""
+    tot = 0.0
+    for i, d in enumerate(dists):
+        t = 0.0
+        for k, (u, w, kind) in PESOS.items():
+            v = abs(d.get(k, 0.0))
+            if k == "afinacion_cents" and v > 600:
+                v = 600 + (v - 600) * 0.2           # (una octava: muy mal, pero no infinito)
+            x = (v / u) ** 2
+            if kind == "timbre" and dists_b is not None and lam > 0:
+                vb = abs(dists_b[i].get(k, 0.0))
+                x = (1 - lam) * x + lam * (vb / u) ** 2
+            t += w * min(x, 9.0)
+        if off is not None:
+            u, w = PESO_SONORIDAD
+            t += w * min(((d["sonoridad_db"] - off) / u) ** 2, 9.0)
+        tot += t
+    return tot / max(1, len(dists))
+
+
+def nota100(c):
+    """de la distancia a la nota de 0 a 100 (100 igual; 50 cuando la suma pesada de las diferencias, cada una en
+    unidades de "se nota claro" y al cuadrado, es 6: por ejemplo, seis cosas que se notan apenas)"""
+    return float(100.0 * np.exp(-c * np.log(2) / 6.0))
+
+
+# ------------------------------------------------------------------------------------------------ los instrumentos
+def tablas(estilo="b", variante="b"):
+    """(tabla, parches, reglas) de un estilo con una variante (como mksnd.py)"""
+    table = mksnd.read_instr_table(HERE / "instrumentos.txt")
+    if not estilo:
+        return table, None, {}
+    tab, pat = mksnd.read_style(estilo)
+    st = dict(table)
+    st.update(tab)
+    if variante and variante != "b":
+        st = mksnd.apply_variant(st, estilo, variante)
+    return st, pat, mksnd.read_rules(estilo)
+
+
+def instrumento(c, srcn, tab, pat):
+    return mksnd.make_instr(c.ram, c.song, srcn, tab, pat)
+
+
+def melodico(ins):
+    """los instrumentos que se comparan y se ajustan: FM y PSG con altura. La percusión (tipo=bateria, ruido) no: ya
+    está aprobada golpe por golpe (docs/55, "La percusión del estilo B, segunda vuelta")"""
+    return ins.kind in ("fm", "psg")
+
+
+def hz_de(ins, pitch):
+    return (ins.f0 or 0) * pitch / 4096.0 * 2.0 ** ins.oct
+
+
+# ------------------------------------------------------------------------------------------------ medir
+class Caso:
+    """un instrumento en una canción: sus notas, las del SNES grabadas y medidas"""
+
+    def __init__(self, c, srcn, tab, pat, reglas):
+        self.c, self.srcn = c, srcn
+        self.ins = instrumento(c, srcn, tab, pat)
+        self.reglas = reglas.get((c.song, c.track))
+        self.pat = pat
+        self.notas = elegir(c.notas(srcn))
+        self.snes, self.snes_eco, self.m_snes, self.m_eco = [], [], [], []
+        for nt in self.notas:
+            a = snes_nota(c, nt, eco=False)
+            w = snes_nota(c, nt, eco=True)
+            self.snes.append(a)
+            self.snes_eco.append(w)
+            rel = (nt["rel"] - nt["on"]) / 60.0 if nt["rel"] else None
+            self.m_snes.append(medidas(a, hz_de(self.ins, nt["pitch"]), rel))
+            self.m_eco.append(medidas(w, None, rel))
+
+    def genesis(self, ins=None, core=0):
+        ins = ins or self.ins
+        out = []
+        for nt in self.notas:
+            out.append(gen_nota(self.c, nt, ins, self.reglas, self.pat, core))
+        return out
+
+    def medir(self, audios, ins=None, rapido=False):
+        ins = ins or self.ins
+        ms = []
+        for nt, a in zip(self.notas, audios):
+            rel = (nt["rel"] - nt["on"]) / 60.0 if nt["rel"] else None
+            ms.append(medidas(a, hz_de(ins, nt["pitch"]), rel, rapido=rapido))
+        return ms
+
+
+def resumen(m_snes, m_gen, m_eco=None):
+    """las diferencias de un instrumento: el promedio de sus notas (la afinación y la sonoridad, la mediana)"""
+    ds = [distancias(a, b, w) for a, b, w in zip(m_snes, m_gen, m_eco or [None] * len(m_snes))]
+    out = {}
+    for k in ds[0]:
+        v = np.array([d[k] for d in ds])
+        out[k] = float(np.median(v)) if k in ("afinacion_cents", "sonoridad_db", "energia_db", "pico_db") else \
+            float(np.mean(np.abs(v)) * np.sign(np.mean(v)) if np.mean(v) else 0.0)
+    return ds, out
+
+
+def guardar_audio(path, x, r=FS):
+    y = np.clip(np.round(x), -32767, 32767).astype("<i2")
+    wv = path.with_suffix(".wav")
+    with wave.open(str(wv), "wb") as w:
+        w.setnchannels(2 if y.ndim == 2 else 1)
+        w.setsampwidth(2)
+        w.setframerate(r)
+        w.writeframes(y.tobytes())
+    mp3 = path.with_suffix(".mp3")
+    if subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wv), "-b:a", "192k", str(mp3)]).returncode == 0:
+        wv.unlink()
+        return mp3
+    return wv
+
+
+def audios_instrumento(carpeta, nombre, snes, gens, ganancia_gen):
+    """las notas del SNES y de la Genesis seguidas (SNES, Genesis, SNES, Genesis...) y a la vez (SNES a la izquierda,
+    Genesis a la derecha). ganancia_gen: lo que la mezcla de la Genesis suena de más contra el SNES (se le quita, así
+    la diferencia que queda es la del instrumento)"""
+    sil = np.zeros((int(0.25 * FS), 2))
+    seq, lr = [], []
+    g = 10 ** (-ganancia_gen / 20)
+    for a, b in zip(snes, gens):
+        b = b * g
+        k = max(len(a), len(b))
+        a2 = np.concatenate([a, np.zeros((k - len(a), 2))])
+        b2 = np.concatenate([b, np.zeros((k - len(b), 2))])
+        seq += [a2, sil, b2, sil, sil]
+        lr += [np.stack([a2.mean(1), b2.mean(1)], 1), sil]
+    top = max(np.abs(np.concatenate(seq)).max(), 1.0)
+    k = 0.9 * 32767 / top if top > 32767 * 0.9 else 1.0
+    f1 = guardar_audio(carpeta / f"{nombre}_1_snes_luego_genesis", np.concatenate(seq) * k)
+    f2 = guardar_audio(carpeta / f"{nombre}_2_snes_izq_genesis_der", np.concatenate(lr) * k)
+    return f1, f2
+
+
+def canciones_de(arg, rom):
+    if arg in (None, "piloto"):
+        return list(PILOTO)
+    if arg == "todas":
+        return [(s, t) for s, t, tipo, _ in mksnd.read_music(HERE / "musica.txt") if tipo == "xgm2" and t >= 5]
+    return [(int(a, 16), int(b)) for a, b in (x.split("/") for x in arg.split(","))]
+
+
+def equilibrio(filas):
+    """lo que la mezcla de la Genesis suena de más (o de menos) contra el SNES en cada canción: la mediana de la
+    sonoridad de todas las notas, pesada por su energía en el SNES (así un instrumento que suena poco no la mueve)"""
+    out = {}
+    for key in {(f["song"], f["track"]) for f in filas}:
+        v, w = [], []
+        for f in filas:
+            if (f["song"], f["track"]) != key:
+                continue
+            for d, m in zip(f["ds"], f["m_snes"]):
+                v.append(d["sonoridad_db"])
+                w.append(10 ** (m["energia"] / 10))
+        if v:
+            o = np.argsort(v)
+            cw = np.cumsum(np.array(w)[o])
+            out[key] = float(np.array(v)[o][np.searchsorted(cw, cw[-1] / 2)])
+    return out
+
+
+def medir_todo(rom, canciones, variante="b", audio=None, estilo="b", spc=None, filtro=None):
+    tab, pat, reglas = tablas(estilo, variante)
+    filas = []
+    for song, track in canciones:
+        c = Cancion(rom, song, track, spc)
+        styled = (song, track) in reglas
+        T, P = (tab, pat) if styled else (mksnd.read_instr_table(HERE / "instrumentos.txt"), None)
+        for s in c.used:
+            if filtro and (song, s) not in filtro:
+                continue
+            ins = instrumento(c, s, T, P)
+            if not melodico(ins):
+                continue
+            caso = Caso(c, s, T, P, reglas if styled else {})
+            if not caso.notas:
+                continue
+            gens = caso.genesis()
+            mg = caso.medir(gens)
+            ds, res = resumen(caso.m_snes, mg, caso.m_eco)
+            filas.append(dict(song=song, track=track, srcn=s, cancion=c.nombre(), ins=ins, caso=caso, gens=gens,
+                              m_snes=caso.m_snes, m_gen=mg, ds=ds, res=res,
+                              parche=(T.get((song, s)) or {}).get("usa", ins.kind)))
+            log(f"  {song:02X}/{track} {s:2d} {filas[-1]['parche']:12s} {len(caso.notas)} notas")
+    eq = equilibrio(filas)
+    for f in filas:
+        f["off"] = eq[(f["song"], f["track"])]
+        f["costo"] = costo(f["ds"], off=f["off"])
+        f["nota"] = nota100(f["costo"])
+    if audio:
+        audio.mkdir(parents=True, exist_ok=True)
+        for f in filas:
+            nom = f"{f['song']:02X}_{f['srcn']:02d}_{f['cancion']}_{variante}"
+            audios_instrumento(audio, nom, f["caso"].snes, f["gens"], f["off"])
+    return filas, eq
+
+
+# ------------------------------------------------------------------------------------------------ la mezcla
+def st_solo(st, srcns):
+    """los estados del SPC con solo las voces que tocan esas muestras (las demás calladas en ese cuadro), como la
+    orden "solo" de spcrun: las voces de mentira de los arreglos (eco, doblado) salen de estas y también callan"""
+    st = st.copy()
+    v = st[:, :96].reshape(-1, 8, 12)
+    keep = np.isin(v[:, :, 0], list(srcns))
+    for k in range(5, 11):
+        v[:, :, k] = np.where(keep, v[:, :, k], 0)
+    st[:, :96] = v.reshape(-1, 96)
+    return st
+
+
+def mezcla(rom, song, track, estilo="b", variante="b", secs=60.0, spc=None, solo=None, tabla=None, snes_cache=None):
+    """cuánto suena cada muestra dentro de la mezcla, en el SNES (con su eco) y en la Genesis (con los arreglos, la
+    batería PCM y la cola): sonoridad K de la muestra sola contra la de la canción entera, en dB. Devuelve
+    {srcn: (snes, genesis)} y las sonoridades de la canción entera (snes, genesis)"""
+    c = Cancion(rom, song, track, spc)
+    tab, pat, reglas = tablas(estilo, variante)
+    if tabla is not None:
+        tab = tabla
+    styled = (song, track) in reglas
+    if not styled:
+        tab, pat = mksnd.read_instr_table(HERE / "instrumentos.txt"), None
+    frames = min(c.end, int(secs * 60))
+    import bateria
+
+    def gen(srcns):
+        instrs = {s: mksnd.make_instr(c.ram, song, s, tab, pat) for s in c.used}
+        if styled:
+            mksnd.apply_track_level(instrs, track)
+        st = c.st[:frames] if srcns is None else st_solo(c.st[:frames], srcns)
+        if styled:
+            want = {m for ins in instrs.values() if ins.kind == "bateria" for _, m in ins.golpes} | \
+                {ins.pcm for ins in instrs.values() if ins.kind == "bateria" and ins.pcm}
+            drums = {k: b for k, b in bateria.kit(estilo).items() if k in want} or None
+            vg = mksnd.convert_track(st, instrs, None, frames, mksnd.MIX, rules=mksnd.Rules(reglas[(song, track)], pat),
+                                     drums=drums)
+        else:
+            vg = mksnd.convert_track(st, instrs, None, frames, mksnd.MIX)
+        return to_fs(render_vgm(vg.bytes(), frames / 60.0 + 0.5, pcm=True), GEN_RATE)[:int(frames / 60 * FS)]
+
+    def snes(srcns):
+        so = f"solo {','.join(str(x) for x in srcns)}\n" if srcns else ""
+        a, _, _ = c.spc.run(f"{so}f 1\nup {song}\nf 2\np 0 {track}\nf {frames + 2}\n")
+        return a[2 * 534:][:int(frames / 60 * FS)]
+
+    def son(x):
+        k = _kweight(x.mean(1), FS)
+        return 10 * np.log10(np.mean(k ** 2) + 1e-12)
+    sc = snes_cache if snes_cache is not None else {}
+    if (song, track, None) not in sc:
+        sc[(song, track, None)] = son(snes(None))
+    full_s, full_g = sc[(song, track, None)], son(gen(None))
+    out = {}
+    for s in (solo or c.used):
+        if (song, track, s) not in sc:
+            sc[(song, track, s)] = son(snes([s]))
+        out[s] = (sc[(song, track, s)] - full_s, son(gen([s])) - full_g)
+    return out, (full_s, full_g), c
+
+
+def _equilibrar_job(args):
+    rom, song, track, variante, objetivo, umbral_perc = args
+    import shutil
+    try:
+        return (song, track), equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc)
+    finally:
+        shutil.rmtree(WORK / f"spc_eq{os.getpid()}", ignore_errors=True)   # (las grabaciones: ocupan mucho)
+
+
+def equilibrar_cancion(rom, song, track, variante, objetivo, umbral_perc=2.0, vueltas=4):
+    """el nivel de cada instrumento en esta canción (nivelN de las variantes) para que cada uno suene dentro de la
+    mezcla como en el SNES, y la canción entera tan fuerte contra el SNES como `objetivo` dB (el mismo en todas: así
+    las canciones quedan entre sí como en el SNES). La percusión (aprobada) solo se toca si se aleja más de
+    umbral_perc dB (la nave del modo 7: el estruendo de 2D 25). Devuelve {srcn: dB}"""
+    spc = mksnd.Spc(rom, WORK / f"spc_eq{os.getpid()}")
+    tab0, pat, reglas = tablas("b", variante)
+    tab0 = {k: {a: b for a, b in v.items() if a != f"nivel{track}"} for k, v in tab0.items()}   # (desde cero)
+    niv, perc_ok, sc, best = {}, set(), {}, None
+    for it in range(vueltas):
+        tab = {k: dict(v) for k, v in tab0.items()}
+        for s_, d in niv.items():
+            line = tab.setdefault((song, s_), {})
+            line[f"nivel{track}"] = str(float(line.get(f"nivel{track}", 0)) + d)
+        m, (fs_, fg), c = mezcla(rom, song, track, "b", variante, spc=spc, tabla=tab, snes_cache=sc)
+        shift = {}
+        for s_, (a, b) in m.items():
+            ins = mksnd.make_instr(c.ram, song, s_, tab0, pat)
+            if ins.kind == "no" or a < -45 or b < -60:
+                continue
+            if not melodico(ins):
+                if it == 0 and abs(a - b) >= umbral_perc:
+                    perc_ok.add(s_)
+                if s_ not in perc_ok:
+                    continue                            # (la percusión aprobada, si está cerca)
+            shift[s_] = a - b
+        # lo que la canción entera cambia con esos corrimientos (cada muestra pesa por lo que suena)
+        tot0 = sum(10 ** (b / 10) for _, b in m.values())
+        tot1 = sum(10 ** ((b + shift.get(s_, 0.0)) / 10) for s_, (_, b) in m.items())
+        g = objetivo - (fg - fs_) - 10 * np.log10(max(tot1, 1e-12) / max(tot0, 1e-12))
+        err = max([abs(v) for v in shift.values()] + [abs(g)])
+        if best is None or err < best[0]:
+            best = (err, dict(niv))                     # (lo medido: los niveles de esta vuelta)
+        log(f"  {song:02X}/{track} {variante} vuelta {it + 1}: canción {fg - fs_:+.1f} dB contra el SNES; dentro de la "
+            f"mezcla " + ", ".join(f"{k}:{v:+.1f}" for k, v in sorted(shift.items())))
+        if err < 0.4:
+            break
+        for s_ in c.used:
+            if mksnd.make_instr(c.ram, song, s_, tab0, pat).kind != "no":
+                niv[s_] = niv.get(s_, 0.0) + shift.get(s_, 0.0) + g
+    else:
+        niv = best[1]                                   # (no se llegó: los niveles de la mejor vuelta medida)
+    return {k: round(v * 2) / 2 for k, v in niv.items()}
+
+
+def escribir_niveles(path, niveles, variante):
+    """agrega nivelN=dB a las líneas de una variante (y líneas nuevas con solo el nivel para los instrumentos que no
+    tienen variante de timbre: la percusión)"""
+    lines = path.read_text().splitlines() if path.exists() else []
+    idx = {}
+    for i, line in enumerate(lines):
+        p = line.split("#")[0].split()
+        if len(p) >= 3:
+            idx[(int(p[0], 0), int(p[1], 0), p[2])] = i
+    for (song, track), nv in niveles.items():
+        for s_, d in nv.items():
+            key = (song, s_, variante)
+            if key not in idx:
+                lines.append(f"0x{song:02X} {s_} {variante}")
+                idx[key] = len(lines) - 1
+            line = lines[idx[key]]
+            body, _, com = line.partition("#")
+            toks = [t for t in body.split() if not t.startswith(f"nivel{track}=")]
+            if abs(d) >= 0.5:
+                toks.append(f"nivel{track}={d:+.1f}")
+            lines[idx[key]] = " ".join(toks) + (f"   #{com}" if com else "")
+    head = [l for l in lines if l.startswith("#")]
+    body = sorted((l for l in lines if l.strip() and not l.startswith("#")),
+                  key=lambda l: (int(l.split()[0], 0), int(l.split()[1]), l.split()[2]))
+    path.write_text("\n".join(head + body) + "\n")
+
+
+def tabla_texto(filas, titulo):
+    fs_ = sorted(filas, key=lambda f: f["nota"])
+    out = [f"# {titulo}", "# de peor a mejor. nota: parecido de 0 a 100 (ver docs/55, \"Timbres\"); son: la sonoridad del",
+           "# instrumento contra la de su mezcla (dB; 0 = como en el SNES); env: diferencia de la envolvente (dB);",
+           "# esp: del espectro (dB); brillo: centroide de la Genesis contra el del SNES (octavas); afin: cents; dur:",
+           "# duración (octavas, + más larga); cola: con el eco del SNES (octavas); vib: vibrato de más (cents)",
+           f"{'canción':24s} {'CONJ':4s} {'mues':4s} {'instrumento':14s} {'nota':>5s} {'son':>6s} {'env':>5s} "
+           f"{'esp':>5s} {'brillo':>6s} {'afin':>6s} {'dur':>5s} {'cola':>5s} {'vib':>5s} {'ataque':>7s}"]
+    for f in fs_:
+        r = f["res"]
+        out.append(f"{f['cancion']:24s} {f['song']:02X}   {f['srcn']:4d} {str(f['parche'])[:14]:14s} {f['nota']:5.1f} "
+                   f"{r['sonoridad_db'] - f['off']:+6.1f} {r['envolvente_db']:5.1f} {r['espectro_db']:5.1f} "
+                   f"{r['brillo_oct']:+6.2f} {r['afinacion_cents']:+6.0f} {r['duracion_oct']:+5.2f} "
+                   f"{r['cola_oct']:+5.2f} {r['vibrato_cents']:+5.1f} {r['ataque_ms']:+6.0f}ms")
+    return "\n".join(out) + "\n"
+
+
+# ------------------------------------------------------------------------------------------------ ajustar
+# el parche como vector: fb, y por operador mul dt tl ar d1r sl d2r rr ks; además el LFO (fms, ams). El algoritmo se
+# prueba uno por uno (el del estilo B y los que tienen la misma cantidad de portadores o una más o una menos)
+RANGOS = [("mul", 0, 15), ("dt", 0, 7), ("tl", 0, 127), ("ks", 0, 3), ("ar", 0, 31), ("d1r", 0, 31), ("sl", 0, 15),
+          ("d2r", 0, 31), ("rr", 0, 15)]
+ORDEN = {"dt": 0, "mul": 1, "tl": 2, "ks": 3, "ar": 4, "d1r": 5, "sl": 6, "d2r": 7, "rr": 8}
+
+
+def a_vector(ins):
+    v = [ins.fb]
+    for o in ins.ops:
+        for k, lo, hi in RANGOS:
+            v.append(o[ORDEN[k]])
+    v += [ins.lfo & 7, (ins.lfo >> 4) & 3]
+    return np.array(v, dtype=np.float64)
+
+
+def de_vector(base, v, alg):
+    ins = copy.copy(base)
+    ins.alg = int(alg)
+    ins.fb = int(np.clip(round(v[0]), 0, 7))
+    ops = []
+    for j in range(4):
+        o = [0] * 9
+        for i, (k, lo, hi) in enumerate(RANGOS):
+            o[ORDEN[k]] = int(np.clip(round(v[1 + 9 * j + i]), lo, hi))
+        ops.append(tuple(o))
+    ins.ops = ops
+    fms = int(np.clip(round(v[37]), 0, 7))
+    ams = int(np.clip(round(v[38]), 0, 3))
+    ins.lfo = (ams << 4) | fms
+    return ins
+
+
+ESCALA = np.array([2.0] + [3.0, 1.5, 12.0, 0.8, 5.0, 5.0, 3.0, 5.0, 3.0] * 4 + [1.5, 0.8])
+
+
+def parche_txt(ins):
+    ops = ",".join(":".join(str(x) for x in o) for o in ins.ops)
+    # (lfo= y am= siempre: reemplazan los del parche del estilo)
+    return f"parche={ins.alg},{ins.fb},{ops} lfo={ins.lfo & 7}:{(ins.lfo >> 4) & 3} am=" + \
+        ",".join(str(int(x)) for x in ins.am)
+
+
+def portadores(alg):
+    return len({7: [0, 1, 2, 3], 6: [1, 2, 3], 5: [1, 2, 3], 4: [2, 3]}.get(alg, [3]))
+
+
+def afinar(filas):
+    """la corrección de la altura de un instrumento (si todas sus notas suenan corridas igual): (octavas, f0 nueva)"""
+    cs = [d["afinacion_cents"] for f in filas for d in f["ds"] if d["afinacion_cents"]]
+    base = filas[0]["ins"]
+    if len(cs) < 3:
+        return 0, base.f0
+    med = float(np.median(cs))
+    octs = int(round(med / 1200.0))
+    rest = med - 1200 * octs
+    spread = float(np.median(np.abs(np.array(cs) - med)))
+    f0 = base.f0
+    if abs(rest) >= 6 and spread < 10:                  # (corrida pareja, no el ruido de la medida)
+        f0 = base.f0 * 2 ** (-rest / 1200.0)
+    return -octs, f0
+
+
+def ajustar_caso(filas, evals=600, seed=1, lams=(("fiel", 0.1), ("media", 0.45), ("sega", 0.8))):
+    """las tres variantes de un instrumento (sus notas en todas las canciones que lo tocan). Devuelve
+    {variante: dict(ins, vol, costo, nota...)}"""
+    import cma
+    base = copy.copy(filas[0]["ins"])
+    if base.kind != "fm" or base.ops is None:
+        return None
+    doct, f0 = afinar(filas)
+    base.oct += doct
+    base.f0 = f0
+    cache = {}
+
+    def evaluar(ins, lam, rapido=True):
+        key = (parche_txt(ins), ins.vol, lam, rapido)
+        if key in cache:
+            return cache[key]
+        c, todo = 0.0, []
+        for f in filas:
+            caso = f["caso"]
+            gens = caso.genesis(ins)
+            mg = caso.medir(gens, ins, rapido)
+            ds = [distancias(a, b, w) for a, b, w in zip(caso.m_snes, mg, caso.m_eco)]
+            dsb = [distancias(a, b) for a, b in zip(f["m_gen"], mg)]   # (el timbre del estilo B: el carácter Sega)
+            # la sonoridad se arregla después con el volumen (vol=): no cuenta en la búsqueda del timbre
+            c += costo(ds, lam, dsb, off=None) / len(filas)
+            if not rapido:
+                todo.append((ds, mg, gens))
+        if rapido:
+            cache[key] = (c, None)                      # (en la búsqueda solo se guarda el costo)
+            return cache[key]
+        return c, todo
+
+    x0 = a_vector(base)
+    out = {}
+    algs = [base.alg] + [a for a in range(8) if a != base.alg and abs(portadores(a) - portadores(base.alg)) <= 1]
+    lo_b = [0] + [lo for _ in range(4) for _, lo, _ in RANGOS] + [0, 0]
+    hi_b = [7] + [hi for _ in range(4) for _, _, hi in RANGOS] + [7, 3]
+    for nombre, lam in lams:
+        best = None
+        tries = algs[:3] if nombre == "fiel" else algs[:2] if nombre == "media" else algs[:1]
+        reg = 0.05 + 3.0 * lam * lam                    # (cuánto cuesta alejarse de los números del parche B)
+        sigma = 1.0 - 0.7 * lam                         # (y cuánto se aleja la búsqueda al empezar)
+        for alg in tries:
+            # (la envolvente de los portadores es la de la nota: un defecto si no es la del SNES, no el carácter;
+            # alejarse de la de B cuesta poco. El timbre son los moduladores, el algoritmo y la realimentación)
+            wreg = np.ones(len(x0))
+            for o in {7: [0, 1, 2, 3], 6: [1, 2, 3], 5: [1, 2, 3], 4: [2, 3]}.get(alg, [3]):
+                for i, (k, _, _) in enumerate(RANGOS):
+                    if k in ("ar", "d1r", "sl", "d2r", "rr"):
+                        wreg[1 + 9 * o + i] = 0.1
+
+            def fobj(v):
+                ins = de_vector(base, v, alg)
+                c, _ = evaluar(ins, lam)
+                return c + reg * float(np.mean(wreg * ((v - x0) / ESCALA) ** 2)) + (0.3 if alg != base.alg else 0.0)
+            es = cma.CMAEvolutionStrategy(list(np.clip(x0, lo_b, hi_b)), sigma, {
+                "CMA_stds": list(ESCALA), "seed": seed, "verbose": -9, "maxfevals": max(60, evals // len(tries)),
+                "popsize": 12, "bounds": [lo_b, hi_b]})
+            es.optimize(fobj)
+            for v in (es.result.xbest, x0 if alg == base.alg else None):   # (nunca peor que el parche B)
+                if v is None:
+                    continue
+                c = fobj(np.asarray(v, dtype=np.float64))
+                if best is None or c < best[0]:
+                    best = (c, de_vector(base, v, alg))
+        ins = best[1]
+        # el volumen: cada nota tan fuerte como con el parche B (la mezcla la arregla después --equilibrar)
+        _, todo = evaluar(ins, lam, rapido=False)
+        dif = [d["sonoridad_db"] - db["sonoridad_db"] for f, (ds, _, _) in zip(filas, todo)
+               for d, db in zip(ds, f["ds"])]
+        ins.vol = round(float(base.vol - np.median(dif)) * 2) / 2
+        _, todo = evaluar(ins, lam, rapido=False)
+        cs = float(np.mean([costo(ds, off=f["off"]) for f, (ds, _, _) in zip(filas, todo)]))
+        res = [resumen(f["caso"].m_snes, mg, f["caso"].m_eco)[1] for f, (_, mg, _) in zip(filas, todo)]
+        out[nombre] = dict(ins=ins, vol=ins.vol, costo=cs, nota=nota100(cs), todo=todo, res=res,
+                           oct=base.oct, f0=base.f0)
+        nb = float(np.mean([f["nota"] for f in filas]))
+        log(f"    {nombre}: nota {nota100(cs):.1f} (B {nb:.1f}), alg {ins.alg}, vol {ins.vol:+.1f}")
+    return out
+
+
+LAMS = (("fiel", 0.1), ("media", 0.45), ("sega", 0.8))
+
+
+def _ajustar_job(args):
+    key, filas, evals, cuales = args
+    import pickle
+    f = WORK / "ajuste" / f"{key[0]:02X}_{key[1]:02d}.pkl"
+    old = pickle.loads(f.read_bytes()) if f.exists() else {}
+    falta = tuple((n, l) for n, l in LAMS if n in cuales or n not in (old or {}))
+    if not falta:
+        return key, old
+    r = ajustar_caso(filas, evals, lams=falta)
+    if r:
+        for v in r.values():
+            v.pop("todo", None)                      # (los audios no se guardan)
+        old = dict(old or {}, **r)
+    f.write_bytes(pickle.dumps(old))
+    return key, old
+
+
+def ordenar_variantes(resultados):
+    """fiel tiene que ser la que más se parece: si la búsqueda de media (que también vale para fiel: fiel solo pide
+    menos carácter Sega) dio un parche más parecido, fiel es ese"""
+    for r in resultados.values():
+        if r and "fiel" in r and "media" in r and r["media"]["nota"] > r["fiel"]["nota"]:
+            r["fiel"] = dict(r["media"])
+    return resultados
+
+
+def escribir_variantes(path, grupos, resultados):
+    """tools/snd/variantes_b.txt: las líneas nuevas reemplazan las del mismo instrumento y variante"""
+    ordenar_variantes(resultados)
+    old = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            p = line.split("#")[0].split()
+            if len(p) >= 3:
+                old[(int(p[0], 0), int(p[1], 0), p[2])] = line
+    for key, r in resultados.items():
+        if not r:
+            continue
+        filas = grupos[key]
+        nb = float(np.mean([f["nota"] for f in filas]))
+        donde = ", ".join(sorted({f["cancion"] for f in filas}))
+        base = filas[0]["ins"]
+        for nombre, v in r.items():
+            ins = v["ins"]
+            line = f"0x{key[0]:02X} {key[1]} {nombre} {parche_txt(ins)} vol={v['vol']:+.1f}"
+            if abs(v["f0"] - base.f0) > 1e-6:
+                line += f" f0={v['f0']:.3f}"
+            if v["oct"] != base.oct:
+                line += f" oct={v['oct']}"
+            line += f"   # nota {v['nota']:.0f} (B {nb:.0f}); {filas[0]['parche']}; {donde}"
+            prev = old.get((key[0], key[1], nombre), "").split("#")[0].split()
+            keep = [t for t in prev[3:] if t.startswith("nivel")]      # (los niveles de --equilibrar siguen)
+            if keep:
+                body, _, com = line.partition("   #")
+                line = body + " " + " ".join(keep) + "   #" + com
+            old[(key[0], key[1], nombre)] = line
+    head = ["# MegaMetroid — variantes de los instrumentos del estilo B (docs/55, \"Timbres\"), que buscó",
+            "# tools/snd/timbres.py --ajustar: el parche FM que más se parece a cada instrumento del SNES, empezando por el",
+            "# del estilo B, y el volumen que deja la mezcla como la del SNES. Son números nuestros (parches FM), nada del SNES.",
+            "#   fiel   lo más parecido al SNES (el timbre del estilo B casi no pesa)",
+            "#   media  a medio camino",
+            "#   sega   el timbre del estilo B; se arreglan sobre todo el volumen, la altura y la envolvente",
+            "# Se eligen con tools/snd/eleccion_b.txt (CONJ SRCN variante) o con MM_SND_VARIANTE=fiel|media|sega|eleccion",
+            "# (make snd MM_SND_ESTILO=b MM_SND_VARIANTE=media). Sin MM_SND_VARIANTE, el estilo B de siempre.",
+            "# CONJ SRCN VARIANTE clave=valor...  (como estilo_b.txt: parche=, lfo=, am=, vol=, f0=, oct=; lo demás de la línea",
+            "# de estilo_b.txt sigue igual). La nota (0-100) es el parecido al SNES que midió timbres.py."]
+    path.write_text("\n".join(head + [old[k] for k in sorted(old)]) + "\n")
+
+
+def elegir_variantes(path, notas, margen=5.0):
+    """tools/snd/eleccion_b.txt: la variante de cada instrumento. La de nota más alta, pero si una con más carácter
+    Sega (media antes que fiel, sega antes que media) queda a menos de `margen` puntos, esa; y el B de hoy si ninguna
+    le gana por `margen`"""
+    L = ["# MegaMetroid — la variante de cada instrumento del estilo B (tools/snd/timbres.py --elegir; docs/55 \"Timbres\").",
+         "# Se usa con MM_SND_VARIANTE=eleccion (make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion). Se puede cambiar a mano:",
+         "# CONJ SRCN fiel|media|sega|b   (b: el parche del estilo B tal cual)"]
+    for key in sorted(notas):
+        notas_k, nb, parche = notas[key]
+        best = max(notas_k.values())
+        pick = "b"
+        if best >= nb + margen:
+            pick = max(notas_k, key=notas_k.get)
+            for n in ("sega", "media", "fiel"):
+                if n in notas_k and notas_k[n] >= best - margen:
+                    pick = n
+                    break
+        L.append(f"0x{key[0]:02X} {key[1]:2d} {pick:6s}   # B {nb:.0f}; " +
+                 ", ".join(f"{n} {v:.0f}" for n, v in notas_k.items()) + f"; {parche}")
+    path.write_text("\n".join(L) + "\n")
+
+
+def leer_notas(path):
+    """las notas de cada variante, de los comentarios de variantes_b.txt: {(conj, srcn): ({variante: nota}, nota B, parche)}"""
+    import re
+    out = {}
+    for line in path.read_text().splitlines():
+        p = line.split("#")[0].split()
+        m = re.search(r"# nota (\d+) \(B (\d+)\); ([^;\s]+)", line)
+        if len(p) >= 3 and m and p[2] in ("fiel", "media", "sega"):
+            k = (int(p[0], 0), int(p[1], 0))
+            d, _, _ = out.setdefault(k, ({}, float(m.group(2)), m.group(3)))
+            d[p[2]] = float(m.group(1))
+            out[k] = (d, float(m.group(2)), m.group(3))
+    return out
+
+
+def unir_variantes(path, otro):
+    """de dos corridas del ajuste, cada variante de cada instrumento con la nota más alta (la búsqueda es al azar:
+    dos corridas no dan lo mismo)"""
+    import re
+
+    def lineas(f):
+        d = {}
+        for line in f.read_text().splitlines():
+            p = line.split("#")[0].split()
+            m = re.search(r"# nota (\d+)", line)
+            if len(p) >= 3 and not line.startswith("#"):
+                d[(int(p[0], 0), int(p[1], 0), p[2])] = (line, float(m.group(1)) if m else None)
+        return d
+    a, b = lineas(path), lineas(otro)
+    for k, (line, n) in b.items():
+        if k not in a or (n is not None and a[k][1] is not None and n > a[k][1]):
+            keep = [t for t in a.get(k, ("",))[0].split("#")[0].split()[3:] if t.startswith("nivel")]
+            if keep:
+                body, _, com = line.partition("   #")
+                line = " ".join(t for t in body.split() if not t.startswith("nivel")) + " " + " ".join(keep) + \
+                    "   #" + com
+            a[k] = (line, n)
+    head = [l for l in path.read_text().splitlines() if l.startswith("#")]
+    path.write_text("\n".join(head + [a[k][0] for k in sorted(a)]) + "\n")
+
+
+def agrupar(filas, max_notas=8):
+    """las filas de cada instrumento (CONJ SRCN) en todas las canciones; si son muchas notas, menos por canción"""
+    g = {}
+    for f in filas:
+        g.setdefault((f["song"], f["srcn"]), []).append(f)
+    for key, fs_ in g.items():
+        per = max(2, max_notas // len(fs_))
+        for f in fs_:
+            if len(f["caso"].notas) > per:
+                idx = np.linspace(0, len(f["caso"].notas) - 1, per).round().astype(int)
+                c = f["caso"]
+                for attr in ("notas", "snes", "snes_eco", "m_snes", "m_eco"):
+                    setattr(c, attr, [getattr(c, attr)[i] for i in idx])
+                f["m_gen"] = [f["m_gen"][i] for i in idx]
+                f["gens"] = [f["gens"][i] for i in idx]
+                f["ds"] = [f["ds"][i] for i in idx]
+    return g
+
+
+def entrega(rom, canciones, carpeta, variantes=("b", "fiel", "media", "sega", "eleccion"), spc=None):
+    """los audios de cada instrumento (SNES y Genesis) con cada variante, las tablas de peor a mejor y el índice"""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    resumen_v = {}
+    for var in variantes:
+        sub = carpeta / ("antes_estilo_b" if var == "b" else f"variante_{var}")
+        if sub.exists():
+            for f in sub.glob("*"):
+                f.unlink()
+        filas, eq = medir_todo(rom, canciones, var, sub, spc=spc)
+        txt = tabla_texto(filas, f"instrumentos: {'el estilo B de hoy' if var == 'b' else 'variante ' + var}")
+        (carpeta / f"tabla_{sub.name}.txt").write_text(txt)
+        mz = []
+        for song, track in canciones:
+            m, (fs_, fg), c = mezcla(rom, song, track, "b", var, spc=spc)
+            mz.append(f"# {song:02X}/{track} {c.nombre()}: la canción entera contra el SNES {fg - fs_:+.1f} dB")
+            tab, _, _ = tablas("b", var)
+            for s_, (x, y) in sorted(m.items()):
+                kv = tab.get((song, s_), {})
+                what = kv.get("usa") or kv.get("perc") or kv.get("tipo", "auto")
+                mz.append(f"   muestra {s_:2d} {what:16s} dentro de la mezcla: SNES {x:+6.1f} dB, Genesis {y:+6.1f} dB"
+                          f"   -> {y - x:+5.1f} dB")
+        (carpeta / f"mezcla_{sub.name}.txt").write_text("\n".join(mz) + "\n")
+        resumen_v[var] = (filas, sub)
+    # el índice
+    L = ["MegaMetroid — los instrumentos de la música, SNES contra Genesis (tools/snd/timbres.py, docs/55 \"Timbres\")",
+         "",
+         "Cada instrumento del SNES (conjunto y muestra) de las canciones de la prueba, en notas que el SNES toca de verdad",
+         "en esa canción (la más grave, la más aguda, la del medio, la más larga, la más corta, la más fuerte y una suave),",
+         "cada nota sola. Dos archivos por instrumento:",
+         "  *_1_snes_luego_genesis.mp3    cada nota en el SNES y después en la Genesis",
+         "  *_2_snes_izq_genesis_der.mp3  a la vez: el SNES a la izquierda y la Genesis a la derecha",
+         "El SNES va seco (sin eco) para oír el timbre; la Genesis con lo que la ROM le pone (el LFO y la cola del estilo).",
+         "La Genesis va con el volumen de su mezcla contra el SNES ya quitado: lo que suena más fuerte o más suave es el",
+         "instrumento, no la canción.",
+         "",
+         "Carpetas:",
+         "  antes_estilo_b/      el estilo B de hoy (el que eligió Edwin)",
+         "  variante_fiel/       el parche que más se parece al SNES (el timbre del estilo B casi no pesa)",
+         "  variante_media/      a medio camino",
+         "  variante_sega/       el timbre del estilo B; arreglados el volumen, la altura y la envolvente",
+         "  variante_eleccion/   la elegida de cada instrumento (tools/snd/eleccion_b.txt): la ROM MUSICA_B2",
+         "tabla_*.txt: cada instrumento de peor a mejor, con su nota (0-100) y las medidas. mezcla_*.txt: cuánto suena cada",
+         "muestra dentro de la canción (SNES y Genesis; 0 dB = como en el SNES).",
+         "",
+         "Para elegir: tools/snd/eleccion_b.txt (una línea por instrumento: CONJ SRCN fiel|media|sega|b) y",
+         "make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion. Sin MM_SND_VARIANTE suena el estilo B de siempre.",
+         ""]
+    filas_b = {(f["song"], f["track"], f["srcn"]): f for f in resumen_v.get("b", ([], None))[0]}
+    L.append(f"{'canción':24s} {'instrumento':26s} " + " ".join(f"{v:>6s}" for v in variantes))
+    keys = sorted(filas_b, key=lambda k: filas_b[k]["nota"])
+    for k in keys:
+        f = filas_b[k]
+        notas = []
+        for v in variantes:
+            fv = {(g["song"], g["track"], g["srcn"]): g for g in resumen_v[v][0]}.get(k)
+            notas.append(f"{fv['nota']:6.0f}" if fv else "     -")
+        L.append(f"{f['cancion']:24s} {k[0]:02X} {k[2]:2d} {str(f['parche']):20s} " + " ".join(notas))
+    L += ["", "(la nota: parecido al SNES de 0 a 100; los archivos se llaman CONJ_MUESTRA_canción_variante_*.mp3)"]
+    (carpeta / "LEEME.txt").write_text("\n".join(L) + "\n")
+
+
+def main():
+    args = sys.argv[1:]
+    rom = args[0]
+
+    def opt(name, default=None):
+        return args[args.index(name) + 1] if name in args else default
+    canciones = canciones_de(opt("--canciones"), rom)
+    spc = mksnd.Spc(rom, WORK / "spc")
+    filtro = None
+    if opt("--solo"):
+        filtro = {(int(a, 16), int(b)) for a, b in (x.split(":") for x in opt("--solo").split(","))}
+    if "--medir" in args:
+        var = opt("--variante", "b")
+        audio = Path(opt("--audio")) if opt("--audio") else None
+        filas, eq = medir_todo(rom, canciones, var, audio, spc=spc, filtro=filtro)
+        txt = tabla_texto(filas, f"instrumentos, estilo B, variante {var}")
+        txt += "\n# la mezcla de la Genesis contra el SNES (sonoridad, dB): " + ", ".join(
+            f"{NOMBRES.get(k, k)} {v:+.1f}" for k, v in sorted(eq.items())) + "\n"
+        print(txt)
+        if opt("--tabla"):
+            Path(opt("--tabla")).write_text(txt)
+        return 0
+    if "--mezcla" in args:
+        var = opt("--variante", "b")
+        tab, pat, _ = tablas("b", var)
+        lines = []
+        for song, track in canciones:
+            m, (fs_, fg), c = mezcla(rom, song, track, "b", var, spc=spc)
+            lines.append(f"# {song:02X}/{track} {c.nombre()}: la canción entera, sonoridad K: SNES {fs_:.1f} dB, "
+                         f"Genesis {fg:.1f} dB ({fg - fs_:+.1f})")
+            for s_, (a, b) in sorted(m.items(), key=lambda kv: -(kv[1][1] - kv[1][0])):
+                kv = tab.get((song, s_), {})
+                what = kv.get("usa") or kv.get("perc") or kv.get("tipo", "auto")
+                lines.append(f"   muestra {s_:2d} {what:16s} dentro de la mezcla: SNES {a:+6.1f} dB, Genesis {b:+6.1f} dB"
+                             f"   -> {b - a:+5.1f} dB")
+            print("\n".join(lines[-len(m) - 1:]), flush=True)
+        if opt("--tabla"):
+            Path(opt("--tabla")).write_text("\n".join(lines) + "\n")
+        return 0
+    if "--entrega" in args:
+        entrega(rom, canciones, Path(opt("--entrega")), spc=spc)
+        return 0
+    if "--equilibrar" in args:
+        objetivo = float(opt("--objetivo", -3.9))
+        from multiprocessing import Pool
+        for var in opt("--variante", "fiel,media,sega").split(","):
+            jobs = [(rom, s_, t, var, objetivo, float(opt("--umbral-perc", 2.0))) for s_, t in canciones]
+            with Pool(int(opt("--procesos", os.cpu_count() or 1))) as pool:
+                niveles = dict(pool.imap_unordered(_equilibrar_job, jobs))
+            escribir_niveles(HERE / "variantes_b.txt", niveles, var)
+            log(f"variante {var}: niveles escritos")
+        return 0
+    if "--ajustar" in args:
+        evals = int(opt("--evals", 600))
+        filas, eq = medir_todo(rom, canciones, "b", spc=spc, filtro=filtro)
+        grupos = agrupar([f for f in filas if f["ins"].kind == "fm"])
+        (WORK / "ajuste").mkdir(parents=True, exist_ok=True)
+        if "--de-nuevo" in args:
+            for f in (WORK / "ajuste").glob("*.pkl"):
+                f.unlink()
+        cuales = tuple(opt("--rehacer", "").split(",")) if opt("--rehacer") else ()
+        jobs = [(k, g, evals, cuales) for k, g in sorted(grupos.items(), key=lambda kv: np.mean([f["nota"] for f in kv[1]]))]
+        for k, g, _, _ in jobs:
+            log(f"ajusto {k[0]:02X} {k[1]} ({g[0]['parche']}; {', '.join(f['cancion'] for f in g)}): nota "
+                f"{np.mean([f['nota'] for f in g]):.1f}")
+        res = {}
+        from multiprocessing import Pool
+        with Pool(int(opt("--procesos", os.cpu_count() or 1))) as pool:
+            for k, r in pool.imap_unordered(_ajustar_job, jobs):
+                res[k] = r
+                log(f"listo {k[0]:02X} {k[1]}: " + ", ".join(f"{n} {v['nota']:.0f}" for n, v in (r or {}).items()))
+        escribir_variantes(HERE / "variantes_b.txt", grupos, res)
+        elegir_variantes(HERE / "eleccion_b.txt", leer_notas(HERE / "variantes_b.txt"))
+        return 0
+    if "--unir" in args:
+        unir_variantes(HERE / "variantes_b.txt", Path(opt("--unir")))
+        elegir_variantes(HERE / "eleccion_b.txt", leer_notas(HERE / "variantes_b.txt"))
+        return 0
+    if "--elegir" in args:
+        elegir_variantes(HERE / "eleccion_b.txt", leer_notas(HERE / "variantes_b.txt"), float(opt("--margen", 5)))
+        return 0
+    print(__doc__)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

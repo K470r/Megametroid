@@ -325,6 +325,9 @@ def make_instr(ram, song, srcn, table, patches=None):
     ins.noise_n = int(kv.get("ruido_n", 8))         # ruido=3: el período del cuadrado 3 (reloj/32/N por paso)
     ins.name = kv.get("nombre")
     ins.perc = kv.get("perc")
+    # nivelN=dB (las variantes de tools/snd/timbres.py): el instrumento más fuerte o más suave solo en la pista N del
+    # conjunto, para que la mezcla de esa canción quede como la del SNES (apply_track_level)
+    ins.nivel = {int(k[5:]): float(v) for k, v in kv.items() if k.startswith("nivel") and k[5:].isdigit()}
     if ins.kind == "bateria" and "pcm" in kv:
         ins.pcm = kv["pcm"]
         ins.pcm_db = float(kv.get("pcm_db", 0))     # (el PCM más suave: dB que se restan a cada golpe)
@@ -341,6 +344,18 @@ def make_instr(ram, song, srcn, table, patches=None):
         if "decae" in kv:                           # la capa de ruido se apaga antes (dB por bloque de 64 muestras)
             ins.senv = ins.senv * 10 ** (-float(kv["decae"]) * np.arange(len(ins.senv)) / 20)
     return ins
+
+
+def apply_track_level(instrs, track):
+    """el nivel de cada instrumento en esta pista (nivelN=dB de la tabla): el volumen de las notas FM, PSG y ruido y el
+    de los golpes PCM (pcm_db: las copias de la muestra cada 4 dB)"""
+    for ins in instrs.values():
+        d = getattr(ins, "nivel", {}).get(track)
+        if d:
+            ins.vol += d
+            if ins.kind == "bateria" and ins.pcm:
+                ins.pcm_db += d
+    return instrs
 
 
 def set_patch(ins, kv):
@@ -400,6 +415,61 @@ def read_style(estilo):
         key = (int(p[0], 0) if p[0] != "*" else None, int(p[1], 0))
         tab[key] = dict(t.split("=", 1) for t in p[2:])
     return tab, patches
+
+
+# MM_SND_VARIANTE=fiel|media|sega|eleccion (docs/55, "Timbres"): con un estilo, los instrumentos que ajustó
+# tools/snd/timbres.py (tools/snd/variantes_<x>.txt); "eleccion" toma la de cada instrumento de eleccion_<x>.txt. Sin
+# la variable (o con "b"), el estilo de siempre.
+VARIANTE = os.environ.get("MM_SND_VARIANTE", "").strip().lower()
+
+
+def read_variants(estilo):
+    """tools/snd/variantes_<x>.txt: CONJ SRCN VARIANTE clave=valor... -> {(conj, srcn, variante): claves}"""
+    out = {}
+    f = HERE / f"variantes_{estilo}.txt"
+    if not f.exists():
+        return out
+    for line in f.read_text().splitlines():
+        p = line.split("#")[0].split()
+        if len(p) >= 3:
+            out[(int(p[0], 0), int(p[1], 0), p[2])] = dict(t.split("=", 1) for t in p[3:])
+    return out
+
+
+def read_choice(estilo):
+    """tools/snd/eleccion_<x>.txt: CONJ SRCN variante (fiel, media, sega o b) -> {(conj, srcn): variante}"""
+    out = {}
+    f = HERE / f"eleccion_{estilo}.txt"
+    if f.exists():
+        for line in f.read_text().splitlines():
+            p = line.split("#")[0].split()
+            if len(p) >= 3:
+                out[(int(p[0], 0), int(p[1], 0))] = p[2]
+    return out
+
+
+def apply_variant(tab, estilo, variante):
+    """la tabla del estilo con las variantes de tools/snd/timbres.py: cada línea de la variante reemplaza el parche
+    (parche, lfo, am) y el volumen de la del estilo; lo demás (usa=, f0, perc...) sigue como estaba"""
+    if not variante or variante == "b":
+        return tab
+    var = read_variants(estilo)
+    choice = read_choice(estilo) if variante == "eleccion" else {}
+    out = dict(tab)
+    for (song, srcn, name), kv in var.items():
+        want = choice.get((song, srcn), "b") if variante == "eleccion" else variante
+        if name != want:
+            continue
+        line = dict(out.get((song, srcn), {}))
+        line.update({k: v for k, v in kv.items() if variante != "eleccion" or not k.startswith("nivel")})
+        out[(song, srcn)] = line
+    if variante == "eleccion":                          # (los niveles de la mezcla con lo elegido: variante "eleccion")
+        for (song, srcn, name), kv in var.items():
+            if name == "eleccion":
+                line = dict(out.get((song, srcn), {}))
+                line.update(kv)
+                out[(song, srcn)] = line
+    return out
 
 
 def read_rules(estilo):
@@ -1194,7 +1264,9 @@ def main():
         st_tab, style_patches = read_style(ESTILO)
         style_table = dict(table)
         style_table.update(st_tab)
-        log(f"estilo {ESTILO}: {len(style_rules)} pistas con arreglos, {len(style_patches)} parches")
+        style_table = apply_variant(style_table, ESTILO, VARIANTE)
+        log(f"estilo {ESTILO}: {len(style_rules)} pistas con arreglos, {len(style_patches)} parches"
+            + (f", variante {VARIANTE}" if VARIANTE and VARIANTE != "b" else ""))
     romb = open(rom, "rb").read()
     romb = romb[len(romb) & 0x7FFF:]
 
@@ -1218,6 +1290,8 @@ def main():
         styled = (song, track) in style_rules
         tab, patches = (style_table, style_patches) if styled else (table, None)
         instrs = {s: make_instr(ram, song, s, tab, patches) for s in used}
+        if styled:
+            apply_track_level(instrs, track)
         if analizar:
             for s in used:
                 ins = instrs[s]

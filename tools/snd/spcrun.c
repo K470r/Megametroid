@@ -11,6 +11,8 @@
  *   noecho         sin eco (los efectos se graban secos)
  *   solo S,S,...   solo suenan las voces que tocan esas muestras (SRCN): la percusión sola (tools/snd/estilos.py);
  *                  las demás quedan con volumen 0 (también en estados.bin)
+ *   voces MÁSCARA  desde ese cuadro solo suenan las voces de la máscara (bit 0 = voz 0; 0xFF todas): una nota sola de
+ *                  una voz (tools/snd/timbres.py); las demás quedan con volumen 0, como con solo
  *   sfxst ARCHIVO  en cada tick de efectos ($20 de cada $100), la muestra en que pasa y el estado de los 8 canales de
  *                  efectos (ptr, ptr_idx, instr_timer, note, subnote, release_timer, release_flag, legato,
  *                  enable_pitch_slide, disable): con eso se encuentra el lazo de los efectos que no terminan
@@ -47,6 +49,7 @@ int main(int argc, char **argv) {
   p->reg_write_history = &hist;
   int noecho = 0;
   uint8 solo[256] = {0}; int has_solo = 0;          /* (solo: las muestras que suenan) */
+  int vmask = 0xFF;                                 /* (voces: las voces que suenan) */
   FILE *sfxst = NULL;
   long frame = 0, nsamp = 0;
   char line[256];
@@ -74,6 +77,9 @@ int main(int argc, char **argv) {
       sscanf(line, "%*s %199s", arg);
       for (char *t = strtok(arg, ","); t; t = strtok(NULL, ",")) solo[strtol(t, NULL, 0) & 255] = 1;
       has_solo = 1;
+    } else if (!strcmp(cmd, "voces")) {
+      sscanf(line, "%*s %i", &a);
+      vmask = a & 0xFF;
     } else if (!strcmp(cmd, "f")) {
       sscanf(line, "%*s %i", &a);
       while (frame < a) {
@@ -110,6 +116,9 @@ int main(int argc, char **argv) {
             if (has_solo)
               for (int c = 0; c < 8; c++)
                 if (!solo[p->dsp->channel[c].srcn]) { dsp_write(p->dsp, c << 4, 0); dsp_write(p->dsp, (c << 4) | 1, 0); }
+            if (vmask != 0xFF)
+              for (int c = 0; c < 8; c++)
+                if (!(vmask >> c & 1)) { dsp_write(p->dsp, c << 4, 0); dsp_write(p->dsp, (c << 4) | 1, 0); }
           }
           int n = 534 - p->dsp->sampleOffset;
           if (n > 64 - p->timer_cycles) n = 64 - p->timer_cycles;

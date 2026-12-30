@@ -145,6 +145,7 @@ def notas(rom, est):
     tab, pat = mksnd.read_style(est)
     st_tab = dict(table)
     st_tab.update(tab)
+    st_tab = mksnd.apply_variant(st_tab, est, mksnd.VARIANTE)   # (MM_SND_VARIANTE: las de tools/snd/timbres.py)
     work = ROOT / "work" / "snd" / "estilos"            # (no la de mksnd.py: se pueden correr a la vez)
     spc = mksnd.Spc(rom, work)
     for song, track, name, _, _ in CANCIONES:
@@ -158,6 +159,8 @@ def notas(rom, est):
         res = []
         for T, P, R in ((table, None, None), (st_tab, pat, rules.get((song, track)))):
             instrs = {s: mksnd.make_instr(ram, song, s, T, P) for s in used}
+            if R:
+                mksnd.apply_track_level(instrs, track)
             want = {m for ins in instrs.values() if ins.kind == "bateria" for _, m in ins.golpes} | \
                 {ins.pcm for ins in instrs.values() if ins.kind == "bateria" and ins.pcm}
             drums = {k: b for k, b in bateria.kit(est).items() if k in want} or None
@@ -168,11 +171,15 @@ def notas(rom, est):
         h, e = res
         both = set(h) & set(e)
         same = sum(1 for k in both if abs(12 * np.log2(e[k][0] / h[k][0])) < 0.02)
+        # (las variantes de timbres.py pueden corregir la afinación de un instrumento unos cents: misma nota)
+        cerca = sum(1 for k in both if abs(12 * np.log2(e[k][0] / h[k][0])) < 0.5)
+        octava = sum(1 for k in both if abs(12 * np.log2(e[k][0] / h[k][0])) >= 0.5)
 
         def off(d):                                 # notas que suenan a más de medio semitono de la del SNES
             return sum(1 for hz, pl in d.values() if abs(12 * np.log2(pl / hz)) > 0.5)
+        extra = f", la misma nota con la afinación corregida {cerca}, otra nota {octava}" if cerca != same else ""
         print(f"{song:02X}/{track} {name:24s} notas de las voces del SNES: hoy {len(h)}, {est} {len(e)} (en las dos "
-              f"{len(both)}, la misma nota del SNES {same}); fuera de altura (PSG): hoy {off(h)}, {est} {off(e)}")
+              f"{len(both)}, la misma nota del SNES {same}{extra}); fuera de altura (PSG): hoy {off(h)}, {est} {off(e)}")
 
 
 def golpes(rom, est):
@@ -326,6 +333,8 @@ def coherencia(rom, est, estilo_txt=None):
         tab, pat = mksnd.read_style(est)
     st_tab = dict(table)
     st_tab.update(tab)
+    if not estilo_txt:
+        st_tab = mksnd.apply_variant(st_tab, est, mksnd.VARIANTE)
     work = ROOT / "work" / "snd" / "estilos"
     spc = mksnd.Spc(rom, work)
     malos = []

@@ -330,6 +330,12 @@ def make_instr(ram, song, srcn, table, patches=None):
     # nivelN=dB (las variantes de tools/snd/timbres.py): el instrumento más fuerte o más suave solo en la pista N del
     # conjunto, para que la mezcla de esa canción quede como la del SNES (apply_track_level)
     ins.nivel = {int(k[5:]): float(v) for k, v in kv.items() if k.startswith("nivel") and k[5:].isdigit()}
+    # panN=U (la nave del modo 7, docs/55 "El paneo de la nave"): en la pista N el DAC (el canal 6 del YM2612, todo el
+    # PCM) sigue el paneo de las voces del SNES que tocan este golpe: izquierda o derecha cuando una supera a la otra en
+    # U dB, si no al centro. pansinN=a-b,c-d: cuadros de la pista sin paneo (un efecto PCM suena ahí: la superbomba)
+    ins.pan = {int(k[3:]): float(v) for k, v in kv.items() if k.startswith("pan") and k[3:].isdigit()}
+    ins.pansin = {int(k[6:]): [tuple(int(x) for x in r.split("-")) for r in v.split(",") if r]
+                  for k, v in kv.items() if k.startswith("pansin") and k[6:].isdigit()}
     if ins.kind == "bateria" and "pcm" in kv:
         ins.pcm = kv["pcm"]
         ins.pcm_db = float(kv.get("pcm_db", 0))     # (el PCM más suave: dB que se restan a cada golpe)
@@ -366,6 +372,8 @@ def apply_track_level(instrs, track):
     """el nivel de cada instrumento en esta pista (nivelN=dB de la tabla): el volumen de las notas FM, PSG y ruido y el
     de los golpes PCM (pcm_db: las copias de la muestra cada 4 dB)"""
     for ins in instrs.values():
+        ins.pan_u = getattr(ins, "pan", {}).get(track)
+        ins.pan_sin = getattr(ins, "pansin", {}).get(track, [])
         d = getattr(ins, "nivel", {}).get(track)
         if d:
             ins.vol += d
@@ -656,6 +664,7 @@ def voice_arrays(st):
 
 
 PANS = {"izq": 0x80, "der": 0x40, "centro": 0xC0}
+PAN_MIN = 6                                           # cuadros que dura como poco un lado del DAC (panN=)
 
 
 def _voices(x):
@@ -1023,6 +1032,59 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
             x.kind == "bateria" and not x.pcm and k in [m for _, m in x.golpes] for x in instrs.values())}
         drums.update(alto_bank)
         vg.pcm_bank(drums)                            # la batería: las muestras en un bloque y un flujo al DAC
+    # el paneo del DAC (panN= de un golpe PCM, docs/55 "El paneo de la nave"): el canal 6 del YM2612 (todo el PCM) a
+    # la izquierda, al centro o a la derecha, como las voces del SNES que tocan ese golpe
+    pan_sk = {sk for sk, x in instrs.items() if x.kind == "bateria" and x.pcm and getattr(x, "pan_u", None)}
+    otro_pcm = {sk for sk, x in instrs.items() if x.kind == "bateria" and x.pcm and sk not in pan_sk}
+    dac = dict(pan=None)
+
+    def dac_pan(f):
+        Lw = Rw = 0.0
+        u, sin = 0.0, []
+        for voice in range(NV):
+            sk = int(srcn[f, voice])
+            if sk in pan_sk:
+                a = amp(voice, f)
+                L, R = abs(volL[f, voice]), abs(volR[f, voice])
+                if a > 0 and max(L, R) > 0:
+                    Lw += a * L / max(L, R)
+                    Rw += a * R / max(L, R)
+                u, sin = instrs[sk].pan_u, instrs[sk].pan_sin
+            elif sk in otro_pcm and env[f, voice] > 0:   # (otro golpe en el DAC: se movería con la nave)
+                return 0xC0, True
+        if any(a <= f <= b for a, b in sin):            # (un efecto PCM suena ahí: también se movería)
+            return 0xC0, True
+        if Lw + Rw < 1e-4:
+            return 0xC0, False
+        d = 20 * np.log10(max(Rw, 1e-6) / max(Lw, 1e-6))
+        return (0x40 if d > u else 0x80 if d < -u else 0xC0), False
+
+    pan_plan = None
+    if pan_sk:                                        # el lado de cada cuadro, mirando la pista entera: un lado que
+        want = []                                     # dura menos de PAN_MIN cuadros queda al centro (sin retraso)
+        for f in range(n):
+            for voice in range(NV):
+                vpos[voice] = 0.0 if kon[f, voice] else vpos[voice] + pitch[f - 1, voice] * 32000.0 / 4096.0 / 60.0
+            want.append(dac_pan(f))
+        pan_plan = [w for w, _ in want]
+
+        def runs(p):
+            i = 0
+            while i < n:
+                j = i
+                while j < n and p[j] == p[i]:
+                    j += 1
+                yield i, j
+                i = j
+        for i, j in list(runs(pan_plan)):
+            if pan_plan[i] != 0xC0 and j - i < PAN_MIN:
+                pan_plan[i:j] = [0xC0] * (j - i)
+        for i, j in list(runs(pan_plan)):             # (y un centro corto entre dos veces el mismo lado, si no es a
+            if pan_plan[i] == 0xC0 and 0 < i and j < n and j - i < PAN_MIN and \
+                    pan_plan[i - 1] == pan_plan[j] and not any(want[k][1] for k in range(i, j)):   # la fuerza)
+                pan_plan[i:j] = [pan_plan[j]] * (j - i)
+        vpos = [0.0] * NV
+
     for f in range(n):
         for voice in range(NV):                       # avance de cada voz en su muestra
             vpos[voice] = 0.0 if kon[f, voice] else vpos[voice] + pitch[f - 1, voice] * 32000.0 / 4096.0 / 60.0
@@ -1031,6 +1093,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
             for c in chans:                          # al volver, todo se escribe de nuevo
                 last[c] = {}
                 patch[c] = None
+            dac["pan"] = None
         # notas nuevas
         for voice in range(NV):
             if not kon[f, voice]:
@@ -1198,6 +1261,13 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                     last[c]["att"] = att
                 if trace is not None:
                     trace.append((f, c, ins, hz, att, pan, kon_now, rate))
+        if pan_plan is not None:
+            want = pan_plan[f]
+            if want != dac["pan"]:
+                vg.ym(1, 0xB6, want)
+                dac["pan"] = want
+                if stats is not None:
+                    stats.setdefault("pan", []).append((f, want))
         if stats is not None:                         # (medir: cuántos cuadros tuvo canal cada voz)
             for c in chans:
                 if owner[c] is not None:
@@ -1207,6 +1277,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
     for c in chans:
         if owner[c] is not None:
             release(c)
+    if pan_sk and dac["pan"] != 0xC0:                 # (al terminar, el DAC al centro: los efectos que siguen)
+        vg.ym(1, 0xB6, 0xC0)
     if stats is not None:
         stats["meta"] = meta
         stats["sonando"] = [int(((env[:n, vo] > 0) | kon[:n, vo]).sum()) for vo in range(NV)]

@@ -801,3 +801,75 @@ Los archivos: `out/entrega/musica_prueba/*_5_percusion_snes.mp3`, `*_6_percusion
 `*_7_percusion_snes_izq_b_der.mp3` (el SNES a la izquierda y B a la derecha, a la vez). Cada `percusion_<canción>.txt`
 lleva la tabla de los golpes (segundo, voz, muestra, qué es en el SNES, nivel, qué suena en B), y
 `percusion_medidas.txt` las medidas.
+
+## Timbres: el comparador de instrumentos y su ajuste (2026-12-29, rama `tas-partida-completa`)
+
+Edwin escuchó el estilo B y dijo que "los sonidos de algunos instrumentos van distintos al SNES" y que "el sonido de
+la nave en las escenas modo 7 está muy alto". Para eso está `tools/snd/timbres.py`. Compara cada instrumento del SNES
+(cada muestra BRR, `CONJ SRCN`) con lo que toca la Genesis, lo mide y busca un parche FM que se le parezca más. También
+mide y arregla el nivel de cada instrumento dentro de su canción.
+
+### Qué se instaló y qué se armó
+
+- `pip install scipy cma`: scipy 1.18 (filtros, remuestreo) y cma 4.6 (CMA-ES, la búsqueda).
+- `tools/snd/genrender/` (`genrender.c` y un `shared.h` mínimo): una biblioteca para ctypes con el YM2612 (MAME, en
+  modo DISCRETE como retrorun; o Nuked), el PSG, el DAC y `blip_buf` de `third_party/gpgx`. Toca un VGM de mksnd.py
+  igual que Genesis Plus GX en retrorun: preamp 100 / 150, 44 100 Hz y la batería PCM al DAC. Contra la rocola en
+  retrorun, el RMS da dentro de 0,4 dB, las bandas dentro de 0,7 dB y la envolvente con correlación 0,98-0,99
+  (2D/5, 2D/7). Va a más de 100 veces el tiempo real. Se compila sola en `work/snd/timbres/genrender.so`.
+  Arreglo: `blip_read_samples` con 0 muestras lee una de más (sin BLIP_ASSERT), así que no se llama con 0.
+- `spcrun.c`: la orden `voces MÁSCARA` (desde ese cuadro solo suenan esas voces). Sirve para grabar una nota sola
+  del SNES con su ADSR/GAIN, su altura, su vibrato, su paneo y, si se quiere, su eco.
+- `mksnd.py`: `MM_SND_VARIANTE=fiel|media|sega|eleccion` (`tools/snd/variantes_b.txt` y `eleccion_b.txt`) y la clave
+  `nivelN=dB` (el nivel de un instrumento solo en la pista N, también el `pcm_db` de un golpe PCM). Sin la variable,
+  la salida es la de siempre.
+- `estilos.py --notas` y `--coherencia` también leen `MM_SND_VARIANTE`.
+
+### Qué mide (`--medir`)
+
+Por cada instrumento de cada canción elige 6 notas que el SNES toca de verdad: la más grave, la más aguda, la del
+medio, la más larga, la más corta, la más fuerte y una suave. No toma las de un fundido (menos del 12 % de la más
+fuerte). Graba cada nota sola en el SNES, seca y con eco, y en la Genesis con lo que escribe `convert_track`, con el
+LFO y la cola del estilo. Después mide:
+
+- **volumen**: RMS, pico y sonoridad K (BS.1770). Se compara contra el desfase de la mezcla de esa canción, porque
+  lo que importa es cuánto suena el instrumento dentro de su canción;
+- **envolvente**: ataque (-20 a -3 dB), caída a -6 dB, sostén, suelta, duración (-30 dB) y la cola contra el SNES
+  con su eco;
+- **afinación**: YIN, en cents. Una octava corrida da 1200;
+- **timbre**: 40 bandas mel, MFCC, brillo (centroide), armónicas y la distancia de las bandas en el tiempo. Lleva un
+  piso de -30 dB, porque el ruido del DAC de 9 bits del YM2612 (-35 a -45 dB) inflaba el brillo;
+- **vibrato y trémolo**: la parte de 3-9 Hz de la altura y del volumen.
+
+Cada diferencia se cuenta en unidades de "se nota claro" y se eleva al cuadrado, con tope 9 por término. La nota es
+`100·exp(-c·ln2/6)`, de 0 a 100. La tabla va de peor a mejor. La percusión (`tipo=bateria`, ya aprobada) no entra en
+la tabla.
+
+### El ajuste (`--ajustar`)
+
+CMA-ES sobre 39 números: realimentación y, por operador, MUL, DT, TL, KS, AR, D1R, SL, D2R y RR, más FMS/AMS.
+Empieza desde el parche B. Se prueban el algoritmo del B y los que tienen un portador más o uno menos. Se buscan 600
+parches por instrumento, con 4 procesos, y cada instrumento queda guardado en `work/snd/timbres/ajuste/*.pkl` (se
+retoma desde ahí). El carácter Sega se cuida con la distancia de timbre contra el sonido B, con un peso λ:
+
+- **fiel** (λ 0,1): lo más parecido al SNES;
+- **media** (λ 0,45);
+- **sega** (λ 0,8): el timbre B. Los moduladores, el algoritmo y la realimentación casi no se mueven; la envolvente
+  de los portadores sí, porque es la de la nota y no el carácter.
+
+Ninguna variante puede quedar peor que el parche B con su misma medida. La afinación se corrige con la mediana de los
+cents, en octavas y `f0`. Cada nota queda tan fuerte como con el parche B. Como la búsqueda es al azar, `--unir` junta
+dos corridas y se queda con la mejor de cada variante, y fiel nunca queda debajo de media. `--elegir` escribe
+`eleccion_b.txt`: la variante de nota más alta, pero si una con más carácter Sega queda a menos de 5 puntos, esa; y la
+B si ninguna le gana por 5. `--revisar-croma` mira la canción entera: si con otra variante la armonía (croma cada
+0,1 s, `sndcmp.chroma`) se parece más al SNES, cambia la elección. Así volvieron a B el órgano del título (03 24: su
+variante aditiva tenía la 3ª y la 5ª armónicas fuertes y ensuciaba los acordes; croma 0,69 contra 0,88) y las cuerdas
+de Ridley (24 28; 0,67 contra 0,70).
+
+### La mezcla (`--mezcla`, `--equilibrar`)
+
+Mide cuánto suena cada muestra dentro de su canción: la sonoridad K de esa muestra sola (orden `solo` de spcrun; en la
+Genesis, las otras voces calladas en los estados) contra la canción entera. En el SNES va con eco; en la Genesis, con
+los arreglos, la cola y la batería PCM. `--equilibrar` pone `nivelN=` en cada instrumento para que suene como en el
+SNES, y lleva todas las canciones al mismo desfase contra el SNES (-3,9 dB, la mediana de B). Así las canciones
+quedan entre sí como en el SNES. La percusión aprobada solo se toca si se aleja más de 3 dB.

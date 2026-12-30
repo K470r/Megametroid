@@ -7,7 +7,9 @@
 #   make snd        rehace solo el sonido (tools/snd/mksnd.py, con tools/snd/instrumentos.txt) y la ROM: para ajustar
 #                   los instrumentos a oído (docs/55). Con MM_SND_ESTILO=a|b (make snd MM_SND_ESTILO=a), las pistas de
 #                   tools/snd/arreglos.txt suenan con ese estilo (docs/55, "Estilos"); sin él, como hoy. Un `make rom`
-#                   después usa el sonido que quedó: para volver al de hoy, `make snd` sin MM_SND_ESTILO
+#                   después usa el sonido que quedó: para volver al de hoy, `make snd` sin MM_SND_ESTILO.
+#                   Con MM_SND_VARIANTE=fiel|media|sega|eleccion, los instrumentos de B ajustados por
+#                   tools/snd/timbres.py (tools/snd/variantes_b.txt, eleccion_b.txt; docs/55, "Timbres")
 #   make fur        las canciones del juego como proyectos de Furnace en work/furnace/ (tools/snd/mkfur.py, docs/55)
 #   make clean      borra out/
 #

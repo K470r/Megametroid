@@ -873,3 +873,125 @@ Genesis, las otras voces calladas en los estados) contra la canción entera. En 
 los arreglos, la cola y la batería PCM. `--equilibrar` pone `nivelN=` en cada instrumento para que suene como en el
 SNES, y lleva todas las canciones al mismo desfase contra el SNES (-3,9 dB, la mediana de B). Así las canciones
 quedan entre sí como en el SNES. La percusión aprobada solo se toca si se aleja más de 3 dB.
+
+### Lo medido (2026-12-30, las 8 canciones de la prueba)
+
+Nota de parecido de cada instrumento (0-100), del peor al mejor según el B de hoy. En la columna "elegida" va la
+variante de `eleccion_b.txt`.
+
+| canción | instrumento | B | fiel | media | sega | elegida |
+|---|---|---|---|---|---|---|
+| título | 03 29 b_coro | 2 | 39 | 35 | 25 | 33 (media) |
+| título | 03 30 b_celesta | 3 | 19 | 18 | 11 | 18 (media) |
+| prólogo | 36 11 b_pad | 4 | 20 | 14 | 6 | 25 (fiel) |
+| prólogo | 36 24 b_pizz | 6 | 48 | 44 | 45 | 50 (media) |
+| vuelo | 2D 12 b_celesta | 6 | 49 | 49 | 26 | 49 (media) |
+| huida / Ridley | 24 28 b_cuerdas | 9-10 | 49-51 | 42-51 | 11-38 | 8-9 (B, por el croma) |
+| explosión y viaje | 2D 11 b_pad | 9 | 42 | 31 | 9 | 42 (fiel) |
+| huida / Ridley | 24 26 b_trompas | 11-16 | 53-65 | 53-65 | 46-66 | 44-65 (sega) |
+| prólogo | 36 27 b_cuerdas | 12 | 50 | 49 | 10 | 54 (media) |
+| título | 03 31 b_coro | 14 | 32 | 26 | 14 | 32 (fiel) |
+| prólogo | 36 25 b_catedral | 15 | 47 | 47 | 22 | 47 (media) |
+| huida / Ridley | 24 27 b_trompas | 15-18 | 80-83 | 80-83 | 65-66 | 80-83 (media) |
+| sala | 2D 24 b_viento | 22 | 50 | 50 | 50 | 50 (sega) |
+| huida / Ridley | 24 25 b_bajo | 28-29 | 29-30 | 29-30 | 28-29 | 29-30 (B) |
+| título | 03 26 b_flauta | 37 | 63 | 63 | 49 | 62 (media) |
+| huida / Ridley | 24 29 b_trompeta | 38-47 | 54-69 | 54-69 | 38-47 | 54-69 (media) |
+| título | 03 25 b_flauta | 41 | 77 | 77 | 65 | 77 (media) |
+| título | 03 24 b_catedral | 42 | 69 | 69 | 72 | 42 (B, por el croma) |
+| prólogo | 36 36 b_flauta | 49 | 72 | 72 | 75 | 75 (sega) |
+
+Medianas: B 14,8; fiel 50,0; media 48,8; sega 33,5; elegida 47,9. Lo que más cambió, en la elegida contra B:
+
+- **coros del título** (03 29, 03 31): el brillo pasa de +0,7 octavas a +0,04/+0,3, la envolvente de 23 a 5 dB
+  y la duración de +1,8 a +0,1 octavas.
+- **celestas** (03 30, 2D 12): el brillo pasa de +1,06/+0,88 octavas a +0,21/+0,25, la envolvente de 14-17 a 7-9 dB
+  y la duración de -1,0/+0,9 a -0,3/+0,04 octavas.
+- **cuerdas del prólogo y pizz** (36 27, 36 24): la envolvente pasa de 27/20 a 6/5 dB y la duración de +1,9/+1,6 a
+  +0,3/-0,1 octavas. Era la cola del RR 7 del parche.
+- **trompas** (24 26): la afinación pasa de -9/-10 cents a +1/+2 (`f0`).
+- **viento de la sala** (2D 24): la afinación pasa de -40 a -29 cents y el brillo de -0,95 a -0,69 octavas.
+
+La columna `son` de las tablas es la nota sola, sin `nivelN`. Lo que se oye en la mezcla está en `mezcla_*.txt`.
+
+**La mezcla**, con la elegida y sus niveles (`timbres.py --mezcla --variante eleccion`):
+
+| canción | contra el SNES, B → elegida | instrumento más corrido dentro de la mezcla, B → elegida |
+|---|---|---|
+| título | -7,6 → -3,6 dB | coros +10,5/+10,0 → -0,2/0 dB; celesta +7,9 → +1,3 dB |
+| prólogo | -3,8 → -3,9 dB | b_pad -4,7 → +0,3 dB; hi-hat -5,8 → -0,3 dB |
+| vuelo a Ceres | -1,4 → -3,7 dB | **la nave (2D 25, estruendo): +2,5 → +0,9 dB**; b_pad -4,2 → -0,9 dB |
+| sala | -3,4 → -4,0 dB | (una sola muestra) |
+| Ridley | -7,1 → -4,0 dB | trompas -2,6 → +0,2 dB |
+| huida | -6,0 → -4,0 dB | ambiente (30) -10,4 → -0,4 dB; trompas y cuerdas -3 → -0,5 dB |
+| explosión y viaje | -3,1 → -3,9 dB | **la nave (2D 25): +7,2 → +0,5 dB**; b_pad -3,9 → +0,3 dB |
+| explosión con Samus | -4,0 → -4,0 dB | (solo la explosión) |
+
+**La nave del modo 7.** Es el golpe grande de Ceres (muestra 2D 25), que en B va como PCM `golpe_b` más ruido. No
+hay efectos de sonido en esas escenas (`sm_8b.c` no pide ninguno): la nave es parte de la música 2D/5 y 2D/7. Estaba
+alta por dos razones:
+
+- dentro de la mezcla sonaba +2,5 dB (vuelo) y +7,2 dB (explosión) más fuerte que en el SNES;
+- la canción del vuelo era 2,3-6 dB más fuerte, contra el SNES, que las demás.
+
+Con la elegida baja 4,5 y 7 dB (`nivel5=-4,5 nivel7=-7` sobre el `pcm_db`, es decir, en las copias del PCM cada
+4 dB). La canción del vuelo queda como las otras. Dentro de la mezcla, el resto de la percusión de B sigue igual:
+solo sube o baja con su canción. Se corrigieron solo los golpes que se alejaban más de 3 dB: la nave y el hi-hat del
+prólogo, que estaba 5,8 dB por debajo y quedaba tapado.
+
+**Las 8 canciones en la rocola** (`estilos.py`; croma por cuadro, envolvente y volumen contra el SNES, B → B2):
+
+| canción | croma | envolvente | volumen |
+|---|---|---|---|
+| título | 0,86 → 0,87 | 0,80 → 0,90 | -10,1 → -4,4 dB |
+| prólogo | 0,72 → 0,78 | 0,95 → 0,96 | -2,8 → -2,9 dB |
+| vuelo | 0,55 → 0,59 | 0,74 → 0,85 | -2,3 → -3,6 dB |
+| sala | -0,24 → -0,06 | 0,52 → 0,41 | -5,3 → -4,8 dB |
+| Ridley | 0,63 → 0,64 | 0,89 → 0,90 | -7,6 → -3,9 dB |
+| huida | 0,72 → 0,72 | 0,47 → 0,54 | -6,9 → -4,3 dB |
+| explosión y viaje | 0,51 → 0,61 | 0,88 → 0,98 | -4,5 → -4,3 dB |
+| explosión con Samus | 0,24 → 0,24 | 0,94 → 0,94 | -6,3 → -6,3 dB |
+
+Hay que tener en cuenta dos cosas:
+
+- La sala es un retumbo de 20-40 Hz, sin notas: su croma no dice nada.
+- La explosión con Samus es solo percusión: queda igual.
+
+`estilos.py --notas b` con la elegida da las mismas notas que el SNES en las 8 pistas. En Ridley y la huida 125 y 48
+notas quedan a menos de medio semitono: es la afinación corregida de las trompas. `--coherencia b` da 0 golpes fuera
+de lugar. La ROM B2 usa 6 páginas, como B, y `.data` + 0x16e = 0x2FFAAE (debajo de 0x300000).
+
+### Cómo se usa
+
+```
+python3 tools/snd/timbres.py sm/sm.smc --medir --audio carpeta [--variante b|fiel|media|sega|eleccion]
+python3 tools/snd/timbres.py sm/sm.smc --ajustar --procesos 4        # (unos 70 min las 8 canciones; se retoma)
+python3 tools/snd/timbres.py sm/sm.smc --revisar-croma
+python3 tools/snd/timbres.py sm/sm.smc --equilibrar --variante eleccion --umbral-perc 3
+python3 tools/snd/timbres.py sm/sm.smc --entrega out/entrega/instrumentos
+make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion                   # la ROM con lo elegido (B2)
+```
+
+`--canciones todas` toma las 37 canciones (las que tengan estilo en `arreglos.txt`; sin estilo, compara los
+instrumentos de hoy). Para otra canción alcanza con asignarle instrumentos en `estilo_b.txt` y correr lo mismo.
+
+### Lo que queda
+
+- **Las cuerdas de Ridley y la huida** (24 28) siguen con B: tienen la peor nota (8-9). Su cola es larga (+2,2
+  octavas de duración, envolvente 30 dB), por el RR del parche y la regla `cola`. La variante fiel arreglaba eso, pero
+  ensuciaba la armonía. Habría que probar el parche B con la envolvente de la fiel.
+- **El bajo de Ridley** (24 25): ninguna variante le gana (29-30). Es más oscuro que el SNES: brillo -0,6 octavas y
+  espectro a 9 dB.
+- Sumar el croma de cada nota a la medida del ajuste, para que la búsqueda ya no elija armónicas que ensucian.
+- **La nota del prólogo que sigue sonando suave.** En la rocola, la pista 0 (lo que pide la intro al terminar el
+  prólogo, `QueueMusic_Delayed8(0)`) calla todo en menos de 0,25 s: no se repite así. Hay que grabarlo en el juego.
+- `make fur` todavía no conoce las variantes.
+
+Los archivos (no van a git):
+
+- `out/entrega/instrumentos/`: el índice `LEEME.txt`, `tabla_*.txt`, `mezcla_*.txt` y los audios de cada instrumento
+  y variante, `*_1_snes_luego_genesis.mp3` y `*_2_snes_izq_genesis_der.mp3`;
+- `out/entrega/musica_prueba_b2/`: las 8 canciones en SNES, B y B2;
+- `out/entrega/Megametroid_beta_097_dev_INSTRUMENTOS.zip`: las dos carpetas anteriores;
+- `out/entrega/Megametroid_beta_097_dev_MUSICA_B2.zip`: la ROM. Arranca en la intro: el laboratorio en el cuadro
+  900, con sonido.

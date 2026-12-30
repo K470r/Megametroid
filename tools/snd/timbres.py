@@ -26,6 +26,14 @@ Para cada instrumento (muestra BRR del SNES, CONJ SRCN) de las canciones que se 
 Uso:
   timbres.py sm.smc --medir [--canciones piloto|todas|03/5,24/5] [--variante b|fiel|media|sega|eleccion] [--audio carpeta]
   timbres.py sm.smc --ajustar [--canciones ...] [--evals N] [--solo CONJ:SRCN,...]
+  timbres.py sm.smc --ajustar --croma [--variantes fiel_croma,media_croma,sega_croma,b_env] [--solo ...]
+                                     con la armonía en el costo: el croma de cada nota (PESOS["croma_nota"]) y el de
+                                     la canción entera con el resto como en la elección de hoy (Armonia); variantes
+                                     *_croma y b_env (el B con otra envolvente y brillo); se guarda por variante en
+                                     work/snd/timbres/ajuste_croma/ y se retoma. Parten también de semillas_b.txt
+  timbres.py sm.smc --comparar-croma [--variantes ...] [--tabla archivo]
+                                     cada instrumento con cada variante, en la canción de la elección de hoy, con la
+                                     armonía en la nota: lo que mejora la elección
   timbres.py sm.smc --mezcla [--canciones ...] [--variante ...] [--tabla archivo]
                                      cuánto suena cada muestra dentro de su canción, SNES contra Genesis
   timbres.py sm.smc --equilibrar [--variante fiel,media,sega] [--objetivo -3.9]
@@ -401,6 +409,9 @@ def medidas(x, hz, rel_s=None, fs=FS, rapido=False):
             hs.append(10 * np.log10(sp[sel].max() + 1e-12) if sel.any() else -60.0)
         hs = np.array(hs)
         r["armonicas"] = np.maximum(hs - hs.max(), -50)
+    # el croma de la nota (12 notas, 80-4000 Hz, como sndcmp.chroma): dónde caen sus armónicas. La 3ª armónica es la
+    # quinta y la 5ª la tercera: un timbre que las tiene más fuertes que el SNES suena bien solo pero ensucia el acorde
+    r["croma"] = croma_espectro(m, fs)
     # la altura y el vibrato: YIN cada 10 ms en lo que suena, ventanas de 60 ms (o más para las notas graves)
     r["f0"], r["vib_cents"], r["vib_hz"], r["trem_db"] = None, 0.0, 0.0, 0.0
     if hz and hz > 20:
@@ -442,6 +453,20 @@ def medidas(x, hz, rel_s=None, fs=FS, rapido=False):
             p = np.polyfit(t, sus, 1)
             r["trem_db"] = float(np.std(sus - np.polyval(p, t)) * np.sqrt(2))
     return r
+
+
+def croma_espectro(m, fs):
+    """el croma de una nota (o de cualquier tramo): el espectro de alta resolución de sus primeros 2 s, cada casilla
+    de 80 a 4000 Hz sumada a su nota (12, la del medio a 440 Hz), y normalizado a suma 1"""
+    n = len(m)
+    N = 1 << int(np.ceil(np.log2(max(4096, min(n, 1 << 16)))))
+    seg = m[:N] if n >= N else np.concatenate([m, np.zeros(N - n)])
+    sp = np.abs(np.fft.rfft(seg * np.hanning(N))) ** 2
+    frq = np.fft.rfftfreq(N, 1 / fs)
+    sel = (frq > 80) & (frq < 4000)
+    pc = np.round(12 * np.log2(frq[sel] / 440.0)).astype(int) % 12
+    c = np.bincount(pc, weights=sp[sel], minlength=12)
+    return c / (c.sum() + 1e-12)
 
 
 def alinear(a, b):
@@ -510,6 +535,8 @@ def distancias(a0, b, w=None):
     else:
         d["afinacion_cents"] = 0.0
     d["vibrato_cents"] = b["vib_cents"] - a["vib_cents"]
+    # el croma de la nota: la distancia de variación total (0 igual, 1 nada en común)
+    d["croma_nota"] = float(0.5 * np.abs(a["croma"] - b["croma"]).sum()) if "croma" in a and "croma" in b else 0.0
     d["tremolo_db"] = b["trem_db"] - a["trem_db"]
     return d
 
@@ -528,6 +555,8 @@ PESOS = {
     "brillo_oct": (0.5, 0.8, "timbre"),
     "mfcc": (4.0, 0.5, "timbre"),
     "armonicas_db": (10.0, 0.5, "timbre"),
+    # (la armonía es un defecto, no el carácter: el estilo B también tiene que dejar los acordes como en el SNES)
+    "croma_nota": (0.15, 0.8, "defecto"),
 }
 PESO_SONORIDAD = (3.0, 1.0)                            # la sonoridad contra la de la mezcla (ver equilibrio)
 
@@ -698,7 +727,19 @@ def equilibrio(filas):
     return out
 
 
-def medir_todo(rom, canciones, variante="b", audio=None, estilo="b", spc=None, filtro=None):
+_ARMONIAS = {}
+
+
+def armonia_de(rom, song, track, srcn, contexto, spc):
+    key = (song, track, srcn, contexto)
+    if key not in _ARMONIAS:
+        _ARMONIAS[key] = Armonia(rom, song, track, srcn, variante=contexto, spc=spc)
+    return _ARMONIAS[key]
+
+
+def medir_todo(rom, canciones, variante="b", audio=None, estilo="b", spc=None, filtro=None, armonia=None):
+    """armonia: la variante del resto de la canción ("eleccion": la de hoy) para medir también el croma de la canción
+    entera con cada instrumento (Armonia) y sumarlo al costo; None, solo la nota sola"""
     tab, pat, reglas = tablas(estilo, variante)
     filas = []
     for song, track in canciones:
@@ -725,6 +766,12 @@ def medir_todo(rom, canciones, variante="b", audio=None, estilo="b", spc=None, f
     for f in filas:
         f["off"] = eq[(f["song"], f["track"])]
         f["costo"] = costo(f["ds"], off=f["off"])
+        f["croma"] = (None, None)
+        if armonia and f["ins"].kind == "fm":
+            A = armonia_de(rom, f["song"], f["track"], f["srcn"], armonia, spc)
+            if A.ok:
+                f["croma"] = A.medir(f["ins"])
+                f["costo"] += costo_armonia(f["croma"][0], A.r_hoy)
         f["nota"] = nota100(f["costo"])
     if audio:
         audio.mkdir(parents=True, exist_ok=True)
@@ -882,16 +929,163 @@ def tabla_texto(filas, titulo):
     out = [f"# {titulo}", "# de peor a mejor. nota: parecido de 0 a 100 (ver docs/55, \"Timbres\"); son: la sonoridad del",
            "# instrumento contra la de su mezcla (dB; 0 = como en el SNES); env: diferencia de la envolvente (dB);",
            "# esp: del espectro (dB); brillo: centroide de la Genesis contra el del SNES (octavas); afin: cents; dur:",
-           "# duración (octavas, + más larga); cola: con el eco del SNES (octavas); vib: vibrato de más (cents)",
+           "# duración (octavas, + más larga); cola: con el eco del SNES (octavas); vib: vibrato de más (cents);",
+           "# crN: croma de la nota sola (variación total, 0 igual); crC: croma de la canción entera en los tramos del",
+           "# instrumento (correlación con el SNES, 1 igual; - sin medir)",
            f"{'canción':24s} {'CONJ':4s} {'mues':4s} {'instrumento':14s} {'nota':>5s} {'son':>6s} {'env':>5s} "
-           f"{'esp':>5s} {'brillo':>6s} {'afin':>6s} {'dur':>5s} {'cola':>5s} {'vib':>5s} {'ataque':>7s}"]
+           f"{'esp':>5s} {'brillo':>6s} {'afin':>6s} {'dur':>5s} {'cola':>5s} {'vib':>5s} {'ataque':>7s} {'crN':>5s} "
+           f"{'crC':>5s}"]
     for f in fs_:
         r = f["res"]
+        cr = (f.get("croma") or (None, None))[0]
         out.append(f"{f['cancion']:24s} {f['song']:02X}   {f['srcn']:4d} {str(f['parche'])[:14]:14s} {f['nota']:5.1f} "
                    f"{r['sonoridad_db'] - f['off']:+6.1f} {r['envolvente_db']:5.1f} {r['espectro_db']:5.1f} "
                    f"{r['brillo_oct']:+6.2f} {r['afinacion_cents']:+6.0f} {r['duracion_oct']:+5.2f} "
-                   f"{r['cola_oct']:+5.2f} {r['vibrato_cents']:+5.1f} {r['ataque_ms']:+6.0f}ms")
+                   f"{r['cola_oct']:+5.2f} {r['vibrato_cents']:+5.1f} {r['ataque_ms']:+6.0f}ms "
+                   f"{r.get('croma_nota', 0):5.2f} " + (f"{cr:5.2f}" if cr is not None else "    -"))
     return "\n".join(out) + "\n"
+
+
+# ------------------------------------------------------------------------------------------------ la armonía
+def croma_rapido(x, fs=FS, step=0.1, win=0.4):
+    """sndcmp.chroma (12 notas cada 0,1 s, ventanas de 0,4 s, 80-4000 Hz), por tandas con numpy"""
+    n, hop = int(fs * win), int(fs * step)
+    if len(x) <= n:
+        return np.zeros((0, 12))
+    fr = np.fft.rfftfreq(n, 1 / fs)
+    sel = (fr > 80) & (fr < 4000)
+    pc = np.round(12 * np.log2(fr[sel] / 440.0)).astype(int) % 12
+    M = np.zeros((sel.sum(), 12))
+    M[np.arange(sel.sum()), pc] = 1.0
+    w = np.hanning(n).astype(np.float32)
+    starts = np.arange(0, len(x) - n, hop)
+    out = []
+    x = np.asarray(x, dtype=np.float32)
+    for i in range(0, len(starts), 64):
+        idx = starts[i:i + 64, None] + np.arange(n)[None, :]
+        sp = np.abs(np.fft.rfft(x[idx] * w, axis=1)[:, sel]) ** 2
+        c = sp @ M
+        out.append(c / (c.sum(1, keepdims=True) + 1e-9))
+    return np.concatenate(out)
+
+
+def corr_filas(a, b):
+    """la correlación de cada fila de a con la de b (las filas sin variación quedan fuera: NaN)"""
+    a = a - a.mean(1, keepdims=True)
+    b = b - b.mean(1, keepdims=True)
+    den = np.sqrt((a * a).sum(1) * (b * b).sum(1))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(den > 0, (a * b).sum(1) / den, np.nan)
+
+
+class Armonia:
+    """el instrumento dentro de su canción: el croma (sndcmp.chroma) de la canción entera de la Genesis, con el
+    resto de los instrumentos como en la elección de hoy (y sus niveles) y este con el parche que se prueba, contra el
+    del SNES, en los tramos en que suena este instrumento. Así la búsqueda ve lo que la nota sola no ve: un timbre con
+    armónicas que caen en otra nota del acorde, o una cola que se monta sobre el acorde siguiente.
+    El resto de la canción se toca una vez; en cada prueba solo se toca este instrumento (las voces que lo usan, con
+    los arreglos) y se suma, con la sonoridad que tiene con el parche de hoy (después vol= y nivelN= lo dejan así)."""
+
+    def __init__(self, rom, song, track, srcn, variante="eleccion", elec=None, spc=None, secs=75.0):
+        import bateria
+        c = Cancion(rom, song, track, spc)
+        self.song, self.track, self.srcn = song, track, srcn
+        V = c.V
+        act = ((V["srcn"] == srcn) & (V["env"] > 0)).any(1)
+        idx = np.nonzero(act[:c.end])[0]
+        self.ok = len(idx) > 30
+        if not self.ok:
+            return
+        self.f0 = max(0, int(idx[0]) - 30)
+        self.f1 = min(c.end, self.f0 + int(secs * 60))
+        a, _, _ = c.spc.run(f"f 1\nup {song}\nf 2\np 0 {track}\nf {self.f1 + 2}\n")
+        a = a[(self.f0 + 2) * 534:][:int((self.f1 - self.f0) / 60 * FS)]
+        self.ca = croma_rapido(a.mean(1))
+        # la tabla: los instrumentos con esa variante (la elección de hoy y sus niveles: "eleccion"); elec
+        # {srcn: variante} cambia la de algunos (con los niveles de la variante de la tabla)
+        te, pat, reglas = tablas("b", variante)
+        full = dict(te)
+        for s_, v in (elec or {}).items():
+            t, _, _ = tablas("b", v)
+            line = {k: x for k, x in t.get((song, s_), {}).items() if not k.startswith("nivel")}
+            line.update({k: x for k, x in te.get((song, s_), {}).items() if k.startswith("nivel")})
+            full[(song, s_)] = line
+        self.instrs = {s_: mksnd.make_instr(c.ram, song, s_, full, pat) for s_ in c.used}
+        mksnd.apply_track_level(self.instrs, track)
+        self.base = self.instrs[srcn]
+        self.rules = mksnd.Rules(reglas[(song, track)], pat) if (song, track) in reglas else None
+        want = {m for i in self.instrs.values() if i.kind == "bateria" for _, m in i.golpes} | \
+            {i.pcm for i in self.instrs.values() if i.kind == "bateria" and i.pcm}
+        self.drums = {k: b for k, b in bateria.kit("b").items() if k in want} or None
+        self.st = c.st[self.f0:self.f1]
+        otros = [s_ for s_ in c.used if s_ != srcn]
+        self.resto = self._tocar(st_solo(self.st, otros), self.instrs, pcm=True) if otros else \
+            np.zeros(int((self.f1 - self.f0) / 60 * FS), np.float32)
+        self.st_este = st_solo(self.st, [srcn])
+        solo = self._tocar(self.st_este, self.instrs)
+        self.son_base = self._son(solo)
+        # los tramos en que suena (el cuadro del medio de cada ventana del croma) y el corrimiento de la Genesis
+        a2 = act[self.f0:self.f1]
+        mid = np.arange(len(self.ca)) * 6 + 12
+        self.mask = a2[np.minimum(mid, len(a2) - 1)]
+        cg = croma_rapido(self.resto + solo)
+        best = (-2.0, 0)
+        for lag in range(-3, 4):
+            r = self._r(cg, lag, None)
+            if r > best[0]:
+                best = (r, lag)
+        self.lag = best[1]
+        self.r_hoy = self._r(cg, self.lag, self.mask)
+        self.r_cancion_hoy = best[0]
+
+    def _tocar(self, st, instrs, pcm=False):
+        n = len(st)
+        vg = mksnd.convert_track(st, instrs, None, n, mksnd.MIX, rules=self.rules, drums=self.drums if pcm else None)
+        return to_fs(render_vgm(vg.bytes(), n / 60 + 0.5, pcm=pcm), GEN_RATE)[:int(n / 60 * FS)].mean(1) \
+            .astype(np.float32)
+
+    @staticmethod
+    def _son(x):
+        k = _kweight(np.asarray(x, np.float64), FS)
+        return 10 * np.log10(np.mean(k ** 2) + 1e-12)
+
+    def _r(self, cg, lag, mask):
+        n = min(len(self.ca), len(cg))
+        x, y = self.ca[max(0, lag):n], cg[max(0, -lag):n]
+        k = min(len(x), len(y))
+        r = corr_filas(x[:k], y[:k])
+        if mask is not None:
+            m = mask[max(0, lag):][:k]
+            r = r[m[:len(r)]]
+        r = r[~np.isnan(r)]
+        return float(np.mean(r)) if len(r) else -1.0
+
+    def medir(self, ins):
+        """(la correlación del croma en los tramos de este instrumento, la de la canción entera) con este parche"""
+        if not self.ok:
+            return None, None
+        instrs = dict(self.instrs)
+        ins = copy.copy(ins)
+        ins.nivel = getattr(self.base, "nivel", {})
+        ins.vol = self.base.vol                         # (la sonoridad: la de hoy, abajo)
+        instrs[self.srcn] = ins
+        solo = self._tocar(self.st_este, instrs)
+        g = 10 ** ((self.son_base - self._son(solo)) / 20) if np.any(solo) else 1.0
+        cg = croma_rapido(self.resto + solo * g)
+        return self._r(cg, self.lag, self.mask), self._r(cg, self.lag, None)
+
+
+# cuánto pesa la armonía de la canción en el costo: (1 - correlación del croma en los tramos del instrumento) en
+# unidades de 0,15 (del 0,88 al 0,69 del órgano del título son 3,6 puntos de costo), con tope 16. No cuenta si con el
+# parche de hoy la correlación ya es menor que 0,3 (una canción sin notas: el retumbo de la sala de Ceres)
+PESO_ARMONIA = (0.15, 1.0, 16.0)
+
+
+def costo_armonia(r, r_hoy):
+    if r is None or r_hoy is None or r_hoy < 0.3:
+        return 0.0
+    u, w, tope = PESO_ARMONIA
+    return w * min(((1 - r) / u) ** 2, tope)
 
 
 # ------------------------------------------------------------------------------------------------ ajustar
@@ -958,9 +1152,15 @@ def afinar(filas):
     return -octs, f0
 
 
-def ajustar_caso(filas, evals=600, seed=1, lams=(("fiel", 0.1), ("media", 0.45), ("sega", 0.8))):
-    """las tres variantes de un instrumento (sus notas en todas las canciones que lo tocan). Devuelve
-    {variante: dict(ins, vol, costo, nota...)}"""
+def ajustar_caso(filas, evals=600, seed=1, lams=(("fiel", 0.1), ("media", 0.45), ("sega", 0.8)), armonias=None,
+                 semillas=None, semillas_fm=None):
+    """las variantes de un instrumento (sus notas en todas las canciones que lo tocan). armonias: una Armonia por fila
+    (la canción entera: el croma entra en el costo) o None. Devuelve {variante: dict(ins, vol, costo, nota...)}.
+    Una variante "env" (lam None) deja el timbre del parche B tal cual (algoritmo, realimentación, MUL, DT, TL, KS y
+    los moduladores) y busca solo la envolvente de los portadores (AR D1R SL D2R RR): el sonido B con la forma de la
+    nota del SNES. semillas: otros puntos de partida (vectores como a_vector) para "env": de ellos se toma la
+    envolvente de los portadores (la de la variante fiel, por ejemplo). semillas_fm: [(algoritmo, vector)] de
+    tools/snd/semillas_b.txt, parches pensados a mano desde donde también se busca (fiel, media y sega)"""
     import cma
     base = copy.copy(filas[0]["ins"])
     if base.kind != "fm" or base.ops is None:
@@ -969,22 +1169,25 @@ def ajustar_caso(filas, evals=600, seed=1, lams=(("fiel", 0.1), ("media", 0.45),
     base.oct += doct
     base.f0 = f0
     cache = {}
+    armonias = armonias or [None] * len(filas)
 
     def evaluar(ins, lam, rapido=True):
         key = (parche_txt(ins), ins.vol, lam, rapido)
         if key in cache:
             return cache[key]
         c, todo = 0.0, []
-        for f in filas:
+        for f, A in zip(filas, armonias):
             caso = f["caso"]
             gens = caso.genesis(ins)
             mg = caso.medir(gens, ins, rapido)
             ds = [distancias(a, b, w) for a, b, w in zip(caso.m_snes, mg, caso.m_eco)]
             dsb = [distancias(a, b) for a, b in zip(f["m_gen"], mg)]   # (el timbre del estilo B: el carácter Sega)
             # la sonoridad se arregla después con el volumen (vol=): no cuenta en la búsqueda del timbre
-            c += costo(ds, lam, dsb, off=None) / len(filas)
+            r = A.medir(ins) if A is not None and A.ok else (None, None)
+            ca = costo_armonia(r[0], A.r_hoy if A is not None and A.ok else None)
+            c += (costo(ds, lam or 0.0, dsb, off=None) + ca) / len(filas)
             if not rapido:
-                todo.append((ds, mg, gens))
+                todo.append((ds, mg, gens, r, ca))
         if rapido:
             cache[key] = (c, None)                      # (en la búsqueda solo se guarda el costo)
             return cache[key]
@@ -995,12 +1198,44 @@ def ajustar_caso(filas, evals=600, seed=1, lams=(("fiel", 0.1), ("media", 0.45),
     algs = [base.alg] + [a for a in range(8) if a != base.alg and abs(portadores(a) - portadores(base.alg)) <= 1]
     lo_b = [0] + [lo for _ in range(4) for _, lo, _ in RANGOS] + [0, 0]
     hi_b = [7] + [hi for _ in range(4) for _, _, hi in RANGOS] + [7, 3]
+    car_b = base.carriers()
+    # "b_env": la envolvente de los portadores y cuánto modula cada modulador (su TL: el brillo); el algoritmo, la
+    # realimentación, los MUL y DT (las armónicas y el carácter) y la envolvente de los moduladores quedan los del B
+    env_idx = [1 + 9 * o + i for o in car_b for i, (k, _, _) in enumerate(RANGOS) if k in ("ar", "d1r", "sl", "d2r", "rr")]
+    env_idx += [1 + 9 * o + i for o in range(4) if o not in car_b for i, (k, _, _) in enumerate(RANGOS) if k == "tl"]
+    env_idx = sorted(env_idx)
     for nombre, lam in lams:
         best = None
-        tries = algs[:3] if nombre == "fiel" else algs[:2] if nombre == "media" else algs[:1]
-        reg = 0.05 + 3.0 * lam * lam                    # (cuánto cuesta alejarse de los números del parche B)
-        sigma = 1.0 - 0.7 * lam                         # (y cuánto se aleja la búsqueda al empezar)
-        for alg in tries:
+        if lam is None:                                 # "env": solo la envolvente de los portadores del parche B
+            sub = np.array(env_idx)
+
+            def fobj_env(u):
+                v = x0.copy()
+                v[sub] = u
+                c, _ = evaluar(de_vector(base, v, base.alg), None)
+                return c
+            pts = [x0[sub]] + [np.asarray(sv, dtype=np.float64)[sub] for sv in (semillas or [])]
+            for k_, u0 in enumerate(pts):
+                es = cma.CMAEvolutionStrategy(list(np.clip(u0, np.array(lo_b)[sub], np.array(hi_b)[sub])), 0.8, {
+                    "CMA_stds": list(ESCALA[sub]), "seed": seed + k_, "verbose": -9,
+                    "maxfevals": max(60, evals // len(pts)), "popsize": 10,
+                    "bounds": [list(np.array(lo_b)[sub]), list(np.array(hi_b)[sub])]})
+                es.optimize(fobj_env)
+                for u in (es.result.xbest, u0):
+                    c = fobj_env(np.asarray(u, dtype=np.float64))
+                    if best is None or c < best[0]:
+                        v = x0.copy()
+                        v[sub] = np.asarray(u, dtype=np.float64)
+                        best = (c, de_vector(base, v, base.alg))
+            c_b = fobj_env(x0[sub])
+            if c_b <= best[0]:
+                best = (c_b, de_vector(base, x0, base.alg))
+        tries = [] if lam is None else algs[:3] if nombre.startswith("fiel") else algs[:2] \
+            if nombre.startswith("media") else algs[:1]
+        tries = [(a, x0) for a in tries] + ([] if lam is None else list(semillas_fm or []))
+        reg = 0.05 + 3.0 * (lam or 0) ** 2              # (cuánto cuesta alejarse de los números del parche B)
+        sigma = 1.0 - 0.7 * (lam or 0)                  # (y cuánto se aleja la búsqueda al empezar)
+        for alg, xs in tries:
             # (la envolvente de los portadores es la de la nota: un defecto si no es la del SNES, no el carácter;
             # alejarse de la de B cuesta poco. El timbre son los moduladores, el algoritmo y la realimentación)
             wreg = np.ones(len(x0))
@@ -1013,11 +1248,11 @@ def ajustar_caso(filas, evals=600, seed=1, lams=(("fiel", 0.1), ("media", 0.45),
                 ins = de_vector(base, v, alg)
                 c, _ = evaluar(ins, lam)
                 return c + reg * float(np.mean(wreg * ((v - x0) / ESCALA) ** 2)) + (0.3 if alg != base.alg else 0.0)
-            es = cma.CMAEvolutionStrategy(list(np.clip(x0, lo_b, hi_b)), sigma, {
+            es = cma.CMAEvolutionStrategy(list(np.clip(xs, lo_b, hi_b)), sigma, {
                 "CMA_stds": list(ESCALA), "seed": seed, "verbose": -9, "maxfevals": max(60, evals // len(tries)),
                 "popsize": 12, "bounds": [lo_b, hi_b]})
             es.optimize(fobj)
-            for v in (es.result.xbest, x0 if alg == base.alg else None):   # (nunca peor que el parche B)
+            for v in (es.result.xbest, x0 if alg == base.alg else None, xs):   # (nunca peor que el parche B)
                 if v is None:
                     continue
                 c = fobj(np.asarray(v, dtype=np.float64))
@@ -1026,45 +1261,130 @@ def ajustar_caso(filas, evals=600, seed=1, lams=(("fiel", 0.1), ("media", 0.45),
         ins = best[1]
         # el volumen: cada nota tan fuerte como con el parche B (la mezcla la arregla después --equilibrar)
         _, todo = evaluar(ins, lam, rapido=False)
-        dif = [d["sonoridad_db"] - db["sonoridad_db"] for f, (ds, _, _) in zip(filas, todo)
-               for d, db in zip(ds, f["ds"])]
+        dif = [d["sonoridad_db"] - db["sonoridad_db"] for f, t in zip(filas, todo)
+               for d, db in zip(t[0], f["ds"])]
         ins.vol = round(float(base.vol - np.median(dif)) * 2) / 2
         _, todo = evaluar(ins, lam, rapido=False)
-        cs = float(np.mean([costo(ds, off=f["off"]) for f, (ds, _, _) in zip(filas, todo)]))
-        res = [resumen(f["caso"].m_snes, mg, f["caso"].m_eco)[1] for f, (_, mg, _) in zip(filas, todo)]
+        cs = float(np.mean([costo(t[0], off=f["off"]) + t[4] for f, t in zip(filas, todo)]))
+        res = [resumen(f["caso"].m_snes, t[1], f["caso"].m_eco)[1] for f, t in zip(filas, todo)]
+        croma = [t[3] for t in todo]
         out[nombre] = dict(ins=ins, vol=ins.vol, costo=cs, nota=nota100(cs), todo=todo, res=res,
-                           oct=base.oct, f0=base.f0)
+                           oct=base.oct, f0=base.f0, croma=croma)
         nb = float(np.mean([f["nota"] for f in filas]))
-        log(f"    {nombre}: nota {nota100(cs):.1f} (B {nb:.1f}), alg {ins.alg}, vol {ins.vol:+.1f}")
+        log(f"    {nombre}: nota {nota100(cs):.1f} (B {nb:.1f}), alg {ins.alg}, vol {ins.vol:+.1f}, croma " +
+            ", ".join(f"{r[0]:.3f}" for r in croma if r[0] is not None))
     return out
 
 
 LAMS = (("fiel", 0.1), ("media", 0.45), ("sega", 0.8))
+# con la armonía en el costo (--croma): otros nombres, para no tocar las variantes de B2 (la elección aprobada)
+LAMS_CROMA = (("fiel_croma", 0.1), ("media_croma", 0.45), ("sega_croma", 0.8), ("b_env", None))
+VARIANTES = ("fiel", "media", "sega", "fiel_croma", "media_croma", "sega_croma", "b_env")
+SEGA_ANTES = ("b_env", "sega_croma", "sega", "media_croma", "media", "fiel_croma", "fiel")   # (de más a menos B)
+
+
+def semillas_env(key, base):
+    """los puntos de partida de "b_env": el parche B con la envolvente de los portadores de cada variante de B2 (fiel,
+    media, sega) puesta en los portadores del B (el promedio de los suyos, si tiene otra cantidad)"""
+    tab = {}
+    for v in ("fiel", "media", "sega"):
+        kv = mksnd.read_variants("b").get((key[0], key[1], v))
+        if not kv or "parche" not in kv:
+            continue
+        x = copy.copy(base)
+        mksnd.set_patch(x, kv)
+        env = np.mean([[x.ops[o][ORDEN[k]] for k in ("ar", "d1r", "sl", "d2r", "rr")] for o in x.carriers()], 0)
+        ops = [list(o) for o in base.ops]
+        for o in base.carriers():
+            for j, k in enumerate(("ar", "d1r", "sl", "d2r", "rr")):
+                ops[o][ORDEN[k]] = int(round(env[j]))
+        y = copy.copy(base)
+        y.ops = [tuple(o) for o in ops]
+        tab[v] = a_vector(y)
+    return list(tab.values())
+
+
+def semillas_archivo(key, base, path=None):
+    """tools/snd/semillas_b.txt: CONJ SRCN parche=... [lfo=] [am=]: parches pensados a mano (nuestros) desde donde
+    también empieza la búsqueda de ese instrumento, cuando el del B está lejos (el bajo de Ridley: el SNES tiene la 2ª,
+    la 5ª y la 7ª armónicas fuertes y el B casi solo la fundamental). Devuelve [(algoritmo, vector)]"""
+    path = path or HERE / "semillas_b.txt"
+    out = []
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        p = line.split("#")[0].split()
+        if len(p) >= 3 and (int(p[0], 0), int(p[1], 0)) == tuple(key):
+            x = copy.copy(base)
+            mksnd.set_patch(x, dict(t.split("=", 1) for t in p[2:]))
+            out.append((x.alg, a_vector(x)))
+    return out
 
 
 def _ajustar_job(args):
-    key, filas, evals, cuales = args
+    """un instrumento (sin --croma: sus tres variantes, en work/snd/timbres/ajuste/CONJ_SRCN.pkl) o, con --croma, una
+    variante de un instrumento (work/snd/timbres/ajuste_croma/CONJ_SRCN_variante.pkl). Lo que ya está guardado no se
+    vuelve a buscar (se retoma)"""
+    key, filas, evals, cuales, croma, rom = args[:6]
+    nombres = args[6] if len(args) > 6 else None
     import pickle
-    f = WORK / "ajuste" / f"{key[0]:02X}_{key[1]:02d}.pkl"
-    old = pickle.loads(f.read_bytes()) if f.exists() else {}
-    falta = tuple((n, l) for n, l in LAMS if n in cuales or n not in (old or {}))
-    if not falta:
+    import shutil
+    d = WORK / ("ajuste_croma" if croma else "ajuste")
+    d.mkdir(parents=True, exist_ok=True)
+    if not croma:
+        f = d / f"{key[0]:02X}_{key[1]:02d}.pkl"
+        old = pickle.loads(f.read_bytes()) if f.exists() else {}
+        falta = tuple((n, l) for n, l in LAMS if n in cuales or n not in (old or {}))
+        if falta:
+            r = ajustar_caso(filas, evals, lams=falta)
+            if r:
+                for v in r.values():
+                    v.pop("todo", None)                 # (los audios no se guardan)
+                old = dict(old or {}, **r)
+            f.write_bytes(pickle.dumps(old))
         return key, old
-    r = ajustar_caso(filas, evals, lams=falta)
-    if r:
-        for v in r.values():
-            v.pop("todo", None)                      # (los audios no se guardan)
-        old = dict(old or {}, **r)
-    f.write_bytes(pickle.dumps(old))
-    return key, old
+    out = {}
+    lams = [(n, l) for n, l in LAMS_CROMA if nombres is None or n in nombres]
+    spc, arms = None, None
+    try:
+        for n, l in lams:
+            f = d / f"{key[0]:02X}_{key[1]:02d}_{n}.pkl"
+            if f.exists() and n not in cuales:
+                out.update(pickle.loads(f.read_bytes()))
+                continue
+            if arms is None:
+                spc = mksnd.Spc(rom, WORK / f"spc_ar{os.getpid()}")
+                arms = [Armonia(rom, fl["song"], fl["track"], key[1], spc=spc) for fl in filas]
+                for fl, A in zip(filas, arms):          # (la nota del B, también con la armonía: así se comparan)
+                    r = A.medir(fl["ins"]) if A.ok else (None, None)
+                    fl["croma_b"] = r
+                    fl["costo"] = costo(fl["ds"], off=fl["off"]) + costo_armonia(r[0], A.r_hoy if A.ok else None)
+                    fl["nota"] = nota100(fl["costo"])
+                bb = dict(nota=float(np.mean([fl["nota"] for fl in filas])), croma=[fl["croma_b"] for fl in filas])
+                (d / f"{key[0]:02X}_{key[1]:02d}__b.pkl").write_bytes(pickle.dumps({"_b": bb}))
+            r = ajustar_caso(filas, evals, lams=((n, l),), armonias=arms,
+                             semillas=semillas_env(key, filas[0]["ins"]) if l is None else None,
+                             semillas_fm=semillas_archivo(key, filas[0]["ins"])) or {}
+            for v in r.values():
+                v.pop("todo", None)
+            f.write_bytes(pickle.dumps(r))              # (cada variante se guarda apenas termina)
+            out.update(r)
+    finally:
+        if spc is not None:
+            shutil.rmtree(spc.work, ignore_errors=True)
+    fb = d / f"{key[0]:02X}_{key[1]:02d}__b.pkl"
+    if fb.exists():
+        out.update(pickle.loads(fb.read_bytes()))
+    return key, out
 
 
 def ordenar_variantes(resultados):
     """fiel tiene que ser la que más se parece: si la búsqueda de media (que también vale para fiel: fiel solo pide
     menos carácter Sega) dio un parche más parecido, fiel es ese"""
     for r in resultados.values():
-        if r and "fiel" in r and "media" in r and r["media"]["nota"] > r["fiel"]["nota"]:
-            r["fiel"] = dict(r["media"])
+        for fi, me in (("fiel", "media"), ("fiel_croma", "media_croma")):
+            if r and fi in r and me in r and r[me]["nota"] > r[fi]["nota"]:
+                r[fi] = dict(r[me])
     return resultados
 
 
@@ -1081,10 +1401,12 @@ def escribir_variantes(path, grupos, resultados):
         if not r:
             continue
         filas = grupos[key]
-        nb = float(np.mean([f["nota"] for f in filas]))
+        nb = r["_b"]["nota"] if "_b" in r else float(np.mean([f["nota"] for f in filas]))
         donde = ", ".join(sorted({f["cancion"] for f in filas}))
         base = filas[0]["ins"]
         for nombre, v in r.items():
+            if nombre.startswith("_"):
+                continue
             ins = v["ins"]
             line = f"0x{key[0]:02X} {key[1]} {nombre} {parche_txt(ins)} vol={v['vol']:+.1f}"
             if abs(v["f0"] - base.f0) > 1e-6:
@@ -1092,6 +1414,10 @@ def escribir_variantes(path, grupos, resultados):
             if v["oct"] != base.oct:
                 line += f" oct={v['oct']}"
             line += f"   # nota {v['nota']:.0f} (B {nb:.0f}); {filas[0]['parche']}; {donde}"
+            if v.get("croma") and any(x[0] is not None for x in v["croma"]):
+                cb = r.get("_b", {}).get("croma") or [(None, None)] * len(v["croma"])
+                line += "; croma " + ", ".join(f"{x[0]:.2f}" + (f" (B {y[0]:.2f})" if y[0] is not None else "")
+                                               for x, y in zip(v["croma"], cb) if x[0] is not None)
             prev = old.get((key[0], key[1], nombre), "").split("#")[0].split()
             keep = [t for t in prev[3:] if t.startswith("nivel")]      # (los niveles de --equilibrar siguen)
             if keep:
@@ -1104,6 +1430,8 @@ def escribir_variantes(path, grupos, resultados):
             "#   fiel   lo más parecido al SNES (el timbre del estilo B casi no pesa)",
             "#   media  a medio camino",
             "#   sega   el timbre del estilo B; se arreglan sobre todo el volumen, la altura y la envolvente",
+            "#   fiel_croma, media_croma, sega_croma   lo mismo, con la armonía de la canción entera en la medida (--croma)",
+            "#   b_env  el parche B tal cual, con otra envolvente de los portadores y otro brillo (TL de los moduladores)",
             "# Se eligen con tools/snd/eleccion_b.txt (CONJ SRCN variante) o con MM_SND_VARIANTE=fiel|media|sega|eleccion",
             "# (make snd MM_SND_ESTILO=b MM_SND_VARIANTE=media). Sin MM_SND_VARIANTE, el estilo B de siempre.",
             "# CONJ SRCN VARIANTE clave=valor...  (como estilo_b.txt: parche=, lfo=, am=, vol=, f0=, oct=; lo demás de la línea",
@@ -1133,14 +1461,14 @@ def elegir_variantes(path, notas, margen=5.0):
     path.write_text("\n".join(L) + "\n")
 
 
-def leer_notas(path):
+def leer_notas(path, variantes=("fiel", "media", "sega")):
     """las notas de cada variante, de los comentarios de variantes_b.txt: {(conj, srcn): ({variante: nota}, nota B, parche)}"""
     import re
     out = {}
     for line in path.read_text().splitlines():
         p = line.split("#")[0].split()
         m = re.search(r"# nota (\d+) \(B (\d+)\); ([^;\s]+)", line)
-        if len(p) >= 3 and m and p[2] in ("fiel", "media", "sega"):
+        if len(p) >= 3 and m and p[2] in variantes:
             k = (int(p[0], 0), int(p[1], 0))
             d, _, _ = out.setdefault(k, ({}, float(m.group(2)), m.group(3)))
             d[p[2]] = float(m.group(1))
@@ -1349,6 +1677,57 @@ def revisar_croma(rom, canciones, umbral=0.015):
     return cambios
 
 
+def comparar_croma(rom, canciones, variantes, spc=None, margen=5.0):
+    """cada instrumento de esas canciones con cada variante, el resto de la canción como en la elección de hoy, con la
+    armonía (Armonia) en la nota. Devuelve el texto de la tabla y las propuestas: los instrumentos en que otra variante
+    le gana a la elegida por `margen` puntos sin bajar el croma de la canción"""
+    elec = mksnd.read_choice("b")
+    var_ok = mksnd.read_variants("b")
+    res = {}
+    for v in variantes:
+        filas, _ = medir_todo(rom, canciones, v, spc=spc, armonia="eleccion")
+        for f in filas:
+            if f["ins"].kind != "fm":
+                continue
+            tiene = v in ("b", "eleccion") or (f["song"], f["srcn"], v) in var_ok
+            res.setdefault((f["song"], f["srcn"]), {}).setdefault(v, []).append(
+                (f["track"], f["nota"], f["croma"][0], f["res"]["croma_nota"], tiene, f["parche"]))
+        del filas
+    L = ["# cada instrumento con cada variante (timbres.py --comparar-croma): nota (0-100, con la armonía de la canción",
+         "# entera en el costo) / croma de la canción en los tramos del instrumento; el resto de la canción como en la",
+         "# elección de hoy. * la elegida hoy; - la variante no tiene ese instrumento (suena el B)",
+         f"{'CONJ':4s} {'mues':4s} {'instrumento':12s} " + " ".join(f"{v:>13s}" for v in variantes) + "  propuesta"]
+    props = []
+    for key in sorted(res):
+        r = res[key]
+        hoy = elec.get(key, "b")
+        cel = []
+        for v in variantes:
+            x = r.get(v)
+            if not x or not x[0][4]:
+                cel.append(f"{'-':>13s}")
+                continue
+            n = np.mean([t[1] for t in x])
+            c = [t[2] for t in x if t[2] is not None]
+            cel.append(f"{('*' if v == hoy or (v == 'eleccion') else '')}{n:5.1f}/" +
+                       (f"{np.mean(c):.3f}" if c else "  -  "))
+        def nota(v):
+            return np.mean([t[1] for t in r[v]]) if v in r and r[v][0][4] else -1
+
+        def cr(v):
+            c = [t[2] for t in r.get(v, []) if t[2] is not None]
+            return np.mean(c) if c else None
+        base = nota("eleccion")
+        cands = [v for v in variantes if v not in ("eleccion",) and nota(v) >= base + margen and
+                 (cr(v) is None or cr("eleccion") is None or cr(v) >= cr("eleccion") - 0.005)]
+        pick = max(cands, key=nota) if cands else ""
+        if pick:
+            props.append((key, hoy, pick, base, nota(pick), cr("eleccion"), cr(pick)))
+        parche = r[variantes[0]][0][5] if variantes[0] in r else ""
+        L.append(f"{key[0]:02X}   {key[1]:4d} {str(parche)[:12]:12s} " + " ".join(cel) + f"  {pick}")
+    return "\n".join(L) + "\n", props
+
+
 def main():
     args = sys.argv[1:]
     rom = args[0]
@@ -1406,23 +1785,31 @@ def main():
         evals = int(opt("--evals", 600))
         filas, eq = medir_todo(rom, canciones, "b", spc=spc, filtro=filtro)
         grupos = agrupar([f for f in filas if f["ins"].kind == "fm"])
-        (WORK / "ajuste").mkdir(parents=True, exist_ok=True)
+        croma = "--croma" in args                       # (la armonía en el costo: variantes *_croma y b_env)
+        dd = WORK / ("ajuste_croma" if croma else "ajuste")
+        dd.mkdir(parents=True, exist_ok=True)
         if "--de-nuevo" in args:
-            for f in (WORK / "ajuste").glob("*.pkl"):
+            for f in dd.glob("*.pkl"):
                 f.unlink()
         cuales = tuple(opt("--rehacer", "").split(",")) if opt("--rehacer") else ()
-        jobs = [(k, g, evals, cuales) for k, g in sorted(grupos.items(), key=lambda kv: np.mean([f["nota"] for f in kv[1]]))]
-        for k, g, _, _ in jobs:
+        orden = sorted(grupos.items(), key=lambda kv: np.mean([f["nota"] for f in kv[1]]))
+        if croma:                                       # (un trabajo por instrumento y variante: los 4 núcleos)
+            quiero = opt("--variantes", ",".join(n for n, _ in LAMS_CROMA)).split(",")
+            jobs = [(k, g, evals, cuales, True, rom, (n,)) for n in quiero for k, g in orden]
+        else:
+            jobs = [(k, g, evals, cuales, False, rom) for k, g in orden]
+        for k, g in orden:
             log(f"ajusto {k[0]:02X} {k[1]} ({g[0]['parche']}; {', '.join(f['cancion'] for f in g)}): nota "
                 f"{np.mean([f['nota'] for f in g]):.1f}")
         res = {}
         from multiprocessing import Pool
-        with Pool(int(opt("--procesos", os.cpu_count() or 1))) as pool:
+        with Pool(int(opt("--procesos", os.cpu_count() or 1)), maxtasksperchild=1) as pool:
             for k, r in pool.imap_unordered(_ajustar_job, jobs):
-                res[k] = r
+                res.setdefault(k, {}).update(r or {})
                 log(f"listo {k[0]:02X} {k[1]}: " + ", ".join(f"{n} {v['nota']:.0f}" for n, v in (r or {}).items()))
         escribir_variantes(HERE / "variantes_b.txt", grupos, res)
-        elegir_variantes(HERE / "eleccion_b.txt", leer_notas(HERE / "variantes_b.txt"))
+        if not croma:                                   # (con --croma la elección se decide aparte: --comparar)
+            elegir_variantes(HERE / "eleccion_b.txt", leer_notas(HERE / "variantes_b.txt"))
         return 0
     if "--unir" in args:
         unir_variantes(HERE / "variantes_b.txt", Path(opt("--unir")))
@@ -1431,6 +1818,17 @@ def main():
     if "--revisar-croma" in args:
         for c_ in revisar_croma(rom, canciones, float(opt("--umbral", 0.015))):
             log(f"{c_[0]:02X} {c_[1]}: {c_[2]} -> {c_[3]} (croma {c_[4]:.3f} -> {c_[5]:.3f})")
+        return 0
+    if "--comparar-croma" in args:
+        vs = opt("--variantes", "b,eleccion," + ",".join(VARIANTES)).split(",")
+        txt, props = comparar_croma(rom, canciones, vs, spc=spc, margen=float(opt("--margen", 5)))
+        txt += "\n# propuestas (le ganan a la elegida por el margen sin bajar el croma):\n" + "".join(
+            f"#   {k[0]:02X} {k[1]:2d}: {hoy} -> {v} (nota {a:.1f} -> {b:.1f}, croma "
+            f"{'-' if c0 is None else f'{c0:.3f}'} -> {'-' if c1 is None else f'{c1:.3f}'})\n"
+            for k, hoy, v, a, b, c0, c1 in props)
+        print(txt)
+        if opt("--tabla"):
+            Path(opt("--tabla")).write_text(txt)
         return 0
     if "--elegir" in args:
         elegir_variantes(HERE / "eleccion_b.txt", leer_notas(HERE / "variantes_b.txt"), float(opt("--margen", 5)))

@@ -1,0 +1,14 @@
+# MegaMetroid — puntos de partida a mano para la búsqueda de tools/snd/timbres.py --ajustar --croma (docs/55, "Timbres").
+# Son parches FM nuestros, pensados mirando lo que mide el comparador (las armónicas del SNES contra las del B), para
+# los instrumentos en que la búsqueda desde el parche B no llega: un MUL distinto es un salto que CMA-ES no da solo.
+# CONJ SRCN parche=alg,fb,op1,op2,op3,op4 [lfo=fms:ams] [am=a,b,c,d]   (op: dt:mul:tl:ks:ar:d1r:sl:d2r:rr, como estilo_b.txt)
+#
+# el bajo de Ridley y de la huida (b_bajo). El SNES tiene la 2ª armónica casi tan fuerte como la fundamental y la 5ª,
+# la 7ª y la 9ª a -7/-14 dB; el B casi solo la fundamental (brillo -0,6 octavas). Un modulador MUL 6 sobre el
+# portador MUL 1 da las impares de arriba (1, 5, 7, 11) y el segundo portador en MUL 2, la octava
+0x24 25 parche=4,1,0:6:40:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:2:8:0:31:5:3:2:9
+0x24 25 parche=4,2,0:1:26:0:31:5:2:2:15,0:6:38:1:31:6:4:3:15,0:1:0:0:31:2:1:1:9,3:2:6:0:31:5:3:2:9
+0x24 25 parche=4,1,0:6:36:0:31:5:2:2:15,0:1:45:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:2:6:0:31:5:3:2:9
+# las cuerdas de Ridley y de la huida (b_cuerdas): el B con menos modulación (estaba +0,7 octavas más brillante en el
+# cuerpo de la nota) y una suelta corta (RR 11: el SNES suelta en 8 ms; con RR 5 quedaba 1 s de cola)
+0x24 28 parche=5,4,0:1:38:0:20:2:1:1:12,2:1:4:0:16:3:3:5:11,6:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0

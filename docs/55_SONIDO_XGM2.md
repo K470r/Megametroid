@@ -1443,11 +1443,28 @@ envolvente cada 0,1 s por bloques de 10 s con el mejor desfase de 0,6 s):
   cuadro 900);
 - `res/gen` quedó con el sonido por defecto; sin las claves nuevas (`pcm_cola`, `pcm_largo`, `pcm_corte`, `caida`)
   `mksnd.py` da lo de antes;
-- la regresión de imagen.
+- `make full` y la regresión de imagen: intro 0 distintos, Ceres y Zebes 32 (lo normal, rc=1).
+
+**Las herramientas** (en `tools/snd/`, para cualquier canción; todo lo que miden o graban sale de la ROM y no va a
+git):
+- `prologo.py`: el inventario del prólogo, cada instrumento contra el SNES con sus variantes (la tabla y los audios
+  solos) y el prólogo grabado en el juego;
+- `probar.py sm.smc 0xSS/T`: la canción en `genrender` con variantes y claves cambiadas (`31=timbal_snes:pcm_cola=2`)
+  contra el SNES, con las muestras PCM de la pista y sus KB, sin compilar; `--golpes N`: cada nota de una muestra
+  (voz, altura, volumen, duración, eco) y cada cuánto entra; `--curva N`: esa muestra sola en el SNES, nivel y
+  derecha-izquierda; `--canales`: los canales FM y PSG ocupados;
+- `juego.py --comparar`: grabaciones del juego contra el SNES (sonoridad, armonía y envolvente por bloques, paneo,
+  silencios: los golpes PCM perdidos), con los audios a la misma sonoridad y SNES izquierda / Genesis derecha;
+  `--pistas`: en qué cuadro de la consola se pide cada pista (la traza); `--nivel`: si una nota se corta donde debe;
+  `--paneo`: la curva derecha-izquierda contra la del SNES (la de la nave);
+- `grabar_juego.sh CARPETA [intro|ceres]`: la ROM de prueba con el sonido de `res/gen`, jugada en Genesis Plus GX: el
+  WAV y la traza;
+- `variantes_juego.sh 0xSS N CARPETA ESCENA v1 v2...`: compila y graba cada variante de una línea de
+  `eleccion_b.txt` y la repone.
 
 Los archivos (no van a git): `out/entrega/prologo/` (el prólogo grabado en el juego, los instrumentos solos, las
 tablas, `LEEME.txt`), `Megametroid_<v>_PROLOGO.zip` y `Megametroid_<v>_MUSICA_B3_PROLOGO.zip` (la ROM). Las medidas
-son `tools/snd/prologo.py` y `work/snd/prologo/`.
+están en `work/snd/prologo/`.
 
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 

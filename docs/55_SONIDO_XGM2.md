@@ -1247,6 +1247,8 @@ se oía:
 
 **Comprobado**: `--notas b` y `--coherencia b` con `eleccion` igual que antes (0 golpes fuera de lugar); la ROM B3 y la
 rocola compilan; la ROM arranca hasta la intro (el laboratorio en el cuadro 900); `.data` + 0x16e = 0x2FFAAE.
+`res/gen` quedó con el sonido por defecto (`make snd` y `make full`): `md_snd_data.s` y las pistas, iguales byte a byte
+a las de beta_097. La regresión de imagen: intro 0 distintos, Ceres y Zebes 32 (lo normal, rc=1).
 
 Los archivos (no van a git): `out/entrega/nave/` (las dos escenas en el SNES, beta_097, B3 antes y B3 ahora, cada una
 también con el SNES a la izquierda y la Genesis a la derecha; la Genesis subida para que el resto de la música suene

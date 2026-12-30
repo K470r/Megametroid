@@ -1254,6 +1254,105 @@ Los archivos (no van a git): `out/entrega/nave/` (las dos escenas en el SNES, be
 también con el SNES a la izquierda y la Genesis a la derecha; la Genesis subida para que el resto de la música suene
 como en el SNES), `Megametroid_beta_097_dev_NAVE.zip` y `Megametroid_beta_097_dev_MUSICA_B3_NAVE.zip` (la ROM).
 
+### El paneo de la nave (2026-12-30)
+
+Edwin, con la ROM B3_NAVE en la MiSTer: el volumen de la nave ya está bien, pero falta el paneo. "En el vuelo, el
+sonido de la nave viaja de izquierda a derecha, me imagino que como se mueve la nave; en la explosión y el viaje, de
+derecha a izquierda cuando escapa, y creería que otro de izquierda a derecha cuando llega a Zebes".
+
+**Cómo lo hace el SNES.** El paneo es de la música: el juego no pide efectos con paneo en esas escenas (en el vuelo no
+pide ninguno; en la explosión solo la superbomba, 1/$01, que suena al centro). La nave son 6 voces de la muestra 25, cada
+una con su volumen izquierdo y derecho del DSP; las que entran después lo hacen con un fundido de volumen:
+- **vuelo ($2D/5)**: cuadro 4, una voz a la izquierda (73/13); 11 y 38, dos a la derecha (13/73); 55, 67 y 78, tres
+  que suben desde 0 en unos 40 cuadros (51/9 izquierda, 7/41 derecha, 21/3 izquierda). La nave sola: empieza a la
+  izquierda (-15 dB, 0-0,2 s), pasa al centro, va a la derecha (+5 a +8 dB a los 0,6-1,0 s), sigue un poco a la
+  derecha (+2 a +4 dB, con un +7 a los 2,2 s) y la cola se va a la derecha (+10 a +15 dB, de 3,1 a 4 s, ya muy suave);
+- **explosión ($2D/7, 5,9-8,9 s)**: entra a la izquierda (59/29, -6 dB) y se va a la derecha (+3 a +17 dB), pero
+  ahí suenan las explosiones (muestra 8: la voz 0 a la izquierda y la 1 a la derecha, alternadas) y la superbomba: en la
+  mezcla del SNES queda al centro (±3 dB);
+- **viaje a Zebes (18,2-20,4 s)**: una voz a la izquierda (59/29, -6 dB) que se apaga; después la música (las muestras
+  11 y 12) se inclina un poco a la derecha (+2 a +4 dB). Es el "izquierda a derecha" de la llegada.
+
+**Qué puede la Genesis.** La nave en B es el PCM `golpe_b` y el ruido del PSG. El PSG no tiene paneo. El PCM sale por el
+DAC, el canal 6 del YM2612, que solo puede ir a la izquierda, al centro o a la derecha (el registro $B6), y es uno
+para todo el PCM: los golpes de la música y los efectos de los tres canales del XGM2 a la vez. El XGM2 sí lleva ese
+paneo desde la pista: xgm2tool pasa la escritura de $B6 al comando de paneo del canal 2 del puerto 1, y el Z80 la
+escribe (`FMCom_setPan1_CH2_*`). El controlador pone todo al centro al cargarse, pero no al parar ni al cambiar de
+pista. Lo estudiado:
+- **pasos I-C-D del DAC con el paneo del SNES**: sirve en las dos canciones; lo elegido;
+- **dos canales FM cruzados, o el cuerpo de la nave en FM**: en el vuelo hay FM libres (0 a 2 ocupados), pero en el viaje
+  a Zebes la música ocupa 3 a 5 canales. Habría que quitarle notas a la música, y la nave sonaría de otra forma;
+- **el DAC solo cuando no suenan efectos**: es parte de lo elegido. En la explosión el DAC se queda al centro: las
+  explosiones (bombo_b) y la superbomba sonarían movidas con la nave.
+
+**Lo hecho** (`mksnd.py`; claves de la tabla, como `nivelN`):
+- `panN=U`, en un golpe PCM: en la pista N, el DAC sigue a las voces del SNES de ese golpe. Por cuadro, cada voz pesa lo
+  que suena (su envolvente, su volumen y la muestra) en cada lado. Si un lado supera al otro en U dB, el DAC va a ese
+  lado; si no, al centro;
+- el plan se hace mirando la pista entera: un lado que dura menos de 6 cuadros (`PAN_MIN`) queda al centro, y un
+  centro corto entre dos veces el mismo lado toma ese lado. Así el cambio cae en el cuadro en que el SNES cambia, sin
+  esperar;
+- queda al centro si suena otro golpe PCM de la pista (en $2D/7, las explosiones, cuadros 101-485), en los cuadros de
+  `pansinN=a-b` (la superbomba: el SNES la pide 385 cuadros después de la pista; `pansin7=380-560`) y al terminar la
+  pista;
+- variantes de `0x2D 25`: `paneo` (U = 4 dB) y `paneo_vivo` (U = 2,5 dB). En `eleccion_b.txt` va `paneo_vivo`; con
+  `b`, al centro como B3. Sin `panN`, la salida no cambia: el sonido por defecto da los mismos archivos.
+
+| cambios del DAC (cuadros de la pista) | |
+|---|---|
+| vuelo, `paneo_vivo` | I 4-10, C 11-37, D 38-69, C 70-103, D 104-109, C 110-125, D 126-143, C 144-187, D 188-254, C desde 255 |
+| vuelo, `paneo` | I 4-10, C 11-37, D 38-63, C 64-189, D 190-254, C desde 255 |
+| explosión y viaje, las dos | C hasta 1090, I 1091-1226 (18,2-20,4 s), C desde 1227 |
+
+**Medido en el juego** (como en "La nave del modo 7": el vuelo con la ROM de prueba de la intro y la explosión con la
+del TAS, en Genesis Plus GX). La diferencia derecha-izquierda va cada 0,1 s. "Del mismo lado" cuenta las ventanas en
+que el SNES se inclina 3 dB o más y la Genesis también, hacia el mismo lado.
+
+| escena | | del mismo lado | correlación con el SNES | diferencia media |
+|---|---|---|---|---|
+| vuelo, 0-3 s | B3_NAVE | 2 de 15 | 0,32 | 3,7 dB |
+| | `paneo` | 7 de 15 | 0,67 | 4,0 dB |
+| | **`paneo_vivo`** | **12 de 15** | **0,73** | 4,0 dB |
+| viaje a Zebes, 18-20,6 s | B3_NAVE | 3 de 15 | 0,44 | 3,4 dB |
+| | con paneo | 8 de 15 | 0,72 | 2,3 dB |
+| explosión, 5,8-8,8 s | las tres | - | - | 1,7 dB (al centro, como la mezcla del SNES) |
+
+- En el juego, la Genesis cambia de lado 1 o 2 cuadros después que el SNES, lo mismo que tarda en empezar la nave
+  misma: va con la nave en pantalla. Se pide la pista en el mismo cuadro (cuadro 7842 de la consola en el vuelo, 4380
+  en la explosión) y la superbomba sigue en el 4766.
+- Lo que no se iguala: un lado del DAC es todo a ese lado. Donde el SNES se inclina 7 dB, la Genesis se inclina 18 dB;
+  por eso la diferencia media del vuelo no baja, aunque la nave vaya hacia el mismo lado. Con `genrender`, la canción
+  entera contra el SNES da en el vuelo 6,3 dB con B3, 5,9 con `paneo` y 6,1 con `paneo_vivo`; en la llegada, de 3,8
+  baja a 2,2.
+- La sonoridad K de los dos canales (la nave contra el resto de la canción):
+  - vuelo, 0-1,5 s: SNES +4,2, B3 +1,3, `paneo` +0,3, `paneo_vivo` +0,1;
+  - viaje, 18,3-20,5 s: SNES -1,9, B3 -1,3, con paneo -2,0;
+  - explosión: sin cambio (+6,2; SNES +6,3).
+  
+  Con un solo altavoz el vuelo pierde 1 dB. No se compensó porque el PCM va en pasos de 4 dB.
+- Fuera de esto: el PCM de la nave del vuelo termina a los 2,7 s y en el SNES la cola sigue hasta los 4 s (-25 a
+  -37 dB, tapada por la música); el `b_pad` (2D 11) del final del vuelo va del todo a un lado como cada nota FM (`pan`
+  de las voces, con el umbral de 0,4).
+- Riesgo: si una pista con paneo se corta en mitad de un lado, el DAC (y con él los efectos) queda en ese lado hasta
+  que otra pista lo escriba, porque el XGM2 no lo repone al parar. Dentro de la pista, el DAC vuelve al centro al
+  terminar cada tramo (cuadros 255 y 1227).
+
+**Comprobado**:
+- `--notas b` y `--coherencia b` con `eleccion`: igual que antes (0 golpes fuera de lugar);
+- compilan la ROM B3 y la rocola; la ROM arranca hasta la intro (el laboratorio en el cuadro 900);
+- `.data` + 0x16e = 0x2FFAAE;
+- `res/gen` quedó con el sonido por defecto (`make snd`, `make full`), sin escrituras de $B6;
+- la regresión de imagen: intro 0 distintos, Ceres y Zebes 32 (lo normal, rc=1).
+
+Los archivos (no van a git):
+- `out/entrega/paneo/`: las dos escenas en el SNES, B3_NAVE y cada opción, en estéreo; la curva (`curva_izq_der.png`
+  y `.txt`); `LEEME.txt`;
+- `Megametroid_beta_097_dev_PANEO.zip`: esa carpeta;
+- `Megametroid_beta_097_dev_MUSICA_B3_PANEO.zip`: la ROM, con `paneo_vivo`.
+
+Las medidas son `work/snd/nave/paneo/` (`curvas.py`, `son.py`, `grafico.py` y, con `genrender`, `prueba.py` y
+`medir.py`).
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando

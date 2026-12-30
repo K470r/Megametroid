@@ -736,7 +736,7 @@ def escuchar(rom, canciones, filtro, antes, despues, carpeta, spc=None, nombres=
         L.append((a, f))
     txt = [f"# {nombres[0]} -> {nombres[1]} (timbres.py --escuchar): nota 0-100 con la armonía; son: dB contra la mezcla;",
            "# env dB; dur y brillo en octavas; afin cents; crN croma de la nota sola (0 igual); crC croma de la canción",
-           "# en los tramos del instrumento (1 igual)"]
+           "# en los tramos del instrumento (1 igual); envC envolvente de la canción entera (correlación con el SNES)"]
     for a, f in L:
         txt.append(f"{f['song']:02X}/{f['track']} {f['srcn']:2d} {f['cancion']}")
         for nm, x in ((nombres[0], a), (nombres[1], f)):
@@ -746,7 +746,8 @@ def escuchar(rom, canciones, filtro, antes, despues, carpeta, spc=None, nombres=
                        f"{r['envolvente_db']:4.1f}  dur {r['duracion_oct']:+5.2f}  cola {r['cola_oct']:+5.2f}  esp "
                        f"{r['espectro_db']:4.1f}  brillo {r['brillo_oct']:+5.2f}  arm {r['armonicas_db']:4.1f}  afin "
                        f"{r['afinacion_cents']:+4.0f}  ataque {r['ataque_ms']:+4.0f}ms  crN {r['croma_nota']:.2f}  crC "
-                       + (f"{cr:.3f}" if cr is not None else "-"))
+                       + (f"{cr:.3f}" if cr is not None else "-") +
+                       (f"  envC {x['croma'][2]:.3f}" if len(x["croma"]) > 2 and x["croma"][2] is not None else ""))
     (carpeta / "medidas_instrumentos.txt").write_text("\n".join(txt) + "\n")
     return "\n".join(txt) + "\n"
 
@@ -817,12 +818,12 @@ def medir_todo(rom, canciones, variante="b", audio=None, estilo="b", spc=None, f
     for f in filas:
         f["off"] = eq[(f["song"], f["track"])]
         f["costo"] = costo(f["ds"], off=f["off"])
-        f["croma"] = (None, None)
+        f["croma"] = (None, None, None)
         if armonia and f["ins"].kind == "fm":
             A = armonia_de(rom, f["song"], f["track"], f["srcn"], armonia, spc)
             if A.ok:
-                f["croma"] = A.medir(f["ins"])
-                f["costo"] += costo_armonia(f["croma"][0], A.r_hoy)
+                f["croma"] = A.medir(f["ins"], con_env=True)
+                f["costo"] += costo_armonia(f["croma"][0], A.r_hoy, f["croma"][2], A.e_hoy)
         f["nota"] = nota100(f["costo"])
     if audio:
         audio.mkdir(parents=True, exist_ok=True)
@@ -1041,6 +1042,13 @@ def croma_rapido(x, fs=FS, step=0.1, win=0.4):
     return np.concatenate(out)
 
 
+def env_rapido(x, fs=FS):
+    """el volumen (RMS) cada 0,1 s (estilos.env10)"""
+    h = int(fs * 0.1)
+    k = len(x) // h
+    return np.sqrt(np.mean(np.asarray(x[:k * h], np.float64).reshape(k, h) ** 2, axis=1) + 1e-9)
+
+
 def corr_filas(a, b):
     """la correlación de cada fila de a con la de b (las filas sin variación quedan fuera: NaN)"""
     a = a - a.mean(1, keepdims=True)
@@ -1073,6 +1081,7 @@ class Armonia:
         a, _, _ = c.spc.run(f"f 1\nup {song}\nf 2\np 0 {track}\nf {self.f1 + 2}\n")
         a = a[(self.f0 + 2) * 534:][:int((self.f1 - self.f0) / 60 * FS)]
         self.ca = croma_rapido(a.mean(1))
+        self.ea = env_rapido(a.mean(1))
         # la tabla: los instrumentos con esa variante (la elección de hoy y sus niveles: "eleccion"); elec
         # {srcn: variante} cambia la de algunos (con los niveles de la variante de la tabla)
         te, pat, reglas = tablas("b", variante)
@@ -1109,6 +1118,9 @@ class Armonia:
         self.lag = best[1]
         self.r_hoy = self._r(cg, self.lag, self.mask)
         self.r_cancion_hoy = best[0]
+        # (la envolvente de referencia: con el parche del estilo B aprobado, el que no puede empeorar)
+        tb, pb, _ = tablas("b", "b")
+        self.e_hoy = self.medir(mksnd.make_instr(c.ram, song, srcn, tb, pb), con_env=True)[2]
 
     def _tocar(self, st, instrs, pcm=False):
         n = len(st)
@@ -1132,10 +1144,23 @@ class Armonia:
         r = r[~np.isnan(r)]
         return float(np.mean(r)) if len(r) else -1.0
 
-    def medir(self, ins):
-        """(la correlación del croma en los tramos de este instrumento, la de la canción entera) con este parche"""
+    def _e(self, g):
+        """la envolvente de la canción (log RMS cada 0,1 s, como estilos.py) contra la del SNES: correlación"""
+        eg = env_rapido(g)
+        n = min(len(self.ea), len(eg))
+        best = -1.0
+        for lag in range(-3, 4):
+            x, y = self.ea[max(0, lag):n], eg[max(0, -lag):n]
+            k = min(len(x), len(y))
+            if k > 10:
+                best = max(best, float(np.corrcoef(np.log(x[:k] + 1), np.log(y[:k] + 1))[0, 1]))
+        return best
+
+    def medir(self, ins, con_env=False):
+        """(la correlación del croma en los tramos de este instrumento, la de la canción entera) con este parche; con
+        con_env, además la de la envolvente de la canción (log RMS cada 0,1 s)"""
         if not self.ok:
-            return None, None
+            return (None, None, None) if con_env else (None, None)
         instrs = dict(self.instrs)
         ins = copy.copy(ins)
         ins.nivel = getattr(self.base, "nivel", {})
@@ -1143,7 +1168,10 @@ class Armonia:
         instrs[self.srcn] = ins
         solo = self._tocar(self.st_este, instrs)
         g = 10 ** ((self.son_base - self._son(solo)) / 20) if np.any(solo) else 1.0
-        cg = croma_rapido(self.resto + solo * g)
+        mix = self.resto + solo * g
+        cg = croma_rapido(mix)
+        if con_env:
+            return self._r(cg, self.lag, self.mask), self._r(cg, self.lag, None), self._e(mix)
         return self._r(cg, self.lag, self.mask), self._r(cg, self.lag, None)
 
 
@@ -1153,11 +1181,20 @@ class Armonia:
 PESO_ARMONIA = (0.15, 1.0, 16.0)
 
 
-def costo_armonia(r, r_hoy):
-    if r is None or r_hoy is None or r_hoy < 0.3:
-        return 0.0
-    u, w, tope = PESO_ARMONIA
-    return w * min(((1 - r) / u) ** 2, tope)
+# y la envolvente de la canción entera (estilos.py): solo cuenta lo que baja contra el parche de hoy, en unidades de
+# 0,05 (un bajo más brillante de la huida la bajaba de 0,53 a 0,34: son 14 puntos de costo), con tope 16
+PESO_ENV_CANCION = (0.05, 1.0, 16.0)
+
+
+def costo_armonia(r, r_hoy, e=None, e_hoy=None):
+    c = 0.0
+    if r is not None and r_hoy is not None and r_hoy >= 0.3:
+        u, w, tope = PESO_ARMONIA
+        c += w * min(((1 - r) / u) ** 2, tope)
+    if e is not None and e_hoy is not None:
+        u, w, tope = PESO_ENV_CANCION
+        c += w * min((max(0.0, e_hoy - e) / u) ** 2, tope)
+    return c
 
 
 # ------------------------------------------------------------------------------------------------ ajustar
@@ -1255,8 +1292,9 @@ def ajustar_caso(filas, evals=600, seed=1, lams=(("fiel", 0.1), ("media", 0.45),
             ds = [distancias(a, b, w) for a, b, w in zip(caso.m_snes, mg, caso.m_eco)]
             dsb = [distancias(a, b) for a, b in zip(f["m_gen"], mg)]   # (el timbre del estilo B: el carácter Sega)
             # la sonoridad se arregla después con el volumen (vol=): no cuenta en la búsqueda del timbre
-            r = A.medir(ins) if A is not None and A.ok else (None, None)
-            ca = costo_armonia(r[0], A.r_hoy if A is not None and A.ok else None)
+            r = A.medir(ins, con_env=True) if A is not None and A.ok else (None, None, None)
+            ok = A is not None and A.ok
+            ca = costo_armonia(r[0], A.r_hoy if ok else None, r[2], A.e_hoy if ok else None)
             c += (costo(ds, lam or 0.0, dsb, off=None) + ca) / len(filas)
             if not rapido:
                 todo.append((ds, mg, gens, r, ca))
@@ -1428,9 +1466,10 @@ def _ajustar_job(args):
                 spc = mksnd.Spc(rom, WORK / f"spc_ar{os.getpid()}")
                 arms = [Armonia(rom, fl["song"], fl["track"], key[1], spc=spc) for fl in filas]
                 for fl, A in zip(filas, arms):          # (la nota del B, también con la armonía: así se comparan)
-                    r = A.medir(fl["ins"]) if A.ok else (None, None)
+                    r = A.medir(fl["ins"], con_env=True) if A.ok else (None, None, None)
                     fl["croma_b"] = r
-                    fl["costo"] = costo(fl["ds"], off=fl["off"]) + costo_armonia(r[0], A.r_hoy if A.ok else None)
+                    fl["costo"] = costo(fl["ds"], off=fl["off"]) + costo_armonia(
+                        r[0], A.r_hoy if A.ok else None, r[2], A.e_hoy if A.ok else None)
                     fl["nota"] = nota100(fl["costo"])
                 bb = dict(nota=float(np.mean([fl["nota"] for fl in filas])), croma=[fl["croma_b"] for fl in filas])
                 (d / f"{key[0]:02X}_{key[1]:02d}__b.pkl").write_bytes(pickle.dumps({"_b": bb}))

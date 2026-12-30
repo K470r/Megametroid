@@ -42,39 +42,40 @@
 0x03 31 fiel parche=6,1,2:5:41:0:30:5:2:12:13,2:2:7:2:15:11:6:3:7,1:1:1:1:18:5:4:1:6,6:2:16:1:11:9:8:3:10 lfo=6:0 am=0,0,0,0 vol=+3.5 nivel5=-6.5   # nota 31 (B 14); b_coro; titulo
 0x03 31 media parche=5,0,2:3:45:0:28:0:6:3:12,3:2:27:1:15:2:4:1:7,4:1:24:0:21:8:9:1:4,7:1:0:0:22:5:2:4:7 lfo=6:1 am=0,0,0,0 vol=+2.0 nivel5=-7.0   # nota 25 (B 14); b_coro; titulo
 0x03 31 sega parche=5,0,0:3:38:0:18:2:1:0:15,3:1:2:0:17:1:1:0:5,0:2:10:0:17:1:1:0:5,7:1:4:0:17:1:1:0:5 lfo=3:0 am=0,0,0,0 vol=+0.0 nivel5=-9.0   # nota 14 (B 14); b_coro; titulo
-0x24 24 eleccion nivel5=+5.5
+0x24 24 eleccion nivel5=+7.5
 0x24 24 fiel nivel5=+5.5
 0x24 24 media nivel5=+5.5
 0x24 24 sega nivel5=+7.0
-0x24 25 b_env parche=4,3,0:1:23:0:31:5:2:2:15,0:2:9:1:31:10:5:4:15,0:1:0:0:28:2:1:1:9,3:1:8:0:26:4:2:2:14 lfo=0:0 am=0,0,0,0 vol=-2.0   # nota 27 (B 12); b_bajo; ceres_huida, ceres_ridley; croma 0.70 (B 0.65), 0.78 (B 0.76)
-0x24 25 eleccion nivel7=+4.5 nivel5=+5.0
+0x24 25 b_env parche=4,3,0:1:33:0:31:5:2:2:15,0:2:16:1:31:10:5:4:15,0:1:0:0:25:2:2:7:9,3:1:8:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-0.5   # B3: b_env_brillante con el S1 a TL 33 (menos modulación del primer portador), a mano: nota 28 (B 15) sin bajar la envolvente de la huida (0,52; B 0,53); b_bajo; ceres_huida, ceres_ridley
+0x24 25 b_env_brillante parche=4,3,0:1:27:0:31:5:2:2:15,0:2:16:1:31:10:5:4:15,0:1:0:0:25:2:2:7:9,3:1:8:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-0.5   # nota 26 (B 13); b_bajo; ceres_huida, ceres_ridley; croma 0.68 (B 0.65), 0.77 (B 0.76); la de la búsqueda: más brillo, pero la envolvente de la huida baja de 0,53 a 0,45
+0x24 25 eleccion nivel7=+6.5 nivel5=+8.0
 0x24 25 fiel parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+5.5 nivel7=+4.0   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
-0x24 25 fiel_croma parche=4,2,2:5:51:1:31:10:3:7:11,4:7:39:1:21:7:5:5:12,6:1:5:0:31:1:1:1:10,1:2:7:0:30:3:5:0:14 lfo=3:1 am=0,0,0,0 vol=+0.5   # nota 24 (B 12); b_bajo; ceres_huida, ceres_ridley; croma 0.68 (B 0.65), 0.78 (B 0.76)
+0x24 25 fiel_croma parche=4,1,0:6:40:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:2:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=-0.5   # nota 24 (B 13); b_bajo; ceres_huida, ceres_ridley; croma 0.66 (B 0.65), 0.76 (B 0.76)
 0x24 25 media parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+5.5 nivel7=+4.0   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
 0x24 25 media_croma parche=4,3,0:3:31:1:30:7:0:3:15,1:4:46:0:28:4:4:1:14,1:1:14:0:30:0:0:4:9,2:2:17:1:31:0:3:1:11 lfo=0:0 am=0,0,0,0 vol=+4.0   # nota 17 (B 12); b_bajo; ceres_huida, ceres_ridley; croma 0.69 (B 0.65), 0.77 (B 0.76)
 0x24 25 sega parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+6.0 nivel7=+4.5   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
 0x24 25 sega_croma parche=4,2,0:1:28:0:31:1:3:0:15,0:2:41:1:28:12:8:6:15,0:1:0:0:31:1:2:2:10,3:2:12:0:30:5:5:0:12 lfo=0:0 am=0,0,0,0 vol=-2.0   # nota 15 (B 12); b_bajo; ceres_huida, ceres_ridley; croma 0.69 (B 0.65), 0.77 (B 0.76)
-0x24 26 eleccion nivel7=+0.5 nivel5=+3.0
+0x24 26 eleccion nivel5=+3.5
 0x24 26 fiel parche=4,0,0:2:45:1:9:5:2:1:14,1:1:33:1:17:13:5:2:15,3:2:17:1:24:1:4:4:11,7:1:4:1:16:3:2:3:11 lfo=5:0 am=0,0,0,0 vol=+1.0 f0=1340.520 nivel5=+2.5 nivel7=-0.5   # nota 63 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 26 media parche=4,0,0:2:45:1:9:5:2:1:14,1:1:33:1:17:13:5:2:15,3:2:17:1:24:1:4:4:11,7:1:4:1:16:3:2:3:11 lfo=5:0 am=0,0,0,0 vol=+1.0 f0=1340.520 nivel5=+2.5 nivel7=-0.5   # nota 63 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 26 sega parche=4,5,1:0:41:1:16:2:2:2:13,4:1:39:0:14:0:6:7:13,1:2:10:0:20:6:7:2:11,7:1:5:0:19:3:5:3:12 lfo=3:1 am=0,0,0,0 vol=-0.5 f0=1340.520 nivel5=+3.5   # nota 62 (B 13); b_trompas; ceres_huida, ceres_ridley
-0x24 27 eleccion nivel7=+4.5 nivel5=+5.5
+0x24 27 eleccion nivel7=+4.0 nivel5=+5.5
 0x24 27 fiel parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 nivel5=+5.0 nivel7=+3.5   # nota 80 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 27 media parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 nivel5=+5.0 nivel7=+3.5   # nota 80 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 27 sega parche=4,1,1:2:53:1:27:0:5:3:15,1:2:46:1:25:8:6:2:11,2:2:3:1:24:2:2:9:11,5:1:7:0:24:3:6:6:14 lfo=4:1 am=0,0,0,0 vol=-2.0 nivel5=+4.5 nivel7=+3.0   # nota 65 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 28 b_env parche=5,5,0:1:42:0:20:2:1:1:15,2:1:4:0:14:2:4:6:13,6:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5   # nota 42 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
-0x24 28 eleccion nivel7=+0.5 nivel5=+3.0
+0x24 28 eleccion nivel5=+3.0
 0x24 28 fiel parche=4,6,1:3:46:0:21:3:7:7:15,0:1:7:0:23:2:4:10:1,6:1:7:2:15:2:6:8:9,0:1:37:1:8:6:3:6:8 lfo=5:1 am=0,0,0,0 vol=+2.5 nivel5=+4.5 nivel7=-0.5   # nota 52 (B 9); b_cuerdas; ceres_huida, ceres_ridley
 0x24 28 fiel_croma parche=5,4,0:1:38:0:20:2:1:1:12,2:1:4:0:16:3:3:5:11,6:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0 am=0,0,0,0 vol=-2.5   # nota 38 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
 0x24 28 media parche=5,5,1:3:35:1:26:16:2:11:13,3:1:14:1:28:4:1:3:13,7:1:19:3:13:7:2:3:11,3:2:6:3:16:6:2:10:7 lfo=1:0 am=0,0,0,0 vol=+1.0 nivel5=+4.5 nivel7=-0.5   # nota 48 (B 9); b_cuerdas; ceres_huida, ceres_ridley
 0x24 28 media_croma parche=5,4,0:1:38:0:20:2:1:1:12,2:1:4:0:16:3:3:5:11,6:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0 am=0,0,0,0 vol=-2.5   # nota 38 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
 0x24 28 sega parche=5,3,1:1:21:1:31:14:4:8:15,0:3:18:1:11:2:3:0:7,5:1:9:1:16:6:1:6:7,1:1:4:1:26:4:2:2:8 lfo=3:0 am=0,0,0,0 vol=+1.0 nivel5=+0.5 nivel7=-4.0   # nota 22 (B 9); b_cuerdas; ceres_huida, ceres_ridley
 0x24 28 sega_croma parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,6:1:2:0:14:0:5:4:15,2:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5   # nota 39 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
-0x24 29 eleccion nivel7=+3.5 nivel5=+5.0
+0x24 29 eleccion nivel7=+3.0 nivel5=+5.0
 0x24 29 fiel parche=4,0,1:3:34:0:20:12:1:3:13,2:1:58:1:25:0:5:1:14,1:1:2:1:31:7:4:2:8,1:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 nivel5=+5.0 nivel7=+2.5   # nota 60 (B 43); b_trompeta; ceres_huida, ceres_ridley
 0x24 29 media parche=4,0,1:3:34:0:20:12:1:3:13,2:1:58:1:25:0:5:1:14,1:1:2:1:31:7:4:2:8,1:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 nivel5=+5.0 nivel7=+2.5   # nota 60 (B 43); b_trompeta; ceres_huida, ceres_ridley
 0x24 29 sega parche=4,3,0:1:26:0:24:4:2:2:15,0:3:42:0:26:6:3:2:15,0:1:0:0:29:1:1:1:8,0:1:6:0:29:1:1:1:8 lfo=2:0 am=0,0,0,0 vol=+0.0 nivel5=+4.0 nivel7=+2.0   # nota 42 (B 43); b_trompeta; ceres_huida, ceres_ridley
-0x24 30 eleccion nivel7=+14.0
+0x24 30 eleccion nivel7=+13.5
 0x24 30 fiel nivel7=+13.5
 0x24 30 media nivel7=+13.5
 0x24 30 sega nivel7=+13.5

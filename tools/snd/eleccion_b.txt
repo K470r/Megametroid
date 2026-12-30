@@ -7,7 +7,7 @@
 0x03 29 media    # B 2; fiel 35, media 31, sega 28; b_coro
 0x03 30 media    # B 3; fiel 19, media 18, sega 11; b_celesta
 0x03 31 fiel     # B 14; fiel 31, media 25, sega 14; b_coro
-0x24 25 b_env    # B3 (2026-12-30): el B con más modulación (S3 TL 40 -> 9: el brillo del SNES) y otra envolvente: nota 27 (B 12), croma 0.70/0.78 (B 0.65/0.76); antes b
+0x24 25 b_env    # B3 (2026-12-30): el B con más modulación (S3 TL 40 -> 16: el brillo del SNES), S1 a TL 33 y otra envolvente: nota 15 -> 28, croma de la canción igual (0.65/0.76), la envolvente de la huida igual (0.53); antes b. b_env_brillante: nota 26-33, croma 0.68/0.77, pero la envolvente de la huida baja a 0.45
 0x24 26 sega     # B 13; fiel 63, media 63, sega 62; b_trompas
 0x24 27 media    # B 17; fiel 80, media 80, sega 65; b_trompas
 0x24 28 b_env    # B3 (2026-12-30): el B con menos modulación y suelta corta (sin la cola de 1 s): nota 42 (B 6), croma 0.66/0.79 (B 0.66/0.78); antes b

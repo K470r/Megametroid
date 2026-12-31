@@ -1,0 +1,17 @@
+# MegaMetroid — las familias de instrumentos confirmadas de oído (tools/snd/familias.py; docs/55, "Familias de
+# instrumentos"). Mandan sobre el clasificador (las reglas y CLAP). Son etiquetas nuestras: no tienen nada de la ROM.
+#
+# CONJ SRCN familia  # nota (quién, cuándo, qué se oye)
+# familias: piano cuerdas voz viento organo bajo pad campana timbal bombo caja plato hihat ruido otro
+#
+# Para sumar una: escuchar la muestra en out/entrega/familias/ (familias.py --entrega), llenar la columna
+# "familia según oído" de la planilla y copiar aquí la línea.
+
+# el título ($03/5): el plato grande (hasta el 2026-12-30 se tomó como ruido)
+0x03 28 plato    # Edwin 2026-12-30: plato crash/suspendido
+# el prólogo ($36/5)
+0x36 24 piano    # Edwin 2026-12-30: piano grave, el ostinato del principio (B3 lo tocaba como bajo de cuerdas, b_pizz)
+0x36 25 piano    # Edwin 2026-12-30: el mismo piano grave sostenido, los golpes grandes (B3: órgano, b_catedral)
+0x36 27 piano    # Edwin 2026-12-30: piano, los acordes cortos desde 23,5 s (B3: cuerdas)
+0x36 31 timbal   # Edwin 2026-12-30: timbal con redobles (B3: FM grave, sonaba como un bajo)
+0x36 36 voz      # Edwin 2026-12-30: coro "uh" (B3: flauta)

@@ -1785,3 +1785,5 @@ estaban. El cuadro siguiente a cada uno, igual.
 
 - En la MiSTer: que ya no haya chasquidos en el ascensor ni en el ojo, y que el diario termine sin la nota.
 - La bandera de DMA bien puesta (solo la DMA de cada vblank) para que el PSG de la música no pierda escrituras.
+
+**Prólogo aprobado (2026-12-31).** El usuario aprueba el prólogo como suena en `prologo_3_nueva_piano2` (entrega TIMBAL2): `0x36 31 timbal_snes` y `0x36 25 piano2`, con piano 24/27 y coro 36. `timbal_pcm` en toda la canción se probó y se descartó (redobles algo más lejos del SNES).

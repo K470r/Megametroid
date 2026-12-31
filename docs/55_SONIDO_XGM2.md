@@ -1546,6 +1546,110 @@ Después Edwin prefirió el timbal de `timbal_pcm` en el golpe grande: `eleccion
 los redobles quedan al nivel del SNES (+0,5 y -0,2 dB), pero el timbal solo se parece algo menos en armonía (croma
 0,76 / 0,78 contra 0,84 / 0,85), porque es sintetizado; 84 copias PCM.
 
+### El título, repaso completo (2026-12-31)
+
+El título ($03/5) con las lecciones del prólogo: la familia de cada muestra, los ecos falsos, los operadores
+desafinados que baten, los fundidos y el nivel de cada instrumento, medido en `genrender` y en el juego.
+
+**En el juego** la canción suena 0-39 s por vuelta: la línea de tiempo del título dura 2704 cuadros, la música entra en
+el 363 y la secuencia vuelve a empezar (`title.c`). La pista se pide en el cuadro 407 de la consola (el título no pasa
+por `md_snd_ev`: `prologo.py --alinear` lo busca por la envolvente). El SNES de referencia, con los chillidos del bebé
+en los cuadros de la línea de tiempo (sfx de la biblioteca 3, de `title_data.c`): `prologo.py --snes-titulo`. Los
+chillidos pesan: suben 2-4 dB los tramos de 0-20 s del SNES.
+
+**Qué tiene el SNES** (`prologo.py --cancion 0x03/5 --inventario`; segundos desde que empieza la canción; 6421
+cuadros, 107,2 s, vuelve al 25,23 s):
+
+| muestra | qué es | cuándo suena | voces | eco | B3 |
+|---|---|---|---|---|---|
+| 30 | el "sonar": la nota $533 a la izquierda (voz 0) y 8 cuadros después a la derecha (voz 1), 0,7 s | cada 1,12 s, 0,07-20,3 s; crece (vol 15 → 31) hasta 11,2 s y se apaga a 3 en 17,9 s | 0, 1 | 100 % | `b_celesta` (media) |
+| 31 | la misma muestra, acordes con fundidos | 2,87-4,0, 6,78-7,9, 11,8-12,9, 20,7-23,8 | 0-2, 4 | 12 % | `b_coro` (fiel) |
+| 29 | la misma muestra, arpegio de 4 notas | 14,6-15,4 | 2, 4 | 0 % | `b_coro` (media) |
+| 24 | acorde sostenido (1,6 s) | desde 24,65 cada 2,05 s | 1-6 | 0 % | `b_catedral` (b_env) |
+| 25 / 26 | el lead: una nota corta (0,3 s) y 0,39 s después una larga (26) | desde 25,23 cada 2,05 s | 0, 1 | 100 % | `b_flauta` (media) |
+| 28 | plato suspendido (aprobado) | 8,43, 17,37; desde 25,2 cada 4,09 s | 0, 2-4, 6 | 2 % | `plato_pcm` |
+
+La muestra de 29/30/31 (6560 muestras, lazo en 3456; la gemela de 30/24 del Wrecked Ship) no tiene golpe: entra en
+~30 ms y su volumen ondula (74, 73, 71, 68, 66, 67, 69 dB cada 256 muestras); armónicas 0 / -13 / -22 / -27 / -35 /
+-45 dB: un tono oscuro y redondo, como un "uh" de voz. El clasificador la llama piano "a escuchar"; no es un piano (B3
+ya le daba voz y campana; no se agregó a `familias_confirmadas.txt`: falta el oído).
+
+**Los defectos** (de peor a mejor, `prologo.py --medir`):
+- **El piso del DAC de 9 bits** (el sonar y los acordes, 0-25 s). En el YM2612 de la Genesis (`YM2612_DISCRETE`, como
+  retrorun y MiSTer) cada portador se trunca a 9 bits y cada canal suma ±4 (en 9 bits) según el signo de su salida:
+  el escalón ("ladder effect"). Una nota suave queda debajo: un seno puro a la altura del sonar da 3ª -11 dB, 5ª -15
+  (una onda casi cuadrada; 25 dB más fuerte, -25 y -30). El sonar del SNES está a -26 dB de la canción y la entrada
+  entera 14 dB debajo del lazo: el sonar sale 6 dB más brillante en 2-4 kHz y 30 dB en 4-8 kHz, y lo que el SNES
+  baja en el decrescendo (15,7-18 s: -6,6 → -13,9 dB) en la Genesis queda parejo (-0,2 / -0,3). En el juego, la entrada
+  suena 2-3 dB más fuerte que el SNES contra el lazo y la canción entera tiene +11,5 dB de agudos (arriba de 4 kHz).
+  El escalón de un canal sale por los dos lados aunque esté paneado: el ping de la izquierda suena también a la
+  derecha (paneo 5,8 dB de diferencia).
+- **DAC9 lo empeoraba**: `dac9_tl` sube a TL 64 lo que pide menos de -34 dB, justo donde el sonido es solo el
+  escalón. Sin DAC9 el título vuelve a croma 0,877 y envolvente 0,686 (con DAC9 0,870 / 0,675; en 0-39 s 0,880 / 0,652
+  contra 0,861 / 0,633). Ahora `dac9=0` por instrumento (`mksnd.py`), en las variantes del título.
+- **Operadores desafinados que baten** (lo del "pownn"): 31 `fiel` (algoritmo 6: dos portadores MUL 2 con DT +2 y -2),
+  29/31 `b_env` (algoritmo 5: dos portadores MUL 1 con DT +3 y -3), 25 `media` (dos MUL 1 con DT 2 y 1). Sin DT, la
+  primera armónica de los acordes deja de latir (1,4 dB de ondulación contra 2,6-2,9) y las de arriba bajan 5-8 dB.
+- **El brillo**: los parches de B3 tenían las armónicas 5-12 a -19/-34 dB y el SNES a -32/-80; la celesta del sonar
+  (moduladores MUL 14-15) da la 3ª a -11 dB y la 2ª a -29 (el SNES -22 y -13): impares de más.
+- **El eco falso** (`arreglos.txt`, `b 0x03 5 eco voz=0` y `voz=1`, 10 cuadros, -9 dB, en el PSG): no da ataques de más.
+  En el sonar la copia queda en el PSG a atenuación 15 (callada: 64-69 dB debajo); en el lead, a -17 dB de la nota, y
+  los ataques contados (subidas de 6 dB cada 5 ms) son los del SNES. Se dejó; `eco=0` (`mksnd.py`, por instrumento)
+  lo quita si hace falta. En el plato ya no sonaba (el arreglo del prólogo).
+- **El balance**: el lead (25/26) estaba 0,6-1,4 dB debajo del SNES (-8,5 contra -7,4; -13,6 contra -12,1) con el
+  acorde (24) a su nivel: al revés de lo que Edwin prefirió en el prólogo.
+- `--notas b` y `--coherencia b` con la elección: las mismas 268 notas que el SNES, 0 golpes fuera de lugar.
+
+**Las variantes** (`variantes_b.txt`, líneas `0x03`): `_s` = el parche sin DT y con `dac9=0`; `_d` = el parche con
+`dac9=0`; `suave` = cuatro senos con las armónicas del SNES (en el piso suena 0 / -0 / -3 / -8: no sirve); `psg` = el
+sonar en el PSG; `b_env_d_bajo` = el acorde 0,5 dB más suave. También se probaron (y se quitaron) el sonar 3 y 6 dB
+más fuerte: `fiel` +6 dB llega a nota 28, pero 3,8 dB sobre el SNES.
+
+**Lo medido** (`prologo.py --cancion 0x03/5 --medir`; mezcla: el instrumento solo contra la canción, Genesis (SNES)):
+
+| muestra | B3 | nota | mezcla | elegida | nota | mezcla (SNES) | brillo B3 → elegida | espectro | otras |
+|---|---|---|---|---|---|---|---|---|---|
+| 30 sonar | `media` | 17 | -24,9 | **`media_d`** | 22 | -24,4 (-26,0) | +0,62 → +0,48 oct | 6,3 → 5,7 dB | fiel_s 20, fiel 19, psg 11, b_env 9, sega 6, suave 5, b 4 |
+| 31 acordes | `fiel` | 23 | -19,9 | **`b_env_s`** | 48 | -18,4 (-18,9) | +0,74 → +0,22 | 7,9 → 4,4 | b_env 46, media 36, suave 24 |
+| 25 lead corta | `media` | 46 | -8,5 | **`media_s`** | 44 | -7,5 (-7,4) | -0,18 → -0,19 | 6,0 → 6,2 | sega 44, b_env 42 |
+| 26 lead larga | `media` | 56 | -13,6 | **`media_s`** | 55 | -12,1 (-12,1) | -0,12 → -0,14 | 5,6 → 5,7 | sega 53, b_env 52 |
+| 28 plato | `plato_pcm` | 64 | -13,0 (-12,7) | (igual) | | | | | |
+| 29 arpegio | `media` | 68 | -30,6 | **`b_env_s`** | 81 | -29,2 (-29,1) | +0,34 → +0,02 | 4,9 → 1,7 | b_env 78, fiel 64, suave 47 |
+| 24 acorde | `b_env` | 75 | -2,0 | **`b_env_d`** | 75 | -1,8 (-1,7) | -0,12 | 4,2 | b_env_d_bajo 75, b 69, fiel 44, sega 36 |
+
+La canción sola (107 s, `genrender`): croma 0,870 → 0,883, envolvente 0,675 → 0,685, sonoridad -4,8 → -4,0 dB,
+agudos +14,0 → +11,9 dB; en los primeros 39 s 0,861 → 0,896 y 0,633 → 0,653.
+
+**En el juego** (Genesis Plus GX, 0-39 s con los chillidos, contra `--snes-titulo`; `out/entrega/titulo/juego/`):
+
+| | sonoridad | croma | envolvente | agudos | tramos 0-2,8 / 2,8-8,4 / 8,4-14,5 / 14,5-20,3 / 20,3-25,2 / 25,2-39 s |
+|---|---|---|---|---|---|
+| B3 | -4,8 dB | 0,845 | 0,634 | +11,5 dB | +3,0 / +1,9 / +1,9 / +2,7 / -0,2 / -0,2 |
+| **nueva** | -4,1 dB | 0,848 | 0,647 | +10,0 dB | +2,6 / +1,5 / +1,7 / +2,3 / -0,7 / -0,1 |
+| nueva, el acorde 0,5 dB más suave | -4,4 dB | 0,848 | 0,647 | +10,4 dB | +2,8 / +1,8 / +2,0 / +2,5 / -0,6 / -0,1 |
+
+En el juego mejora menos que en `genrender` porque los chillidos del bebé (efectos, iguales en las dos) pesan en la
+entrada. Los mismos 5 huecos en las dos (entre pings del sonar, donde el SNES tiene la cola del eco). Lo que queda: el
+sonar y los acordes en el piso del DAC (nada del FM lo arregla: haría falta tocarlos 6 dB o más sobre el SNES).
+
+**Comprobado**: `--notas b` y `--coherencia b` como antes; la ROM B3 usa 6 páginas, `.data` + 0x16e = 0x2FFAAE, arranca
+(el laboratorio en el cuadro 900); `res/gen` con el sonido por defecto idéntico byte a byte; sin las claves nuevas
+(`eco`, `dac9`) `mksnd.py` da lo de antes.
+
+```
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x03/5 --inventario
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x03/5 --medir [--solo 30,31] [--audio carpeta]
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x03/5 --snes-titulo snes_titulo.wav
+sh tools/snd/grabar_juego.sh work/snd/titulo/juego/nueva titulo          # la ROM normal, sin tocar el mando, 3400 cuadros
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x03/5 --juego snes_titulo.wav nueva=nueva/titulo.wav:407 \
+    --snes-desde 2 --dur 39 --audio carpeta
+sh tools/snd/variantes_juego.sh 0x03 24 work/snd/titulo/juego/v24 titulo b_env_d_bajo
+```
+
+Los archivos (no van a git): `out/entrega/titulo/` (`juego/`, `cancion_entera/`, `instrumentos/`, las medidas y
+`LEEME.txt`), `Megametroid_beta_097_dev_TITULO.zip` (los audios) y `Megametroid_beta_097_dev_MUSICA_B3_TITULO.zip` (la
+ROM). Las grabaciones en `work/snd/titulo/`.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

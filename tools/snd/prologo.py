@@ -70,12 +70,12 @@ NOMBRE_B3 = {24: "b_pizz", 25: "b_catedral", 27: "b_cuerdas", 31: "b_timbal (FM)
 
 # el título ($03/5): (qué es, la variante de hoy en eleccion_b.txt antes del repaso, las variantes para elegir)
 INSTR_TITULO = {
-    30: ("el sonar (nota fija L y R, 0-20 s)", "media", ["b_env", "fiel", "sega", "b", "suave", "psg", "fiel_s", "media_d"]),
-    31: ("acordes con fundidos (2,9-23,8 s)", "fiel", ["b_env", "media", "suave", "b_env_s"]),
-    29: ("arpegio (14,6-15,4 s)", "media", ["b_env", "fiel", "suave", "b_env_s"]),
-    24: ("acorde sostenido (desde 24,6 s)", "b_env", ["fiel", "sega", "b", "b_env_d"]),
-    25: ("lead, la nota corta (desde 25,2 s)", "media", ["b_env", "sega", "media_s"]),
-    26: ("lead, la nota larga (desde 25,6 s)", "media", ["b_env", "sega", "media_s"]),
+    30: ("el sonar (nota fija L y R, 0-20 s)", "media", ["media_d", "fiel_s", "fiel", "psg"]),
+    31: ("acordes con fundidos (2,9-23,8 s)", "fiel", ["b_env_s", "b_env", "media"]),
+    29: ("arpegio (14,6-15,4 s)", "media", ["b_env_s", "b_env"]),
+    25: ("lead, la nota corta (desde 25,2 s)", "media", ["media_s", "b_env"]),
+    26: ("lead, la nota larga (desde 25,6 s)", "media", ["media_s", "b_env"]),
+    24: ("acorde sostenido (desde 24,6 s)", "b_env", ["b_env_d", "b_env_d_bajo", "b"]),
     28: ("plato suspendido (aprobado)", "plato_pcm", []),
 }
 NOMBRE_B3_TITULO = {30: "b_celesta", 31: "b_coro", 29: "b_coro", 24: "b_catedral", 25: "b_flauta", 26: "b_flauta",

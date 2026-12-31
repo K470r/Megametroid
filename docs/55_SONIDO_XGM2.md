@@ -1650,6 +1650,153 @@ Los archivos (no van a git): `out/entrega/titulo/` (`juego/`, `cancion_entera/`,
 `LEEME.txt`), `Megametroid_beta_097_dev_TITULO.zip` (los audios) y `Megametroid_beta_097_dev_MUSICA_B3_TITULO.zip` (la
 ROM). Las grabaciones en `work/snd/titulo/`.
 
+### Ceres, repaso completo (2026-12-31)
+
+Toda la música de Ceres con las lecciones del prólogo y del título (la familia de cada muestra, los ecos falsos, los
+operadores desafinados que baten, el DAC9, el brillo y el balance), medida en `genrender` y en el juego.
+
+**Qué canciones son** (los pedidos del SNES, `work/snd/nave/log_full.txt`; confirmado en el juego con la traza):
+- **$2D/6, la estación**: suena en todas las salas de Ceres, desde que se baja de la nave hasta Ridley y otra vez
+  después de la huida (cuadro 10617 del SNES; en la ROM de prueba `full.s`, cuadro 65 de la consola);
+- **$24/5, Ridley** (13057; Genesis 2511) y **$24/7, la huida** (15759; Genesis 5175-5184): el conjunto $24;
+- **$2D/8 no es del interior**: es el apagón con Samus dentro (`kGameState_37`, el tiempo agotado); solo las
+  explosiones (muestra 8). La ROM de prueba `full.s` llega ahí (cuadro 9698-9708);
+- $2D/5 (el vuelo) y $2D/7 (la explosión y el viaje): la nave y su paneo ya aprobados; no se tocaron.
+
+**Cómo se midió en el juego** (la música sola): `grabar_juego.sh CARPETA ceres` con `SOLO_MUSICA=1` (nuevo: la ROM de
+prueba con `MD_SND_NOSFX`) contra el SNES con solo los pedidos de música (`snesref.py` sobre `log_full_mus.txt`). Ojo:
+ese registro empieza en el cuadro 10609, después de que se sube el conjunto $2D; sin agregarle `10600 8 up 45` al
+principio el SPC toca la pista 6 de otro conjunto (la primera medida de la sala salió así: -10 dB, croma 0). También con
+los efectos (`juego_con_efectos/` de la entrega).
+
+**Qué tiene el SNES** (`prologo.py --cancion 0x24/7 --inventario`; ahora `--cancion` acepta cualquier canción: las
+muestras con la variante de `eleccion_b.txt` y las de `variantes_b.txt`):
+
+| canción | muestra | qué es (familia) | uso | B3 |
+|---|---|---|---|---|
+| 2D/6 | 24 | ambiente: un retumbo (7-40 Hz) con dos silbidos de la muestra (356 Hz y ~4/8 kHz a su altura natural) | dos voces en lazo de 4,6 s: la 1 a $1D4 (40,7 Hz, 457 y 909 Hz) fija en 28; la 0 a $0C4 (17, 191 y 381 Hz) que crece de 1 a 40 y se apaga a 7; eco 100 % | `b_viento` sega (realimentación 7) + `b_brisa` doblado (arreglos) |
+| 24/5, 24/7 | 25 | bajo (ostinato de notas de 0,12 s) | voces 1/0 que se cruzan de izquierda a derecha en 4 s con la 29; eco 84-94 % | `b_env` |
+| 24/5, 24/7 | 29 | la misma figura del bajo una octava arriba, con una onda sintética | voz 3, del lado contrario al bajo | `media` |
+| 24/5, 24/7 | 26, 27 | trompas (muestra sintética de 4 ciclos; la melodía) | 27: entra a -6/-12 dB y sube en 150 ms | 26 `sega`, 27 `media` |
+| 24/5, 24/7 | 28 | la gemela de los acordes de piano del prólogo; aquí notas de 0,2 s que suben en 150-200 ms | Ridley: voz 2 con eco; huida: voz 4 seca | `b_env` (cuerdas) |
+| 24/7 | 30 | ruido sostenido de 400-1600 Hz (0,83 s, dos voces que se cruzan) | | ruido del PSG |
+| 24/5 | 24 | hi-hat | | ruido del PSG |
+| 2D/8 | 8 | explosiones (88 golpes) | | PCM `bombo_b` + FM |
+
+**Los defectos** (de peor a mejor; nota de `prologo.py --medir`, 0-100):
+- **La sala (2D 24), nota 23**: el FM con realimentación 7 era un siseo: +20 a +38 dB sobre el SNES arriba de 1,6 kHz
+  (en el SNES no hay nada), y ninguno de los picos del SNES (40,7, 191, 381, 457 y 909 Hz). Croma de la canción -0,04;
+  en el juego env 0,51. Un FM de senos tampoco lo arregla: el chip mismo deja +28 dB arriba de 1,6 kHz.
+- **El bajo (24 25), nota 18-21**: `b_env` tenía la 2ª armónica 9 dB **sobre** la fundamental y la 9ª a -4 dB (el SNES:
+  la 2ª a -5 dB, las demás a -18/-29): sonaba una octava arriba y metálico (brillo +0,53/+0,71 octavas). Es lo de
+  "Ridley: el bajo lo más flojo".
+- **Las trompas (24 27)**: `media` entra de golpe; el SNES entra a -6/-12 dB y sube en 150 ms (sube 74 ms); `media`
+  tiene además DT 2 y 6 en dos operadores. Y los
+  portadores de `b_env` (MUL 1 con DT +3 y -3) baten.
+- **DT que baten** también en 24 26 `sega` (DT 1 y 7), 24 28 `b_env` (algoritmo 5, DT 2 y 6) y `fiel_croma` (2 y 6).
+- **Las cuerdas (24 28) en la huida, nota 51**: en la huida suenan secas (sin eco): después de cada nota, silencio;
+  `b_env` deja una cola de -10 dB (envolvente 8 dB). En Ridley esa misma cola es la del eco del SNES (-6/-7 dB): está
+  bien; alargarla (lo de "algo cortas") la deja más fuerte que el SNES.
+- **¿Piano o cuerdas? (24 28)**: es la misma muestra que el piano del prólogo, pero en Ceres cada nota sube en 150-200
+  ms: se comporta como cuerdas. La variante `piano` (el parche del prólogo) da nota 53/47 contra 78/57 de las cuerdas.
+- **El ruido de la huida (24 30), nota 19**: el PSG es ruido blanco (+8/+10 dB en 80-315 Hz, +26 a 6 kHz). Con la
+  muestra del SNES en PCM (`ruido_snes`) el espectro queda bien (9,0 → 5,5 dB), pero las dos voces entran con 3 cuadros
+  de diferencia y la segunda corta a la primera (envolvente 7,8 → 18 dB); juntarlas en una copia con el volumen de
+  cada cuadro pide 34 copias y 393 KB. Se queda el PSG.
+- **2D/8**: las 88 explosiones, una por golpe (`--coherencia`); el nivel -4,2 dB como las demás; sin eco falso. Bien.
+- Los ecos falsos de `arreglos.txt` en Ceres (24/5 voz 6, 24/7 voz 3: la 29; 2D/5 y 2D/7 voces 4 y 5: la celesta) no
+  caen en percusión; el doblado de 2D/6 (`b_brisa`) era parte del siseo.
+
+**Lo hecho**:
+- `mksnd.py`, en un golpe PCM con `pcm=snes`: **`pcm_vol=1`**, la copia sigue el volumen de su voz del SNES cuadro a
+  cuadro (la voz de la sala que crece y se apaga en 4,6 s) y repite el lazo de la muestra hasta el final de la nota;
+  dura 2 cuadros de más para que la vuelta de la pista no deje un hueco. `pcm_junta=N`: las notas que entran N cuadros
+  después de otra van en su copia. **`doblar=0`**: la regla `doblar` de `arreglos.txt` no copia ese instrumento.
+  **`sueltaN=RR`**: en la pista N los portadores se sueltan con ese RR (la misma muestra seca en una pista y con eco en
+  otra). Sin estas claves la salida no cambia.
+- **El PCM de la música se callaba** (`md_snd.c`, `lib_stop`): el silencio de la biblioteca 1 (los "efectos de
+  silencio" 1/2...) llamaba `XGM2_stopPCM` del canal 1 aunque la biblioteca 1 no sonara o sonara en un canal prestado
+  (el arreglo de la superbomba). Con la sala en PCM, el ambiente se cortaba 1,2-1,7 s hasta la vuelta siguiente. Ahora,
+  con una pista con golpes PCM (`snd_music_pcm`), ese silencio va por `lib_stop_mpcm`, que solo calla el canal en que
+  la biblioteca 1 suena de verdad. Sin pistas con golpes (el sonido por defecto) corre `lib_stop`, sin tocar: la
+  primera versión (las comprobaciones dentro de `lib_stop`) movía los ciclos y la regresión daba 44-46 cuadros
+  distintos en Ceres (32 sin el cambio); así, 37. Si suenan a la vez efectos de las tres
+  bibliotecas, el de la 1 sigue yendo al canal 1 y corta el ambiente hasta la vuelta (4,6 s como mucho), como antes.
+- Variantes (`variantes_b.txt`, comentario "(2026-12-31) Ceres"): 2D 24 `ambiente_snes`; 24 25 `bajo`, `bajo_b`,
+  `bajo_d`; 24 26/27/28/29 `*_s` (sin DT, `dac9=0`) y `*_d`; 24 27 `trompa`; 24 28 `piano`, `b_env_c`, `sega_croma_c`;
+  24 30 `ruido_snes`.
+
+**Lo elegido** (`eleccion_b.txt`) y lo medido (`prologo.py --medir`; mezcla: el instrumento solo contra la canción,
+Genesis (SNES); huida / Ridley):
+
+| muestra | B3 → nueva | nota | mezcla | brillo | otras |
+|---|---|---|---|---|---|
+| 2D 24 sala | `sega` → **`ambiente_snes`** | 23 → 83 | (sola) | -0,75 → +0,33 oct; espectro 7,4 → 2,7 dB; croma 0,98 | b 25, fiel/media 26, b_env 30 |
+| 24 25 bajo | `b_env` → **`bajo_b`** | 21/18 → 23/25 | -4,3 (-3,7) / -2,2 (-2,2) | +0,53/+0,71 → -0,26/-0,09 | bajo 20/23 (más oscuro) |
+| 24 26 trompas | `sega` → **`b_env_s`** | 51/51 → 72/54 | -17,4 (-17,0) / -12,4 (-12,5) | ≈0 | b_env 63/52 |
+| 24 27 trompas | `media` → **`media_s`** | 50/23 → 49/21 | -9,0 (-9,2) / -7,1 (-6,8) | -0,03/+0,31 | `trompa` 66/20, b_env_s 68/21 |
+| 24 28 cuerdas | `b_env` → **`b_env_c`** | 53/58 → 78/57 | -16,6 (-15,9) / -12,4 (-12,5) | +0,11/-0,09 | sega_croma_c 80/56, piano 53/47 |
+| 24 29 trompeta | `media` (igual) | 42/39 | -8,2 (-7,6) / -13,4 (-13,2) | | b_env 36, sega 32 |
+| 24 30 ruido | PSG (igual) | 19 | -8,4 (-7,9) | | ruido_snes 21 (393 KB con el volumen) |
+
+La 27: `trompa` (`b_env` sin DT, AR 12/15) sigue la entrada del SNES (sube 74/70 ms, envolvente 7,7 → 6,0 dB, nota
+huida 49 → 66), pero en el juego la armonía de la canción entera baja: Ridley croma 0,692 con `media` contra 0,664 con
+`trompa`, huida 0,770 contra 0,763 (`genrender`: 0,682/0,660). Se eligió `media_s` (`media` sin DT y sin DAC9); `trompa`
+queda como alternativa (`0x24 27 trompa` en `eleccion_b.txt`).
+
+`bajo` y `bajo_b`: la fundamental y la 2ª (-5 dB) en dos portadores sin DT, y las de arriba suaves con moduladores MUL 8
+y 10 (la 7ª/9ª y la 8ª/12ª del SNES, a -12/-15 dB; `bajo_b` 4 pasos más fuerte que `bajo`). Nota a nota, en $4A4: SNES
+64 Hz 0 / 127 -5 / 453 -18 / 582 -22; `b_env` 65 -9 / 129 0 / 580 -4; `bajo_b` 65 0 / 129 -5 / 452 -12 / 580 -12. Los
+niveles de Ridley y la huida, otra vez como el SNES (`variantes_b.txt`, líneas `0x24 SRCN eleccion`), con la huida
+entera 0,9 dB más suave (quedaba -3,0 dB contra el SNES y las demás canciones -4).
+
+**En `genrender`** (la canción entera, `probar.py`): Ridley croma 0,633 → 0,660, envolvente 0,558 → 0,555; huida
+0,747 → 0,782, 0,573 → 0,555 (el bajo nuevo: con `b_env` 0,757/0,575); la sala croma -0,04 → 0,98.
+
+**En el juego** (Genesis Plus GX, música sola, contra el SNES; `out/entrega/ceres/medidas/`):
+
+| canción | | sonoridad | croma | envolvente | huecos |
+|---|---|---|---|---|---|
+| sala (2D/6, 29 s) | B3 | -4,3 dB | -0,05 | 0,51 | 0 |
+| | **nueva** | -4,2 dB | **0,97** | **0,88** | 2 de 10 ms (la vuelta de la pista) |
+| Ridley (24/5, 44 s) | B3 | -4,3 dB | 0,619 | 0,637 | 0 |
+| | **nueva** | -3,9 dB | **0,680** | 0,587 | 0 |
+| | acompañamiento bajo | -4,3 dB | 0,688 | 0,602 | 0 |
+| | con `trompa` (27) | -3,9 dB | 0,664 | 0,594 | 0 |
+| huida (24/7, 50 s) | B3 | -4,0 dB | 0,743 | 0,535 | 0 |
+| | **nueva** | -3,7 dB | **0,781** | 0,554 | 0 |
+| | acompañamiento bajo | -4,3 dB | 0,783 | 0,539 | 0 |
+| | con `trompa` (27) | -3,9 dB | 0,763 | 0,543 | 0 |
+| explosión con Samus (2D/8, 12 s) | B3 | -4,7 dB | 0,293 | 0,864 | (los silencios entre explosiones) |
+| | **nueva** (igual) | -4,6 dB | 0,301 | 0,863 | |
+
+Con los efectos: la sala croma -0,02 → 0,94, envolvente 0,66 → 0,86 (antes del arreglo de `lib_stop`: 0,77 / 0,35, con
+huecos de 1,2 y 1,7 s); Ridley 0,544 → 0,624 (envolvente 0,372 → 0,387); huida 0,618 → 0,650 (0,530 → 0,555). "Acompañamiento bajo": el bajo (25) y su doble
+(29) 1 dB más suaves en las dos canciones (`0x24 25 eleccion nivel7=+4.9 nivel5=+6.2`, `0x24 29 eleccion nivel7=+2.1
+nivel5=+4.0`, en vez de +5.9/+7.2 y +3.1/+5.0): en Ridley mide algo mejor (croma 0,688, envolvente 0,602), en
+la huida igual; no se eligió porque cada instrumento solo ya está al nivel del SNES (±0,6 dB): es para oírla. La envolvente de Ridley baja en el juego (0,637 → 0,594) y no en `genrender`
+(0,558 → 0,555), sobre todo en los primeros 10 s (0,62 → 0,50). Ninguno de los cambios solo la devuelve (cada uno con lo de
+B3, en el juego: el bajo `b_env` 0,561, las cuerdas `b_env` 0,609, las trompas 27 `media` 0,598); la armonía sí sube
+con cada uno. Queda anotado para oírlo.
+
+**Comprobado**: `--notas b` y `--coherencia b` con la elección (rc 0; 2D/6 da 0 notas: va por el PCM, como el timbal
+del prólogo; 0 golpes fuera de lugar); la ROM B3 arranca y llega al laboratorio en el cuadro 900 (`hold 900 -`), `.data` en 0x2ffa40 + 0x16e; `res/gen` con el sonido por defecto idéntico byte a byte (433 archivos);
+`make full` bien; `regress.sh`: intro 0, Ceres y Zebes 37 cuadros distintos (rc 1, lo normal: 5297-5305 y 10000-10074).
+
+```
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x24/7 --inventario
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x24/7 --medir [--solo 25,28] [--variantes b_env,bajo_b] [--audio carpeta]
+SOLO_MUSICA=1 sh tools/snd/grabar_juego.sh work/snd/ceres/juego/nueva ceres      # 11 600 cuadros: sala, Ridley, huida, 2D/8
+(echo "10600 8 up 45 0 91"; cat work/snd/nave/log_full_mus.txt) > log_mus.txt
+python3 tools/snd/snesref.py sm/sm.smc log_mus.txt snes_ceres_mus.wav 10598 18840
+python3 tools/snd/juego.py --comparar snes_ceres_mus.wav:5162 nueva=nueva/ceres.wav:5175 --dur 50 --audio carpeta
+SOLO_MUSICA=1 sh tools/snd/variantes_juego.sh 0x24 25 work/snd/ceres/juego/v25 ceres b_env bajo_b
+```
+
+Los archivos (no van a git): `out/entrega/ceres/` (`juego/`, `juego_con_efectos/`, `instrumentos/`, `medidas/`,
+`LEEME.txt`), `Megametroid_<v>_CERES.zip` (los audios) y `Megametroid_<v>_MUSICA_B3_CERES.zip` (la ROM). Las
+grabaciones en `work/snd/ceres/`.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

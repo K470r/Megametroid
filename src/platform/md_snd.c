@@ -131,6 +131,7 @@ static const SndMusic *find_music(u8 song, u8 track) {
 }
 
 static void lib_stop(u16 j);
+static void lib_stop_mpcm(u16 j);
 
 /* La música calla como en el SNES (pista 0, o el SPC subiendo un conjunto): XGM2_stop. El controlador, al tomar el
    pedido, suelta las voces FM (SL y RR al máximo, key off) y calla el PSG: en Genesis Plus GX, 2 cuadros (el SNES, 4). */
@@ -293,21 +294,14 @@ __attribute__((section(".late_text"), noinline, optimize("Os"))) static u8 sfx_c
 
 __attribute__((section(".late_text"), noinline, optimize("Os"))) static void lib_stop(u16 j) {
   SfxLib *L = &libs[j];
-  u8 busy = lib_busy(j);
   u8 ch = L->cur ? L->ch : j;
   L->cur = 0;
   L->prio = 0;
   L->looping = 0;
   L->loop_wait = 0;
   L->ch = j;
-  if (ch != j) {                                   /* (la 1 en un canal prestado: solo ese) */
-    XGM2_stopPCM((SoundPCMChannel)ch);
-    if (!j) return;
-  }
+  if (ch != j) XGM2_stopPCM((SoundPCMChannel)ch);  /* (la 1 en un canal prestado) */
   if (j && libs[0].cur && libs[0].ch == j) return;   /* (el canal lo tiene la 1: su efecto sigue) */
-  /* el silencio de la biblioteca 1 sin un efecto suyo en el canal 1 no corta los golpes de la música (el ambiente PCM
-     de Ceres se callaba hasta la vuelta siguiente; docs/55 "Ceres, repaso completo") */
-  if (!j && !busy && snd_music_pcm) return;
   XGM2_stopPCM((SoundPCMChannel)j);
 }
 
@@ -335,7 +329,8 @@ void sfx_play(u16 j, u8 id) {                      /* Sfx1/2/3_HandleCmdFromSnes
     if (s->flags & SF_SV0) sv2 = 0;
   }
   if (!s || (!s->len && !s->loop_len)) {           /* los de silencio (1/2, 0x71...): calla la biblioteca */
-    lib_stop(j);
+    if (snd_music_pcm) lib_stop_mpcm(j);
+    else lib_stop(j);
     return;
   }
   u8 ch = sfx_ch(j);
@@ -374,4 +369,26 @@ void md_snd_frame(void) {
     L->looping = 1;
     lib_play(j, L->cur->loop, L->cur->loop_len, (L->cur->flags & SF_HALF) != 0, TRUE);
   }
+}
+
+/* El silencio de una biblioteca con una pista que toca golpes PCM en el canal 1 (snd_music_pcm): como lib_stop, pero la
+   biblioteca 1 sin un efecto suyo en el canal 1 no corta los golpes de la música (el ambiente PCM de Ceres se callaba
+   1-2 s, hasta la vuelta siguiente; docs/55 "Ceres, repaso completo"). Aparte de lib_stop para que el sonido sin golpes
+   PCM corra exactamente el mismo código que antes (la regresión de la imagen depende de los ciclos). */
+__attribute__((section(".late_text"), noinline, optimize("Os"))) static void lib_stop_mpcm(u16 j) {
+  SfxLib *L = &libs[j];
+  u8 busy = lib_busy(j);
+  u8 ch = L->cur ? L->ch : j;
+  L->cur = 0;
+  L->prio = 0;
+  L->looping = 0;
+  L->loop_wait = 0;
+  L->ch = j;
+  if (ch != j) {                                   /* (la 1 en un canal prestado: solo ese) */
+    XGM2_stopPCM((SoundPCMChannel)ch);
+    if (!j) return;
+  }
+  if (j && libs[0].cur && libs[0].ch == j) return;   /* (el canal lo tiene la 1: su efecto sigue) */
+  if (!j && !busy) return;
+  XGM2_stopPCM((SoundPCMChannel)j);
 }

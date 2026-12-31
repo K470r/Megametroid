@@ -129,6 +129,7 @@
 0x36 24 media parche=4,2,0:1:21:1:29:11:4:7:15,0:5:58:0:30:17:12:5:15,1:1:2:1:31:4:7:7:10,1:2:15:1:31:10:9:6:11 lfo=1:0 am=0,0,0,0 vol=-3.0 nivel5=+0.5   # nota 57 (B 6); b_pizz; prologo
 0x36 24 sega parche=4,2,1:1:34:1:31:9:4:11:15,1:3:54:1:31:15:7:15:15,0:2:6:1:31:8:7:11:10,0:0:17:0:28:9:10:6:10 lfo=1:1 am=0,0,0,0 vol=+0.0 nivel5=+2.5   # nota 48 (B 6); b_pizz; prologo
 0x36 25 piano parche=4,3,0:1:12:2:31:10:3:5:8,3:7:34:2:31:18:15:0:15,0:1:0:2:28:9:1:2:15,0:2:10:2:21:25:1:9:12 lfo=0:0 am=0,0,0,0 vol=-1.4   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 57 (B 16); b_piano; prologo; croma 0.91 (B 0.84)
+0x36 25 piano2 parche=4,3,0:2:19:2:31:10:3:5:8,0:4:18:2:31:18:15:0:15,0:4:9:2:26:17:2:0:15,0:1:15:2:22:14:2:0:15 lfo=0:0 am=0,0,0,0 vol=+6.0   # prólogo, segundo repaso (2026-12-31): el piano sostenido de los golpes grandes sin el "pownn": "piano" daba las armónicas impares de 38,7 Hz (116 y 194 Hz) 12-18 dB sobre el SNES al golpe (sonaba a cuerda de bajo, con DT3 que batía); bandas ajustadas contra el SNES (error 10 -> 6 dB), sin DT; nota 62, espectro 4,8
 0x36 25 b_env parche=7,0,0:1:0:0:27:29:6:10:10,0:2:10:0:23:7:7:1:14,0:3:18:0:21:6:3:13:15,3:4:20:0:20:5:0:1:10 lfo=2:0 am=0,0,0,0 vol=+5.5   # (prólogo 2026-12-30: vol al nivel del SNES) nota 29 (B 12); b_catedral; prologo; croma 0.92 (B 0.90)
 0x36 25 eleccion nivel5=+3.5
 0x36 25 fiel parche=5,3,3:3:48:1:13:2:1:9:7,1:2:18:0:22:1:1:13:11,1:1:58:1:20:4:4:2:7,3:3:15:1:26:6:2:2:10 lfo=2:1 am=0,0,0,0 vol=+5.0 nivel5=+3.5   # nota 45 (B 15); b_catedral; prologo

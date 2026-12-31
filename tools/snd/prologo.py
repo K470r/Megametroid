@@ -43,7 +43,7 @@ FPS = 32000.0 / 534                                    # (un cuadro del SPC: 534
 # muestra: (qué es, la variante de B3 antes del 2026-12-30, las variantes para elegir)
 INSTR = {
     24: ("piano grave (el ostinato)", "media", ["piano", "piano_fiel"]),
-    25: ("piano grave sostenido (los golpes grandes)", "media", ["b_env", "piano", "piano_fiel"]),
+    25: ("piano grave sostenido (los golpes grandes)", "media", ["b_env", "piano", "piano_fiel", "piano2"]),
     27: ("piano (los acordes cortos)", "media", ["piano", "piano_fiel"]),
     31: ("timbal", "b", ["timbal_pcm", "timbal_snes", "timbal_fm"]),
     36: ("voces (coro)", "sega", ["coro", "coro_fiel"]),

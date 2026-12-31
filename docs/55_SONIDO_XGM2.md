@@ -1894,6 +1894,87 @@ Los archivos (no van a git): `out/entrega/crateria/` (`juego/`, `juego_con_efect
 `LEEME.txt`), `Megametroid_<v>_CRATERIA.zip` (los audios) y `Megametroid_<v>_MUSICA_B3_CRATERIA.zip` (la ROM). Las
 grabaciones en `work/snd/crateria/`.
 
+### Brinstar dormido, segundo intento (2026-12-31)
+
+`$06/7` (Brinstar azul antes de despertar: 9E9F, la sala de la Morph Ball, y A107) se rechazó de oído: "en snes suena
+como las voces de un órgano en grave, pero en genesis quedó un sonido distorsionado y en el segundo 8 y algo que entra
+la voz de órgano atmosférica, en genesis quedó como un pito de un carro". 06/5 y 06/6 están aprobadas y comparten las
+muestras 24 y 25: el arreglo va solo en la pista 7.
+
+**Qué suena** (`prologo.py --cancion 0x06/7 --inventario`, `probar.py --golpes`): dos voces, nada más.
+- 0-6 s, el "órgano en grave": la muestra **24** (voz 1, con eco), notas de 1,7-5 s que crecen con fundidos, a
+  36-73 Hz ($15F-$2BF; la muestra tiene la 2ª armónica más fuerte: suena a 73-146 Hz). En la Genesis, B3 `tipo=auto`.
+- desde 8,83 s, la "voz de órgano atmosférica": la **25** (voz 0, sin eco), notas de 5,2 s que entran en 2,7 s.
+
+**Las causas, medidas cada una sola** (genrender y el juego en Genesis Plus GX):
+- **El piso del DAC de 9 bits (lo "distorsionado").** La canción es muy suave en el SNES: en el chip va con TL mediano 45
+  (Ridley 24, el prólogo 24, el vuelo a Ceres 14), y el 63 % de los cuadros con TL 40 o más. Cada canal del YM2612
+  deja un piso fijo (la onda cuadrada de un escalón del DAC en los cruces por cero, el mismo en genrender y en el juego,
+  unos 28-32 dB absolutos con nota y nada sin nota) que no baja con el volumen: en el juego, arriba de 2 kHz la Genesis
+  tenía -10..-29 dB de la energía contra -26..-60 del SNES, peor en las partes suaves (el principio de cada fundido,
+  las colas). Con la lluvia de la 06/5 encima no se oía. El PCM no lo arregla (el DAC es el mismo, con 8 bits) y no
+  cabe: la 24 sola son 618 KB de copias, 24 y 25 1020 KB, y la página del conjunto 06 ya tiene 499.
+- **El coro una octava arriba (el "pito").** `tipo=auto` mide la 25 con f0 = 842 Hz (dos senos, la 1ª y la 2ª): la
+  muestra tiene la fundamental en 421 (1ª -21 dB, 2ª 0, 3ª -13, 4ª 0). El SNES suena en 174 Hz (la nota de 8,83 s);
+  la Genesis tocaba 348 + 696 Hz, dos senos puros, con el piso encima (3ª y armónicas altas de mentira).
+- **El acorde sin cuerpo.** La 24 de B3 son 4 senos (1ª, 2ª, 3ª, 8ª): de la 4ª a la 10ª, que el SNES tiene a -3..-18
+  dB, nada (250-1600 Hz vacío: lo llenaba el piso). Y entra de golpe: la muestra crece 0,7 s (sube 133 ms; SNES 350).
+- Sin realimentación ni DT en los dos (no hay batidos); la altura de la 24 está bien; no hay eco falso en la pista.
+
+**El arreglo** (solo la pista 7):
+- `mksnd.py`, **variantes de una pista**: una línea de `variantes_b.txt` con `pista=N` vale solo en la pista N del
+  conjunto (`apply_variant` la guarda en `@pistaN`, `make_instr` hace el otro instrumento con la línea y la variante
+  encima y `apply_track_level` lo cambia en esa pista). `probar.py` pasa las claves de más también a esa variante.
+- **`calla=TL`**: una nota FM más suave que ese TL (el portador más fuerte, antes de DAC9) calla el canal (TL 127) en
+  lugar de quedarse en el piso (DAC9 la deja en TL 64: la onda cuadrada); **`techo=TL`**: el portador más fuerte no
+  baja de ese TL (con varios portadores la suma satura el canal antes: los pocos cuadros más fuertes quedan ahí). Sin
+  esas claves nada cambia.
+- `0x06 24 organo7` (`pista=7`): algoritmo 5, un modulador MUL 4 (TL 38) sobre portadores MUL 2, 3 y 4 (TL 0, 2, 2) que
+  entran con AR 11; armónicas 1ª-8ª -12 0 -6 -7 -22 -12 -11 -11 dB (SNES -13 0 -6 -3 -21 -9 -18 -13); `calla=56`,
+  `techo=11` (la suma llega a 2,6). Se buscaron parches con una síntesis de los algoritmos 4-6 en numpy
+  (comprobada contra genrender, armónica por armónica) y se eligió por el espectro y la armonía de la canción.
+- `0x06 25 coro7` (`pista=7`): `tipo=auto` con `f0=421.0526`: 1ª, 2ª, 3ª y 4ª como el SNES; `calla=56`, `techo=8`.
+- Los niveles: `nivel7` de la 24 -5 → 0 y de la 25 -5 → +1,5 (en la mezcla -1,8 y -4,9 dB; SNES -2,0 y -4,3): 5 dB
+  más contra el piso. Con +8 dB (`nivel7=+3`) el piso baja 3 dB más pero con los efectos queda peor (la música los
+  tapa: croma 0,736 contra 0,762); queda como alternativa.
+- `variantes_b.txt` también tiene `0x06 24 b7` (el acorde de B3 con `calla`/`techo`, para comparar).
+
+**Medido** (`prologo.py --cancion 0x06/7 --medir`, al nivel de la elección; SNES entre paréntesis):
+
+| muestra | | mezcla | nota | sube | espectro | brillo |
+|---|---|---|---|---|---|---|
+| 24 órgano grave | rechazada (B3 `b`, `nivel7=-5`) | -2,6 (-2,0) | 45 | 133/350 ms | 7,1 dB | -0,31 oct |
+| | **nueva** (`organo7`) | -1,8 (-2,0) | **60** | **322/350** | **4,4** | **+0,06** |
+| 25 coro | rechazada | -3,5 (-4,3) | 65 | 2772/2656 | 5,3 | +0,11 |
+| | **nueva** (`coro7`) | -4,9 (-4,3) | **85** | 2717/2656 | **2,2** | +0,04 |
+
+**En el juego** (TAS, la sala de la Morph Ball, 19 s desde el cuadro 11532 de la consola; `out/entrega/brinstar_dormido/medidas/`):
+
+| | sonoridad | croma | envolvente | con efectos (croma / env) |
+|---|---|---|---|---|
+| rechazada | -4,0 dB | 0,892 | 0,962 | 0,729 / 0,953 |
+| **nueva** | +4,0 dB | 0,885 | **0,974** | **0,762 / 0,974** |
+| más fuerte (`nivel7=+3`) | +6,7 dB | 0,879 | 0,974 | 0,736 / 0,955 |
+| el acorde de B3 (`b7`) | +1,9 dB | 0,893 | 0,971 | 0,752 / 0,973 |
+
+Arriba de 2 kHz (parte de la energía cada 0,5 s; `agudos_juego.txt`): 1-4 s -19..-29 → **-28..-39 dB** (SNES
+-54..-60), 9-18 s -10..-25 → **-11..-34** (SNES -26..-40). La cola de 6 s (el piso solo, SNES callado) ya no suena.
+Lo que queda: el principio del coro (8,8-9,5 s, todavía en el piso: -11 dB) y el piso debajo de las partes suaves.
+La canción queda 8 dB más fuerte que antes (+4 contra el SNES; las demás -4): es lo que cuesta sacarla del piso.
+
+**06/5 y 06/6 no cambian**: con `MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion`, contra 19ec243 solo cambian
+`kSndMus06_7.vgm`, `kSndMus06_7.xgc` y su copia `kSndPcm242.pcm` (sha1 de los 466 archivos). Sin estilo, nada.
+
+```
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x06/7 --medir --audio carpeta
+python3 tools/snd/probar.py sm/sm.smc 0x06/7 24=organo7 25=coro7 -- 24=organo7:nivel7=3 25=coro7:nivel7=3
+TAS=$S/todo SOLO_MUSICA=1 sh tools/snd/grabar_juego.sh work/snd/brinstar_dormido/juego/n2m tas
+python3 tools/snd/juego.py --comparar snes_mus.wav:5344 nueva=n2m/tas.wav:11532 --dur 19 --audio carpeta
+```
+
+Los archivos (no van a git): `out/entrega/brinstar_dormido/`, `Megametroid_<v>_BRINSTAR_DORMIDO.zip` y
+`Megametroid_<v>_MUSICA_B3_BRINSTAR_DORMIDO.zip`; las grabaciones en `work/snd/brinstar_dormido/`.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

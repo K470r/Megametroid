@@ -220,9 +220,13 @@
 0x06 24 organo7 pista=7 tipo=fm parche=5,0,0:4:38:0:31:0:0:0:15,0:2:0:0:11:0:0:0:15,0:3:2:0:11:0:0:0:15,0:4:2:0:11:0:0:0:15 vol=+1.5 calla=56 techo=11   # (2026-12-31) Brinstar dormido: el acorde grave (un órgano: la 2ª, 3ª y 4ª fuertes, la 6ª/8ª/10ª a -9..-16 dB; B3, tipo=auto, solo la 1ª, 2ª, 3ª y 8ª: 250-1600 Hz vacío) con tres portadores MUL 2, 3 y 4 y un modulador MUL 4 (algoritmo 5) que entran despacio (AR 11: la muestra crece 0,7 s): 1ª-8ª a -12 0 -6 -7 -22 -12 -11 -11 (SNES -13 0 -6 -3 -21 -9 -18 -13); callado debajo de TL 56, techo TL 11 (la suma de los tres portadores llega a 2,6)
 0x06 24 b7 pista=7 calla=56 techo=6   # (2026-12-31) Brinstar dormido: el de B3 (tipo=auto) callado debajo de TL 56 (solo el nivel y el piso)
 0x06 25 coro7 pista=7 f0=421.0526 calla=56 techo=8   # (2026-12-31) Brinstar dormido: el coro grave con su altura (la muestra tiene la 1ª a -21 dB, la 2ª y la 4ª fuertes y la 3ª a -13: tipo=auto la tomaba como 842 Hz y sonaba una octava arriba, dos senos: el "pito"); tipo=auto con f0 421 Hz: 1ª, 2ª, 3ª y 4ª como el SNES; callado debajo de TL 56
+# Brinstar dormido, el nivel (2026-12-31): la pista 7, 5 dB más fuerte (nivel7 -5 -> 0; el coro +1,5: en la mezcla de la
+# canción -4,9 dB, SNES -4,3): en el juego +4,0 dB contra el SNES (antes -4,0), el piso del DAC arriba de 2 kHz de
+# -19..-29 a -28..-39 dB en 1-4 s. Con nivel7=+3 (+6,7 dB) el
+# piso baja 3 dB más pero con los efectos queda peor (croma 0,736 contra 0,757: la música tapa los efectos)
 # Crateria, los niveles (2026-12-31): en el juego la pista 5 quedaba +0,4 dB contra el SNES (B3) y -0,2 (la nueva) y
 # la 7 +1,0; las demás canciones, -4 dB: todo 4 dB más suave (la 6, la lluvia sola, sale +0,8 en genrender: -5)
-0x06 24 eleccion nivel5=-4 nivel7=+3
-0x06 25 eleccion nivel5=-4 nivel7=+3
+0x06 24 eleccion nivel5=-4 nivel7=0
+0x06 25 eleccion nivel5=-4 nivel7=+1.5
 0x06 26 eleccion nivel5=-4 nivel6=-5
 0x06 27 eleccion nivel5=-4 nivel6=-5

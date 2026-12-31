@@ -221,6 +221,8 @@ class Instr:
         self.pcm_db = 0.0
         self.pcm = None                             # batería: la muestra de cada golpe, al nivel del golpe del SNES
         self.perc = None                            # qué golpe es en el SNES (hihat_cerrado, caja, bombo...)
+        self.eco = True                             # el eco falso de arreglos.txt lo toca (eco=0: no)
+        self.dac9 = True                            # con estilo, la corrección del DAC de 9 bits (dac9=0: no)
 
     def pick(self, a):
         """batería: la muestra para un golpe de amplitud a (relativa al más fuerte de la pista, self.ref)"""
@@ -328,6 +330,13 @@ def make_instr(ram, song, srcn, table, patches=None):
     ins.noise_n = int(kv.get("ruido_n", 8))         # ruido=3: el período del cuadrado 3 (reloj/32/N por paso)
     ins.name = kv.get("nombre")
     ins.perc = kv.get("perc")
+    # eco=0 (el título, docs/55 "El título, repaso completo"): el eco falso de arreglos.txt no toca este instrumento. El
+    # eco del SNES (EDL 2: 32 ms, con realimentación) es una cola pegada a la nota; una copia 10 cuadros después es
+    # otro ataque, que en una nota corta se oye como un golpe de más
+    ins.eco = kv.get("eco", "1") != "0"
+    # dac9=0 (el título): sin la corrección del DAC de 9 bits (DAC9): en una nota suave el TL que pide el SNES, no el
+    # del piso (TL 64), que la deja en el escalón del DAC (una onda cuadrada) y ensucia la armonía
+    ins.dac9 = kv.get("dac9", "1") != "0"
     if "peso" in kv:                                # (para quedarse con un canal, por encima de las notas más suaves)
         ins.peso = float(kv["peso"])
     # nivelN=dB (las variantes de tools/snd/timbres.py): el instrumento más fuerte o más suave solo en la pista N del
@@ -1187,7 +1196,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
             if not kon[f, voice]:
                 continue
             ins = instrs.get(int(srcn[f, voice]))
-            if ins is not None and meta[voice].get("eco") and (ins.perc or ins.kind == "bateria"):
+            if ins is not None and meta[voice].get("eco") and (ins.perc or ins.kind == "bateria" or
+                                                               not getattr(ins, "eco", True)):
                 ins = None                            # (el eco falso de un estilo es para las notas: el de un golpe
                                                       # es otro golpe, que el SNES no da; docs/55 "segundo repaso")
             if ins is None or ins.kind == "no":
@@ -1319,7 +1329,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                     vg.ym(port, 0xA0 + ch, fr & 0xFF)
                     last[c]["fr"] = fr
                 att = int(round(att_db / 0.75))
-                if dac9:                              # (el DAC de 9 bits del YM2612: lo suave suena de más)
+                if dac9 and ins.dac9:                 # (el DAC de 9 bits del YM2612: lo suave suena de más)
                     tl0 = min(ins.ops[o][2] for o in ins.carriers()) + att
                     att += dac9_tl(tl0) - tl0
                 if last[c].get("att") is None or abs(att - last[c]["att"]) >= 1:

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""MegaMetroid — el prólogo, el diario de la intro ($36/5), instrumento por instrumento (docs/55, "El prólogo").
+"""MegaMetroid — una canción instrumento por instrumento contra el SNES: el prólogo, el diario de la intro ($36/5;
+docs/55, "El prólogo"), y el título ($03/5; docs/55, "El título, repaso completo") con --cancion 0x03/5.
 
 Cada instrumento del SNES de la canción (una muestra BRR, CONJ SRCN) con lo que tiene B3 y con cada variante
 (tools/snd/variantes_b.txt), medido contra el SNES con las medidas de tools/snd/plato.py (timbres.medidas: la
@@ -15,10 +16,22 @@ Las muestras del SNES (las midió `--inventario`; docs/55):
   11  pad, desde 23,5 s
   34  hi-hat cerrado
 
-Uso:
+Las del título (--cancion 0x03/5; en el juego suena 0-39 s por vuelta: la línea de tiempo del título):
+  30  el "sonar": una nota fija ($533) a la izquierda y 8 cuadros después a la derecha, cada 1,1 s (0-20 s)
+  31  la misma muestra que 29/30 (una grabación de 205 ms con lazo), acordes que se abren con fundidos (2,9-23,8 s)
+  29  la misma muestra, un arpegio de 4 notas (14,6-15,4 s)
+  24  el acorde sostenido del lazo (desde 24,6 s; voces 1-6, 1,6 s)
+  25, 26  el lead (voces 0, 1, con eco): 25 una nota corta y 0,39 s después la 26, cada 2 s desde 25,2 s
+  28  el plato suspendido (aprobado: plato_pcm)
+
+Uso (--cancion 0x03/5 antes de lo demás para el título; sin él, el prólogo):
   prologo.py sm.smc --inventario                       las voces del SNES: muestra, tiempos, volumen, paneo, eco
   prologo.py sm.smc --medir [--solo 24,31] [--audio carpeta]   la tabla (y los instrumentos solos en la carpeta)
-  prologo.py sm.smc --juego snes.wav etiqueta=genesis.wav[:cuadro] ... [--audio carpeta]  la canción grabada en el
+  prologo.py sm.smc --cancion 0x03/5 --snes-titulo snes.wav      el título en el SNES como en el juego (con los
+                                                                      chillidos del bebé), la pista en el cuadro 2
+  prologo.py sm.smc --alinear snes.wav genesis.wav     el cuadro de la consola en que empieza la pista en la Genesis
+  prologo.py sm.smc --juego snes.wav etiqueta=genesis.wav[:cuadro] ... [--audio carpeta] [--snes-desde 23] [--dur 112]
+                                                       la canción grabada en el
                                                                       juego, contra el SNES (y los audios)
 Todo lo que graba va a work/snd/prologo/ y a la carpeta: son grabaciones del juego, no van a git."""
 import io
@@ -37,6 +50,8 @@ import timbres as T                                    # noqa: E402
 
 SONG, TRACK = 0x36, 5
 WORK = T.ROOT / "work" / "snd" / "prologo"
+NOMBRE, PREFIJO, CUADRO = "El prólogo ($36/5)", "prologo", 703
+PCM_SRCN = 31                                          # (la muestra que va por el PCM: sus KB en la tabla)
 FS = T.FS
 FPS = 32000.0 / 534                                    # (un cuadro del SPC: 534 muestras a 32 kHz)
 
@@ -53,6 +68,34 @@ INSTR = {
 NOMBRE_B3 = {24: "b_pizz", 25: "b_catedral", 27: "b_cuerdas", 31: "b_timbal (FM)", 36: "b_flauta", 11: "b_pad",
              34: "ruido del PSG"}
 
+# el título ($03/5): (qué es, la variante de hoy en eleccion_b.txt antes del repaso, las variantes para elegir)
+INSTR_TITULO = {
+    30: ("el sonar (nota fija L y R, 0-20 s)", "media", ["b_env", "fiel", "sega", "b", "suave", "psg", "fiel_s", "media_d"]),
+    31: ("acordes con fundidos (2,9-23,8 s)", "fiel", ["b_env", "media", "suave", "b_env_s"]),
+    29: ("arpegio (14,6-15,4 s)", "media", ["b_env", "fiel", "suave", "b_env_s"]),
+    24: ("acorde sostenido (desde 24,6 s)", "b_env", ["fiel", "sega", "b", "b_env_d"]),
+    25: ("lead, la nota corta (desde 25,2 s)", "media", ["b_env", "sega", "media_s"]),
+    26: ("lead, la nota larga (desde 25,6 s)", "media", ["b_env", "sega", "media_s"]),
+    28: ("plato suspendido (aprobado)", "plato_pcm", []),
+}
+NOMBRE_B3_TITULO = {30: "b_celesta", 31: "b_coro", 29: "b_coro", 24: "b_catedral", 25: "b_flauta", 26: "b_flauta",
+                    28: "plato_pcm"}
+TRAMOS_TITULO = [(0.0, 2.8, "el sonar solo"), (2.8, 8.4, "entran los acordes"), (8.4, 14.5, "el plato agudo y los acordes"),
+                 (14.5, 20.3, "el arpegio y el sonar que se apaga"), (20.3, 25.2, "los acordes del final de la entrada"),
+                 (25.2, 39.0, "el lazo: acorde, lead y plato grave")]
+
+
+def usar(cancion):
+    """--cancion 0xSS/T: el título ($03/5) o el prólogo ($36/5)"""
+    global SONG, TRACK, WORK, NOMBRE, PREFIJO, CUADRO, INSTR, NOMBRE_B3, TRAMOS, PCM_SRCN
+    song, track = (int(x, 0) for x in cancion.split("/"))
+    if (song, track) == (0x03, 5):
+        SONG, TRACK, NOMBRE, PREFIJO, CUADRO, PCM_SRCN = song, track, "El título ($03/5)", "titulo", 407, 28
+        WORK = T.ROOT / "work" / "snd" / "titulo"
+        INSTR, NOMBRE_B3, TRAMOS = INSTR_TITULO, NOMBRE_B3_TITULO, TRAMOS_TITULO
+    elif (song, track) != (0x36, 5):
+        raise SystemExit("--cancion: 0x36/5 (el prólogo) o 0x03/5 (el título)")
+
 
 def _contexto(srcn):
     plato.SONG, plato.TRACK, plato.SRCN = SONG, TRACK, srcn
@@ -63,7 +106,7 @@ def inventario(rom):
     """las voces del SNES de la canción, muestra por muestra"""
     c = T.Cancion(rom, SONG, TRACK, mksnd.Spc(rom, WORK / "spc"))
     V, n = c.V, c.end
-    L = [f"# El prólogo ($36/5) en el SNES: {n} cuadros hasta el lazo ({n / FPS:.1f} s; vuelve al cuadro "
+    L = [f"# {NOMBRE} en el SNES: {n} cuadros hasta el lazo ({n / FPS:.1f} s; vuelve al cuadro "
          f"{c.loop[0] if c.loop else 0}, {c.loop[0] / FPS if c.loop else 0:.2f} s)",
          "# volumen: el del DSP de la voz (de 127); paneo: derecha contra izquierda (dB); eco: la parte del tiempo con EON"]
     for s in sorted(set(V["srcn"][V["kon"]].tolist())):
@@ -144,30 +187,30 @@ def medir(rom, solo=None, audio=None):
 
 
 def tabla(filas):
-    L = ["# El prólogo ($36/5), cada instrumento contra el SNES (tools/snd/prologo.py --medir); de lo peor a lo mejor (B3)",
+    L = [f"# {NOMBRE}, cada instrumento contra el SNES (tools/snd/prologo.py --medir); de lo peor a lo mejor (B3)",
          "# mezcla: la sonoridad K del instrumento solo contra la canción entera, Genesis (SNES); nota 0-100 (timbres.py);",
          "# env: la envolvente de cada nota o golpe (dB); sube/cuerpo/dura: ms (Genesis/SNES); brillo: centroide (Hz) y la",
          "# diferencia en octavas; espectro: bandas mel (dB); canal: la parte del tiempo en que tiene canal; croma: la armonía",
          "# de la canción entera contra el SNES; paneo: la diferencia media de la curva derecha-izquierda (dB) y su correlación",
          ""]
     b3 = sorted([f for f in filas if f["b3"]], key=lambda f: f["nota"])
-    L.append(f"{'muestra':8s} {'qué es':42s} {'variante':14s} {'mezcla':>13s} {'nota':>4s} {'env':>5s} {'sube':>9s} "
+    L.append(f"{'muestra':8s} {'qué es':42s} {'variante':28s} {'mezcla':>13s} {'nota':>4s} {'env':>5s} {'sube':>9s} "
              f"{'cuerpo':>10s} {'dura':>10s} {'brillo Hz':>16s} {'espectro':>8s} {'canal':>5s} {'croma':>5s} {'paneo':>11s}")
     for f0 in b3:
         for f in [f0] + [x for x in filas if x["srcn"] == f0["srcn"] and not x["b3"]]:
-            nombre = f"B3 ({NOMBRE_B3.get(f['srcn'], '')})" if f["b3"] else f["v"]
-            L.append(f"{f['srcn']:<8d} {f['que'] if f['b3'] else '':42s} {nombre[:22]:14s} {f['mezcla_g']:+5.1f} "
+            nombre = f"B3 {f['v']} ({NOMBRE_B3.get(f['srcn'], '')})" if f["b3"] else f["v"]
+            L.append(f"{f['srcn']:<8d} {f['que'] if f['b3'] else '':42s} {nombre[:28]:28s} {f['mezcla_g']:+5.1f} "
                      f"({f['mezcla_s']:+5.1f}) {f['nota']:4.0f} {f['envolvente_db']:5.1f} {f['at_g']:4.0f}/{f['at_s']:<4.0f} "
                      f"{f['c6_g']:5.0f}/{f['c6_s']:<4.0f} {f['du_g']:5.0f}/{f['du_s']:<4.0f} "
                      f"{f['cent_g']:5.0f}/{f['cent_s']:<4.0f}{f['brillo_oct']:+5.2f} {f['espectro_db']:8.1f} "
                      f"{100 * f['cob']:4.0f}% {f['croma']:5.3f} {f['pan']:4.1f} {f['pan_cor']:+5.2f}"
-                     + (f"  PCM {f['pcm'] // 1024} KB" if f["pcm"] and f["srcn"] == 31 else ""))   # (el de la pista: el del timbal)
+                     + (f"  PCM {f['pcm'] // 1024} KB" if f["pcm"] and f["srcn"] == PCM_SRCN else ""))   # (el de la pista: el del timbal)
         L.append("")
     return "\n".join(L) + "\n"
 
 
 def tiempos(s, gs):
-    L = [f"Cuándo suena la muestra {s} ({INSTR[s][0]}) en el SNES: segundos desde que empieza la canción del prólogo",
+    L = [f"Cuándo suena la muestra {s} ({INSTR[s][0]}) en el SNES: segundos desde que empieza la canción ({NOMBRE})",
          "(la voz, la altura del DSP, el nivel contra la nota más fuerte y lo que dura).", ""]
     for g in gs:
         L.append(f"  {g['on'] / FPS:7.2f} s  voz {g['voz']}  altura ${g['pitch']:03X}  {g['db']:6.1f} dB  "
@@ -205,7 +248,7 @@ def leer(p):
 
 
 MD_FPS = 53693175 / (3420 * 262)
-TRAMOS = [(0.0, 5.4, "el piano grave solo"), (5.4, 7.5, "el golpe grande (piano sostenido y timbal)"),
+TRAMOS = TRAMOS_PROLOGO = [(0.0, 5.4, "el piano grave solo"), (5.4, 7.5, "el golpe grande (piano sostenido y timbal)"),
           (7.5, 23.4, "entran las voces"), (23.4, 50.2, "los acordes de piano, el pad y los redobles del timbal"),
           (50.2, 72.6, "vuelve el ostinato del piano grave"), (72.6, 108.0, "otra vez los acordes y los redobles")]
 
@@ -226,7 +269,7 @@ def juego(snes_wav, gens, snes_desde=23, dur=112.0, carpeta=None):
     cada Genesis (retrorun, desde el cuadro de consola en que pide la pista). Todo a 32 040 Hz"""
     s, r = leer(snes_wav)
     s = T.to_fs(s[int(snes_desde * 534 / 32000.0 * r):], r)[:int(dur * FS)]
-    L = ["# El prólogo grabado en el juego (el SNES: el motor del PC con el N-SPC del decomp, con los efectos; la Genesis:",
+    L = [f"# {NOMBRE} grabado en el juego (el SNES: el motor del PC con el N-SPC del decomp, con los efectos; la Genesis:",
          "# la ROM de prueba de la intro en Genesis Plus GX), desde que se pide la pista. sonoridad: la canción entera",
          "# contra el SNES; tramos: cada tramo contra la canción entera, Genesis menos SNES (dB); croma: la armonía cada",
          "# 0,1 s (1 igual); env: el volumen cada 0,1 s (correlación del log); las dos cada 10 s, con el mejor desfase de",
@@ -241,7 +284,7 @@ def juego(snes_wav, gens, snes_desde=23, dur=112.0, carpeta=None):
         carpeta = Path(carpeta)
         carpeta.mkdir(parents=True, exist_ok=True)
         k = 0.9 * 32767 / max(np.abs(s).max(), 1)
-        T.guardar_audio(carpeta / "prologo_0_snes", s * k)
+        T.guardar_audio(carpeta / f"{PREFIJO}_0_snes", s * k)
     for i, (name, (p, cuadro)) in enumerate(gens.items(), 1):
         g, r = leer(p)
         g = T.to_fs(g[int(cuadro / MD_FPS * r):], r)[:int(dur * FS)]
@@ -267,8 +310,8 @@ def juego(snes_wav, gens, snes_desde=23, dur=112.0, carpeta=None):
             tr.append((plato.son(b[i0:i1]) - kg) - (plato.son(a[i0:i1]) - ks))
         if carpeta:                                   # (la Genesis tan fuerte como el SNES)
             gg = b * 10 ** (-(kg - ks) / 20) * k
-            T.guardar_audio(carpeta / f"prologo_{i}_{name}", gg)
-            T.guardar_audio(carpeta / f"prologo_{i}_{name}_snes_izq_genesis_der", np.stack([a.mean(1) * k, gg.mean(1)], 1))
+            T.guardar_audio(carpeta / f"{PREFIJO}_{i}_{name}", gg)
+            T.guardar_audio(carpeta / f"{PREFIJO}_{i}_{name}_snes_izq_genesis_der", np.stack([a.mean(1) * k, gg.mean(1)], 1))
         out[name] = dict(son=kg - ks, croma=cr, env=ev, pan=pan, agudos=agudos(b) - agudos(a), tramos=tr)
         L.append(f"{name:24s} sonoridad {kg - ks:+5.1f} dB  croma {cr:.3f}  env {ev:.3f}  paneo {pan:4.1f} dB  agudos "
                  f"{out[name]['agudos']:+5.1f} dB  tramos " + " ".join(f"{x:+5.1f}" for x in tr))
@@ -277,14 +320,67 @@ def juego(snes_wav, gens, snes_desde=23, dur=112.0, carpeta=None):
     return "\n".join(L) + "\n", out
 
 
+def snes_titulo(rom, salida, cola_s=3.0):
+    """el título en el SNES como en el juego: la pista 5 del $03 y los chillidos del bebé (sfx de la biblioteca 3) en
+    los cuadros de la línea de tiempo del título (res/gen/md/front/title_data.c, de tu ROM), hasta que la secuencia
+    vuelve a empezar. La pista se pide en el cuadro 2 del SPC (--snes-desde 2)"""
+    import re
+    src = (T.ROOT / "res" / "gen" / "md" / "front" / "title_data.c").read_text()
+
+    def val(name):
+        return re.search(rf"{name}\s*=\s*(\d+)", src).group(1)
+
+    def arr(name):
+        return [int(x, 0) for x in re.search(rf"{name}\[\]\s*=\s*\{{([^}}]*)\}}", src).group(1).split(",")]
+    m0, total = int(val("g_title_music_frame")), int(val("g_title_frames"))
+    lines = ["f 1", f"up {SONG:#04x}", "f 2", f"p 0 {TRACK}"]
+    for fr, sx in zip(arr("g_title_cry_frame"), arr("g_title_cry_sfx")):
+        if fr >= m0:
+            lines += [f"f {2 + fr - m0}", f"p 3 {sx:#04x}"]
+    lines.append(f"f {2 + total - m0 + int(cola_s * 60)}")
+    spc = mksnd.Spc(rom, WORK / "spc")
+    g = Path(salida).with_suffix(".txt")
+    g.parent.mkdir(parents=True, exist_ok=True)
+    g.write_text("\n".join(lines) + "\n")
+    import subprocess
+    subprocess.run([str(spc.exe), rom, str(g), str(salida), "-"], check=True)
+    return (total - m0) / 60.0
+
+
+def alinear_juego(snes_wav, gen_wav, snes_desde=2, buscar=(0, 40)):
+    """el cuadro de la consola en que empieza la pista en la grabación de la Genesis (cuando la traza no lo dice, como en
+    el título): la correlación de la envolvente (cada cuadro) de los primeros 20 s"""
+    s, r = leer(snes_wav)
+    s = T.to_fs(s[int(snes_desde * 534 / 32000.0 * r):], r)
+    g, rg = leer(gen_wav)
+    g = T.to_fs(g, rg)
+    h = FS / MD_FPS
+
+    def env(x):
+        k = int(len(x) / h)
+        m = x.mean(1)
+        return np.log(np.array([np.sqrt(np.mean(m[int(i * h):int((i + 1) * h)] ** 2)) for i in range(k)]) + 1)
+    es, eg = env(s[:int(20 * FS)]), env(g[:int((buscar[1] + 25) * FS)])
+    best = max(range(int(buscar[0] * MD_FPS), int(buscar[1] * MD_FPS)),
+               key=lambda c: np.corrcoef(es, eg[c:c + len(es)])[0, 1] if c + len(es) <= len(eg) else -1)
+    return best
+
+
 def main():
     a = sys.argv[1:]
     rom = a[0]
 
     def opt(k, d=None):
         return a[a.index(k) + 1] if k in a else d
+    if "--cancion" in a:
+        usar(opt("--cancion"))
     if "--inventario" in a:
         print(inventario(rom))
+    if "--snes-titulo" in a:
+        print(f"{snes_titulo(rom, opt('--snes-titulo')):.1f} s")
+    if "--alinear" in a:
+        i = a.index("--alinear")
+        print(alinear_juego(a[i + 1], a[i + 2]))
     if "--medir" in a:
         solo = [int(x) for x in opt("--solo").split(",")] if opt("--solo") else None
         carpeta = opt("--audio")
@@ -301,8 +397,9 @@ def main():
                 break
             k, v = x.split("=", 1)
             p, _, c = v.partition(":")
-            gens[k] = (p, float(c or 703))
-        txt = juego(snes, gens, carpeta=opt("--audio"))[0]
+            gens[k] = (p, float(c or CUADRO))
+        txt = juego(snes, gens, snes_desde=int(opt("--snes-desde", 23)), dur=float(opt("--dur", 112.0)),
+                    carpeta=opt("--audio"))[0]
         print(txt)
         if opt("--audio"):
             (Path(opt("--audio")) / "medidas_juego.txt").write_text(txt)

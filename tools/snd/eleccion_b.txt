@@ -2,15 +2,16 @@
 # Se usa con MM_SND_VARIANTE=eleccion (make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion). Se puede cambiar a mano:
 # CONJ SRCN fiel|media|sega|fiel_croma|media_croma|sega_croma|b_env|b   (b: el parche del estilo B tal cual)
 # el plato del título (03 28, tools/snd/plato.py): b (el ruido del PSG de B3), plato_fm, plato_mixto, plato_snes o plato_pcm
+# el título (03, tools/snd/prologo.py --cancion 0x03/5): las variantes _s (sin DT, dac9=0) y _d (dac9=0); docs/55 "El título, repaso completo"
 # la nave del modo 7 (2D 25): b (al centro, B3), paneo o paneo_vivo (el DAC sigue el paneo del SNES)
 # el prólogo (36, tools/snd/prologo.py): 24/25/27 piano o piano_fiel; 31 timbal_pcm, timbal_snes, timbal_fm o b; 36 coro o coro_fiel
-0x03 24 b_env    # B3 (2026-12-30): el B con otra envolvente (timbres.py --ajustar --croma): nota 73 (B 35), croma de la canción 0.87 (B 0.88); antes b (sus variantes ensuciaban los acordes: croma 0.69-0.72)
-0x03 25 media    # B 41; fiel 76, media 76, sega 67; b_flauta
-0x03 26 media    # B 37; fiel 60, media 60, sega 53; b_flauta
+0x03 24 b_env_d  # el título, repaso (2026-12-31): b_env sin la corrección DAC9 (dac9=0): prologo.py nota 75 (b_env 76), mezcla -1,7 dB (SNES -1,7); con DAC9 el título bajaba de croma 0,877 a 0,870. b_env_d_bajo (0,5 dB más suave, el acompañamiento debajo del lead): en el juego igual (croma 0,848). Antes: B3 (2026-12-30) b_env, nota 73 (B 35); antes b
+0x03 25 media_s  # el título, repaso (2026-12-31): media sin DT (los dos portadores MUL 1 con DT 2 y 1 baten) y dac9=0, al nivel del SNES (+0,6 dB): nota 44 (media 46), mezcla -8,0 dB (SNES -7,4; media -8,5). Se probaron b_env 42, sega 44. Antes media (B 41; fiel 76, media 76, sega 67; b_flauta)
+0x03 26 media_s  # el título, repaso (2026-12-31): media sin DT y dac9=0, al nivel del SNES (+0,6 dB): nota 55 (media 56), mezcla -12,5 dB (SNES -12,1; media -13,5). Se probaron b_env 52, sega 53. Antes media (B 37; fiel 60, media 60, sega 53; b_flauta)
 0x03 28 plato_pcm   # el plato (2026-12-30): un plato suspendido nuestro en el canal PCM 1, a la altura de cada golpe: nota 64 (B3 20), sonoridad en la mezcla -12,9 dB (SNES -12,7); plato_fm 65 pero le quita la voz 5 del acorde; plato_snes 59; plato_mixto 52
-0x03 29 media    # B 2; fiel 35, media 31, sega 28; b_coro
-0x03 30 media    # B 3; fiel 19, media 18, sega 11; b_celesta
-0x03 31 fiel     # B 14; fiel 31, media 25, sega 14; b_coro
+0x03 29 b_env_s  # el título, repaso (2026-12-31): b_env sin DT (portadores MUL 1 con DT +3/-3) y dac9=0, 2,3 dB más suave: nota 81 (media 68, b_env 78), espectro 1,7 dB (media 4,9), mezcla -29,1 dB (SNES -29,1). fiel 64, suave 47. Antes media (B 2; fiel 35, media 31, sega 28; b_coro)
+0x03 30 media_d  # el título, repaso (2026-12-31): el sonar; media sin DAC9 (dac9=0) y 0,5 dB más suave: nota 22 (media 17), brillo +0,48 oct (media +0,62), paneo 5,3 dB (5,8). Está en el piso del DAC de 9 bits (-34 dB): ningún parche FM sigue su decrescendo de 15,7-20 s ni su timbre redondo (el escalón del DAC lo vuelve una onda cuadrada). Se probaron fiel_s 20, fiel 19, b_env 9, sega 6, b 4, suave (cuatro senos) 5, psg 11 (sigue el decrescendo, pero al centro y croma 0,85), y todos 3 y 6 dB más fuertes (fiel +6: 28, pero 3,8 dB sobre el SNES). Antes media (B 3; fiel 19, media 18, sega 11; b_celesta)
+0x03 31 b_env_s  # el título, repaso (2026-12-31): la propuesta b_env de B3, sin DT (portadores MUL 1 con DT +3/-3 que baten; fiel: MUL 2 con +2/-2) y dac9=0, 2,8 dB más suave: nota 48 (fiel 23, b_env 46), brillo +0,22 oct (fiel +0,74), espectro 4,4 dB (7,9), mezcla -18,3 dB (SNES -18,9). media 36, suave 24. Antes fiel (B 14; fiel 31, media 25, sega 14; b_coro)
 0x24 25 b_env    # B3 (2026-12-30): el B con más modulación (S3 TL 40 -> 16: el brillo del SNES), S1 a TL 33 y otra envolvente: nota 15 -> 28, croma de la canción igual (0.65/0.76), la envolvente de la huida igual (0.53); antes b. b_env_brillante: nota 26-33, croma 0.68/0.77, pero la envolvente de la huida baja a 0.45
 0x24 26 sega     # B 13; fiel 63, media 63, sega 62; b_trompas
 0x24 27 media    # B 17; fiel 80, media 80, sega 65; b_trompas

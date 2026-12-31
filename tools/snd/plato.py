@@ -163,6 +163,9 @@ def medir(rom, variantes, secs=None, audio=None):
         for m in ms:
             e = m["env_db"]
             k = len(e) // 10
+            if not k:                                 # (un golpe de menos de 50 ms: el siguiente lo pisa)
+                out.append((0, 0, 0))
+                continue
             e = 10 * np.log10(np.mean(10 ** (e[:k * 10].reshape(k, 10) / 10), axis=1))
             pk = e.max()
             on = np.nonzero(e > pk - 30)[0]

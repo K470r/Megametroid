@@ -368,6 +368,9 @@ def make_instr(ram, song, srcn, table, patches=None):
             ins.pcm_brr = np.asarray(x, dtype=np.float64) if kv["pcm"] == "snes" else None
             ins.pcm_altura = int(kv.get("pcm_altura", "0x1000"), 0)
             ins.pcm_hz = int(kv.get("pcm_hz", 13300))
+            # (6650 en una pista no: el Z80 del XGM2 toca a media velocidad solo la primera mitad de la muestra; el
+            # 68000 dobla el largo para los efectos, XGM2_playPCMEx, pero el comando PCM de la música no. Docs/55,
+            # "Crateria antes de despertar")
             ins.pcm_min = float(kv.get("pcm_min", -60))
             ins.pcm_pico = float(kv.get("pcm_pico", 120))
             ins.pcm_forma = float(kv.get("pcm_forma", 0))
@@ -379,6 +382,19 @@ def make_instr(ram, song, srcn, table, patches=None):
             # una muestra con lazo se repite hasta el final de la nota (pcm=snes)
             ins.pcm_vol = kv.get("pcm_vol", "0") == "1"
             ins.pcm_junta = int(kv.get("pcm_junta", "0"))
+            # pcm_mezcla=1 (la lluvia de Crateria, docs/55 "Crateria antes de despertar"): las muestras de la pista con
+            # esta clave suenan juntas en el canal PCM 1 (que toca una a la vez): cada copia es lo que suena de todas
+            # entre dos entradas, con el volumen de cada voz cuadro a cuadro, y las copias iguales se comparten.
+            # pcm_trozo=N (una muestra con lazo, sostenida: un ruido de fondo): sin otra nota encima, cada N cuadros
+            # vuelve al principio de la muestra (la copia se repite: con N cerca del largo del lazo no se nota); y
+            # también donde entra una nota de las otras sin otra sonando (las ráfagas que se repiten, iguales).
+            # pcm_paso=dB: el nivel de cada nota y de cada parte de la copia en pasos de dB (más copias iguales).
+            # pcm_calla=1 (un fondo): no va en las copias con otra nota (las ráfagas se comparten aunque el fondo
+            # esté o no; el fondo, más suave, queda tapado) y vuelve al principio cuando se calla la otra
+            ins.pcm_mezcla = kv.get("pcm_mezcla", "0") == "1"
+            ins.pcm_trozo = -1 if kv.get("pcm_trozo") == "lazo" else int(kv.get("pcm_trozo", "0"))   # (lazo: lo que dura el lazo)
+            ins.pcm_paso = float(kv.get("pcm_paso", "0"))       # (pcm_mezcla: el nivel de cada nota en pasos de N dB)
+            ins.pcm_calla = kv.get("pcm_calla", "0") == "1"      # (pcm_mezcla, un fondo: calla mientras suena otra nota)
     if ins.kind in ("ruido", "bateria"):
         # la percusión es una grabación (un platillo...) que se apaga sola y, sin lazo, el DSP corta la voz al final:
         # su volumen a lo largo de la muestra (RMS cada 64 muestras) y su brillo (centroide del espectro)
@@ -892,7 +908,7 @@ def pcm_alto_plan(V, instrs, n, drums, hit, pcm_db_of=None):
     srcn, pitch, kon, env = V["srcn"], V["pitch"], V["kon"], V["env"]
     plan, bank = {}, {}
     for sk, ins in instrs.items():
-        if not getattr(ins, "pcm_alto", False):
+        if not getattr(ins, "pcm_alto", False) or getattr(ins, "pcm_mezcla", False):
             continue
         if ins.pcm_brr is not None:
             src, rate0, base = ins.pcm_brr, 32000.0, 4096.0
@@ -1044,6 +1060,170 @@ def pcm_alto_plan(V, instrs, n, drums, hit, pcm_db_of=None):
     return plan, bank
 
 
+_mezcla_gain = [1.0]
+
+
+def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
+    """pcm_mezcla (la lluvia de Crateria): {cuadro: nombre} y {nombre: (bytes s8, Hz)}. Las notas de las muestras
+    con pcm_mezcla=1 (pcm=snes) se tocan juntas en el canal PCM 1: entre dos entradas (una nota nueva, la vuelta de un
+    fondo con pcm_trozo, el principio del lazo de la pista) la copia lleva todo lo que suena, cada voz con su volumen
+    del SNES cuadro a cuadro (en pasos de 0,5 dB) y su altura; las copias iguales se guardan una vez. El nivel: el
+    pico de la copia más fuerte en pcm_pico, menos el pcm_db más alto; cada muestra, con su pcm_db contra ese"""
+    import hashlib
+    srcn, pitch, kon, env = V["srcn"], V["pitch"], V["kon"], V["env"]
+    mz = {sk: ins for sk, ins in instrs.items() if getattr(ins, "pcm_mezcla", False) and ins.pcm_brr is not None
+          and (oir is None or sk in oir)}
+    if not mz:
+        return {}, {}
+    if oir is not None and len(mz) < sum(1 for x in instrs.values() if getattr(x, "pcm_mezcla", False)):
+        # (una sola para medir: con el nivel de la mezcla entera)
+        _, todo = pcm_mezcla_plan(V, instrs, n, hit, loop, None)
+        pico_todo = bool(todo)
+    else:
+        pico_todo = None
+    hz = next(iter(mz.values())).pcm_hz
+    fr = hz / 60.0
+    dbmax = max(x.pcm_db for x in instrs.values() if getattr(x, "pcm_mezcla", False) and x.pcm_brr is not None)
+    notas = []
+    for sk, ins in mz.items():
+        top = None
+        fs, vs = np.nonzero(kon[:n] & (srcn[:n] == sk))
+        for f, vo in zip(fs.tolist(), vs.tolist()):
+            if V["meta"][vo].get("virtual"):
+                continue
+            nx = np.nonzero(kon[f + 1:n, vo])[0]
+            fin = f + 1 + int(nx[0]) if len(nx) else n
+            q = np.nonzero(env[f + 1:fin, vo] == 0)[0]
+            fin = f + 1 + int(q[0]) if len(q) else fin
+            cv = np.array([hit(vo, x) for x in range(f, fin)])
+            notas.append(dict(sk=sk, on=f, fin=fin, p=int(pitch[f, vo]), cv=cv, fondo=ins.pcm_trozo != 0,
+                              calla=getattr(ins, "pcm_calla", False)))
+        top = max([x["cv"].max() for x in notas if x["sk"] == sk] or [1e-9])
+        for x in notas:
+            if x["sk"] == sk:
+                x["ok"] = x["cv"].max() > top * 10 ** (ins.pcm_min / 20)
+                if ins.pcm_paso and x["ok"]:      # (las notas que difieren menos que el paso, en la misma copia)
+                    lv = 20 * np.log10(x["cv"].max() / top)
+                    x["cv"] = x["cv"] * 10 ** ((ins.pcm_paso * round(lv / ins.pcm_paso) - lv) / 20)
+    notas = [x for x in notas if x["ok"] and x["cv"].max() > 0]
+    if not notas:
+        return {}, {}
+
+    def suena(x, f):
+        return x["on"] <= f < x["fin"]
+    # las vueltas de los fondos (pcm_trozo): al entrar, cada N cuadros sin otra nota encima y donde entra una nota de
+    # las otras sin otra sonando
+    reset = {id(x): [x["on"]] for x in notas if x["fondo"]}
+    ons = sorted({x["on"] for x in notas} | ({loop[0]} if loop and loop[0] < n else set()))
+    otras = [x for x in notas if not x["fondo"]]
+    for x in notas:
+        if not x["fondo"]:
+            continue
+        N = mz[x["sk"]].pcm_trozo
+        if N < 0:                                     # (pcm_trozo=lazo: cada vuelta del lazo de la muestra a esa altura)
+            sl = mz[x["sk"]].sloop or 0
+            N = max(8, int(round((len(mz[x["sk"]].pcm_brr) - sl) / (x["p"] * 32000.0 / 4096.0) * 60)))
+        r = x["on"]
+        for f in range(x["on"] + 1, x["fin"]):
+            arriba = [y for y in otras if suena(y, f)]
+            if any(y["on"] == f for y in arriba) and not any(y["on"] < f for y in arriba):
+                r = f
+                reset[id(x)].append(f)
+            elif x["calla"] and any(y["fin"] == f for y in otras) and not arriba:
+                r = f                                 # (pcm_calla: vuelve a empezar cuando se calla la otra)
+                reset[id(x)].append(f)
+            elif f - r >= N and not arriba:
+                r = f
+                reset[id(x)].append(f)
+            elif loop and f == loop[0]:
+                r = f
+                reset[id(x)].append(f)
+    bnd = sorted(set(ons) | {f for v in reset.values() for f in v})
+    cache = {}
+    dmax = {}
+    for x in notas:
+        dmax[(x["sk"], x["p"])] = max(dmax.get((x["sk"], x["p"]), 0), x["fin"] - x["on"])
+
+    def una(x):
+        k = (x["sk"], x["p"])
+        if k not in cache:
+            ins = mz[x["sk"]]
+            src = ins.pcm_brr
+            need = int((dmax[k] + 4) / 60.0 * x["p"] / 4096.0 * 32000.0) + 64
+            if ins.sloop is not None and len(src) < need and len(src[ins.sloop:]):
+                lz = src[ins.sloop:]
+                src = np.concatenate([src] + [lz] * int(np.ceil((need - len(src)) / len(lz))))
+            cache[k] = _resample(src, x["p"] / 4096.0 * 32000.0 / hz)
+        return cache[k]
+    # las copias: la clave es lo que suena, con los cuadros en pasos de 2 y el nivel de cada parte (mediana y
+    # principio, en pasos de 1 dB), sin el largo: el N-SPC corre las notas un cuadro de una vez a otra y la misma
+    # ráfaga daba otra copia (con pcm_paso, el nivel en esos pasos; y si las partes están corridas 2 cuadros más,
+    # la misma copia). Cada copia dura lo que la vez más larga (la entrada siguiente la corta)
+    plan, segs = {}, {}
+    for i, b in enumerate(bnd):
+        e = bnd[i + 1] if i + 1 < len(bnd) else n
+        if e <= b:
+            continue
+        partes = []
+        for x in notas:
+            if not (x["on"] < e and x["fin"] > b):
+                continue
+            if x["calla"] and any(y["on"] < e and y["fin"] > b for y in otras):
+                continue                              # (pcm_calla: con otra nota en la copia, el fondo no va)
+            if x["fondo"]:
+                r = max(v for v in reset[id(x)] if v <= b) if x["on"] <= b else x["on"]
+            else:
+                r = x["on"]
+            o = max(b, x["on"]) - r                   # (cuadros desde el principio de la muestra)
+            d0 = max(0, x["on"] - b)                  # (cuadros desde el principio de la copia)
+            L = min(x["fin"], e + 2) - max(b, x["on"])
+            cv = x["cv"][max(b, x["on"]) - x["on"]:][:L]
+            db = 20 * np.log10(np.maximum(cv, 1e-6))
+            rel = mz[x["sk"]].pcm_db - dbmax
+            q = mz[x["sk"]].pcm_paso or 1.0           # (con pcm_paso, el nivel de cada parte en esos pasos)
+            k = (x["sk"], x["p"], 2 * round(o / 2), 2 * round(d0 / 2), rel, q * round(float(np.median(db)) / q),
+                 q * round(float(db[0]) / q))
+            partes.append((k, o, d0, L, cv * 10 ** (rel / 20)))
+        if not partes:
+            continue
+        key = hashlib.md5(repr(sorted(k for k, *_ in partes)).encode()).hexdigest()[:10]
+        if key not in segs:                           # (una copia que ya está, con las partes corridas 2 cuadros)
+            ks = sorted(k for k, *_ in partes)
+            for k2, p2 in segs.items():
+                ks2 = sorted(k for k, *_ in p2)
+                if len(ks2) == len(ks) and all(a[:2] == c[:2] and a[4:] == c[4:] and abs(a[2] - c[2]) <= 2 and
+                                               abs(a[3] - c[3]) <= 2 for a, c in zip(ks, ks2)):
+                    key = k2
+                    break
+        plan[b] = key
+        if key not in segs or max(d0 + L for _, _, d0, L, _ in partes) > max(d0 + L for _, _, d0, L, _ in segs[key]):
+            segs[key] = partes
+    ys = {}
+    for key, partes in segs.items():
+        Lc = max(d0 + L for _, _, d0, L, _ in partes)
+        y = np.zeros(int(Lc * fr) + 1)
+        for (sk, p, *_), o, d0, L, cv in partes:
+            src = una(dict(sk=sk, p=p))
+            a0 = int(round(o * fr))
+            seg = src[a0:a0 + int(L * fr)]
+            if len(seg) < int(L * fr):                # (más larga que la muestra sin lazo: termina ahí)
+                seg = np.concatenate([seg, np.zeros(int(L * fr) - len(seg))])
+            t = np.arange(len(seg)) / fr
+            i0 = int(round(d0 * fr))
+            y[i0:i0 + len(seg)] += seg[:len(y) - i0] * np.interp(t, np.arange(len(cv)) + 0.5, cv)[:len(y) - i0]
+        fade = min(len(y), int(0.004 * hz))
+        y[len(y) - fade:] *= np.linspace(1, 0, fade)
+        ys[key] = y
+    ref = next(iter(mz.values()))
+    top = max(np.abs(y).max() for y in ys.values())
+    gain = ref.pcm_pico / max(top, 1e-9) * 10 ** (dbmax / 20)
+    if pico_todo is not None:                         # (la ganancia de la mezcla entera)
+        gain = _mezcla_gain[0]
+    _mezcla_gain[0] = gain
+    bank = {f"mezcla@{k}": (_a8(y * gain, ref.pcm_forma), hz) for k, y in ys.items()}
+    return {f: f"mezcla@{k}" for f, k in plan.items()}, bank
+
+
 # el YM2612 sale por un DAC de 9 bits: una nota FM suave no baja como pide el TL (0,75 dB por paso) sino que se queda
 # arriba (el escalón más chico del DAC), y desde TL 64 ya no baja más (-34 dB). Medido con genrender (MAME y Nuked
 # igual; Genesis Plus GX en el juego, lo mismo): un operador solo, (TL, dB contra TL 0). Sin corregir, un fundido de
@@ -1173,6 +1353,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
             ins.ref = max([hit(vo, ff) for ff, vo in zip(fs, vs)] or [1.0])
     pcm_last = -1                                     # (un golpe de batería por cuadro)
     alto_plan, alto_bank = pcm_alto_plan(V, instrs, n, drums, hit)
+    mezcla_plan, mezcla_bank = pcm_mezcla_plan(V, instrs, n, hit, loop, oir)
+    alto_bank.update(mezcla_bank)
     if alto_bank and not drums:                       # (el plato del título: la muestra a la altura de cada golpe)
         drums = {}
     if drums is not None and (drums or alto_bank):    # pcm=: una copia de la muestra por nivel que se usa
@@ -1253,6 +1435,9 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 last[c] = {}
                 patch[c] = None
             dac["pan"] = None
+        if f in mezcla_plan and drums is not None and pcm_last != f:   # (pcm_mezcla: también sin nota nueva)
+            vg.pcm_play(drums, mezcla_plan[f])
+            pcm_last = f
         # notas nuevas
         for voice in range(NV):
             if not kon[f, voice]:
@@ -1468,12 +1653,19 @@ VOICE_RESERVE = {"kVoiceCaptivity": 37632, "kVoicePeace": 28160}
 MAX_FRAMES = 16000
 
 
-def read_music(path):
+def read_music(path, estilo=None):
+    """musica.txt: (conjunto, pista, tipo, cuadros). Una línea con estilo=a,b solo va con esos estilos (la pista 7
+    de Crateria, docs/55 "Crateria antes de despertar": sin estilo la pista no se convierte, como antes)"""
     out = []
     for line in Path(path).read_text().splitlines():
         p = line.split("#")[0].split()
-        if p:
-            out.append((int(p[0], 0), int(p[1], 0), p[2], int(p[3]) if len(p) > 3 else MAX_FRAMES))
+        if not p:
+            continue
+        es = [x.split("=", 1)[1].split(",") for x in p[3:] if x.startswith("estilo=")]
+        if es and (not estilo or estilo not in es[0]):
+            continue
+        q = [x for x in p[3:] if not x.startswith("estilo=")]
+        out.append((int(p[0], 0), int(p[1], 0), p[2], int(q[0]) if q else MAX_FRAMES))
     return out
 
 
@@ -1638,7 +1830,7 @@ def main():
     tracks = {}                                        # (conjunto, pista) -> (tipo 1 XGM2 / 2 PCM, bytes)
     track_pcm = set()                                  # las pistas XGM2 con golpes en el canal PCM 1 (SndMusic.pcm:
                                                        # md_snd.c lleva ahí los efectos de la biblioteca 1 a otro canal)
-    for song, track, tipo, frames in read_music(HERE / "musica.txt"):
+    for song, track, tipo, frames in read_music(HERE / "musica.txt", ESTILO):
         a, st = run_track(spc, song, track, frames, work / f"ram{song:02X}.bin")
         loop = find_loop(st) if tipo == "xgm2" else None
         play = np.nonzero(st[:, 98])[0]

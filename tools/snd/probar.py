@@ -89,12 +89,20 @@ class Prueba:
             r = real(*a, **k)
             pcm.update(n=len(r[1]), kb=sum(len(b) for b, _ in r[1].values()) // 1024)
             return r
+        real_mz = mksnd.pcm_mezcla_plan
+
+        def plan_mz(*a, **k):                         # (pcm_mezcla: sus copias también)
+            r = real_mz(*a, **k)
+            pcm.update(n=pcm.get("n", 0) + len(r[1]), kb=pcm.get("kb", 0) + sum(len(b) for b, _ in r[1].values()) // 1024)
+            return r
         mksnd.pcm_alto_plan = plan
+        mksnd.pcm_mezcla_plan = plan_mz
         try:
             vg = mksnd.convert_track(c.st[:self.frames], instrs, None, self.frames, mksnd.MIX, trace=trace,
                                      rules=mksnd.Rules(reg[(self.song, self.track)], pat), drums=drums)
         finally:
             mksnd.pcm_alto_plan = real
+            mksnd.pcm_mezcla_plan = real_mz
         return vg, pcm
 
     def genesis(self, elec=None, extra=None):

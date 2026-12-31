@@ -1797,6 +1797,103 @@ Los archivos (no van a git): `out/entrega/ceres/` (`juego/`, `juego_con_efectos/
 `LEEME.txt`), `Megametroid_<v>_CERES.zip` (los audios) y `Megametroid_<v>_MUSICA_B3_CERES.zip` (la ROM). Las
 grabaciones en `work/snd/ceres/`.
 
+### Crateria antes de despertar, repaso completo (2026-12-31)
+
+La llegada a Zebes con lluvia y las cuevas en calma, antes de que despierten los piratas, con el mismo método que Ceres.
+
+**Qué canciones son** (las salas de la ROM y la traza del TAS: llegada en el cuadro 6169 de la consola):
+- **$06/5, la llegada y las cuevas** (Landing Site, 91F8, y las salas que siguen hasta el ascensor: 92FD, 96BA y 975C
+  la dejan sonar): 24 piano, 25 coro, 26 lluvia de fondo, 27 ráfagas. 86 s, el lazo desde 19,37 s;
+- **$06/7, Brinstar azul dormido** (9E9F, la sala de la Morph Ball, y A107): la 5 sin la lluvia (24 y 25). **No estaba
+  en `musica.txt`: en la Genesis sonaba silencio** desde el cuadro 9369 hasta el ascensor (12688);
+- **$06/6, Landing Site despierto** (91F8 con el evento E612:00): solo la lluvia (26 a $192 y 27, con eco). En el TAS
+  no llega (Zebes despierta en el cuadro 13025 con el conjunto $09); comparte la 26 y la 27, así que también cambia;
+- 06/1-4: del motor; sin regla en `arreglos.txt`, no cambian. El conjunto $06 no se usa en el prólogo, el título, Ceres
+  ni la nave (las claves de `variantes_b.txt` son por conjunto): no cambian (comprobado: fuera de las pistas 06/5-7, los
+  archivos del sonido B3 son los mismos; los efectos solo cambian de página).
+
+**Qué tiene el SNES** (`prologo.py --cancion 0x06/5 --inventario`):
+
+| muestra | qué es | uso | mezcla SNES | B3 |
+|---|---|---|---|---|
+| 24 | piano (acorde que crece con fundidos) | voz 1, 28 notas de 1,74 s cada 5,27 s desde 0,52 s, eco 100 % | -3,2 dB | FM `tipo=auto` (4 armónicas, alg 7) |
+| 25 | coro "voz" | voz 0, 14 notas de 5,24 s desde 8,84 s; entra despacio; sin eco | -5,5 dB | FM `tipo=auto` (dos senos) |
+| 26 | lluvia de fondo: ruido oscuro hasta ~1,2 kHz, lazo de 4800 muestras | voz 2, notas largas, vol 19-25 | -15,6 dB | ruido del PSG (siseo blanco, -22,9 dB: casi no se oye) |
+| 27 | ráfagas: ruido grave sin lazo (12 000 muestras) | voces 3/4 (izquierda 28 / derecha 5 y al revés), 57 notas en racimos (3,6-6,3, 17,7, 21,1-23,9, 30,2-32 s...) | -6,8 dB | una nota FM de 2 kHz (la `f0` de una muestra de ruido): un tono que zumba |
+
+**Los defectos y su causa**:
+- Brinstar azul dormido mudo: la pista 7 no estaba en `musica.txt`.
+- La lluvia: con `tipo=auto` la 27 sale como un tono FM a 2 kHz (nota 4 de 100, espectro 15,5 dB, brillo +0,8 oct) y la
+  26 como ruido blanco del PSG, 7 dB más suave que en el SNES (nota 6 de 100) y sin el cuerpo grave (bandas de 20-250 Hz
+  30 dB abajo).
+- El nivel: en el juego la pista 5 queda +0,4 dB contra el SNES; las demás canciones, -4 dB.
+- El piano (24) y el coro (25): bien (notas 43 y 67); ninguna variante del ajuste (`fiel`, `media`, `sega`, sin DT,
+  `dac9=0`, el parche del coro del prólogo) los mejora. Lo que queda arriba de 1,6 kHz en el piano es el piso del chip.
+
+**El arreglo: la lluvia en el canal PCM, todo junto** (`pcm_mezcla`, mksnd.py). El canal PCM 1 de la música toca una
+muestra a la vez y la lluvia son tres voces a la vez (la 26 sostenida y las 27 de los dos lados). Con `pcm_mezcla=1`
+las muestras suenan juntas: entre dos entradas (una nota nueva, la vuelta de un fondo, el principio del lazo de la
+pista) la copia lleva lo que suena de todas, cada voz con su volumen del SNES cuadro a cuadro y su altura; las copias
+iguales se guardan una vez. Las claves:
+- `pcm_trozo=N|lazo` (la 26): el fondo vuelve al principio de la muestra cada N cuadros sin otra nota encima (`lazo`:
+  lo que dura el lazo de la muestra a esa altura) y donde entra una nota de las otras sin otra sonando (las ráfagas que
+  se repiten salen iguales);
+- `pcm_paso=dB`: el nivel de cada nota y de cada parte en pasos (los racimos de 28 y de 38 dan la misma copia), y una
+  copia con las partes corridas 2 cuadros es la misma (el N-SPC corre las notas un cuadro de una vez a otra);
+- `pcm_calla=1` (la 26): el fondo no va en las copias con una ráfaga (queda tapado, 9 dB más suave) y vuelve cuando se
+  calla: las ráfagas se comparten esté o no el fondo. De 18 copias y 254 KB por pista a 13 y 163 KB.
+- **6650 Hz no sirve en la música**: el Z80 del XGM2 toca una muestra a media velocidad solo hasta la mitad (el largo
+  sale de la tabla de muestras y no se dobla; para los efectos lo dobla el 68000 en `XGM2_playPCMEx`). En el juego la
+  primera prueba a 6650 Hz tenía silencios de 0,2 y 1 s donde terminaba cada copia. Va a 13 300 Hz.
+- Lo que cuesta: las pistas 5 y 6 llevan cada una sus copias (163 y 162 KB); el conjunto $06 llena una página (499 KB):
+  el sonido B3 pasa de 6 a 7 páginas (la ROM B3, 512 KB más). Sin estilo no cambia nada.
+- Lo que queda: la 26 es suave (1-2 pasos de 8 bits): arriba de 2,5 kHz suena el escalón del DAC, un siseo que el SNES
+  no tiene (por eso mide 3,6 dB fuerte en la sonoridad K, con el cuerpo grave a -1,9 dB, bien).
+
+`musica.txt` admite `estilo=a,b` en una línea: la pista solo se convierte con ese estilo (la 06/7: sin estilo, el sonido
+por defecto no cambia). Los niveles (`variantes_b.txt`, líneas `0x06 SRCN eleccion`): -4 dB en la pista 5 y -5 en la 6
+y la 7.
+
+**Medido** (`prologo.py --cancion 0x06/5 --medir`: nota 0-100 y mezcla contra la canción, SNES entre paréntesis):
+
+| muestra | B3 | nueva |
+|---|---|---|
+| 26 lluvia de fondo | nota 6, -22,9 (-15,6) dB | `lluvia_snes`: 16, -12,0 dB; cuerpo 40-1200 Hz -1,9 dB |
+| 27 ráfagas | nota 4, espectro 15,5 dB | `lluvia_snes`: 75, espectro 1,7 dB, -6,9 (-6,8) dB |
+| 24, 25 | 43, 67 | igual (no cambian) |
+
+**En el juego** (Genesis Plus GX, el TAS de la partida, música sola, contra el SNES; `out/entrega/crateria/medidas/`):
+
+| canción | | sonoridad | croma | envolvente | huecos |
+|---|---|---|---|---|---|
+| llegada y cuevas (06/5, 50 s) | B3 | +0,4 dB | 0,733 | 0,879 | 0 |
+| | **nueva** | -4,2 dB | **0,841** | **0,939** | 0 |
+| | la lluvia de B3 (solo el nivel y la 7) | -4,5 dB | 0,705 | 0,896 | 2 de 40-60 ms |
+| Brinstar azul dormido (06/7, 19 s) | B3 | silencio | | | |
+| | **nueva** | -4,0 dB | **0,892** | **0,962** | (2,7 s también callado en el SNES) |
+| Landing Site despierto (06/6, en el PC, 40 s) | B3 | -1,2 dB | 0,173 | 0,526 | 35 |
+| | **nueva** | -3,3 dB | **0,570** | **0,974** | 0 |
+
+Con los efectos: 06/5 croma 0,694 → 0,757 (envolvente 0,818 → 0,813: la música 4 dB más suave contra los mismos
+efectos); 06/7 0,328 → 0,729 (0,586 → 0,953). `estilos.py --notas b`: las mismas notas del SNES en las tres pistas;
+`--coherencia b` (con `MM_SND_VARIANTE=eleccion`): las 3 notas de la 26 y las 57 de la 27 por el PCM, sin golpes fuera
+de lugar.
+
+**Cómo se midió**: `grabar_juego.sh` tiene la escena `tas` (la partida del TAS de `TAS=carpeta`, con `hd/h7941.ram`,
+`r.in`, `r.pk`, `r.tr`: 13 100 cuadros, de la llegada al ascensor de Brinstar); `SOLO_MUSICA=1` para la música sola. El
+SNES, con `snesref.py` y el registro armado desde la traza de la Genesis.
+
+```
+TAS=$S/todo SOLO_MUSICA=1 sh tools/snd/grabar_juego.sh work/snd/crateria/juego/nueva tas
+python3 tools/snd/juego.py --comparar snes_mus.wav:107 nueva=nueva/tas.wav:6285 --dur 50 --audio carpeta
+python3 tools/snd/probar.py sm/sm.smc 0x06/5 26=lluvia_snes 27=lluvia_snes:pcm_db=-4
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x06/5 --medir --audio carpeta
+```
+
+Los archivos (no van a git): `out/entrega/crateria/` (`juego/`, `juego_con_efectos/`, `instrumentos/`, `medidas/`,
+`LEEME.txt`), `Megametroid_<v>_CRATERIA.zip` (los audios) y `Megametroid_<v>_MUSICA_B3_CRATERIA.zip` (la ROM). Las
+grabaciones en `work/snd/crateria/`.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

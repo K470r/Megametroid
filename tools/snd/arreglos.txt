@@ -58,3 +58,10 @@ a,b 0x24 7 lfo hz=3
 a,b 0x24 7 peso voz=1 w=1.5
 a   0x24 7 eco voz=3 cuadros=5 db=-10 clase=psg
 b   0x24 7 eco voz=3 cuadros=8 db=-9 clase=psg
+
+# ---- Crateria antes de despertar (2026-12-31; docs/55 "Crateria antes de despertar"): la llegada ($06/5: el acorde 24,
+# el coro 25 y la lluvia 26/27; también en las cuevas hasta el ascensor), la pista 6 (solo la lluvia, con eco: Landing
+# Site ya despierto) y la 7 (sin la lluvia: Brinstar azul dormido). Hasta aquí sin estilo (instrumentos.txt, tipo=auto)
+b   0x06 5 estilo
+b   0x06 6 estilo
+b   0x06 7 estilo

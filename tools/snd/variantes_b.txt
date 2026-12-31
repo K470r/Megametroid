@@ -200,3 +200,22 @@
 0x24 27 trompa parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,0:1:0:0:12:6:1:6:15,0:1:4:0:15:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0 dac9=0   # (2026-12-31) Ceres: b_env sin DT (portadores MUL 1 con DT +3/-3 que baten), dac9=0 y los portadores con AR 12/15: entra como el SNES (-6 dB y sube en 150 ms; b_env y media entran de golpe)
 0x24 28 b_env_c parche=5,5,0:1:42:0:20:2:1:1:15,0:1:4:0:14:2:4:6:13,0:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5 dac9=0 suelta7=15   # (2026-12-31) Ceres: b_env_s que en la huida (seca en el SNES, sin eco) se suelta enseguida (RR 15); en Ridley la cola de b_env, como el eco del SNES
 0x24 28 sega_croma_c parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,0:1:2:0:14:0:5:4:15,0:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5 dac9=0 suelta7=15   # (2026-12-31) Ceres: sega_croma_s (entra como el SNES: -12 dB y sube en 100 ms) con la suelta corta en la huida
+# ---- Crateria antes de despertar (2026-12-31; docs/55 "Crateria antes de despertar"): $06/5 (la llegada), 6 y 7
+0x06 24 fiel parche=5,4,1:1:34:0:21:1:5:2:7,4:2:11:0:31:4:3:3:15,1:1:32:0:29:10:14:8:13,5:6:21:0:21:2:6:6:15 lfo=2:2 am=0,0,0,0 vol=+9.0 f0=427.956   # (2026-12-31) Crateria: timbres.py --ajustar fiel (nota 62 (B 37); fm; 06_5)
+0x06 24 fiel_s parche=5,4,0:1:34:0:21:1:5:2:7,0:2:11:0:31:4:3:3:15,0:1:32:0:29:10:14:8:13,0:6:21:0:21:2:6:6:15 lfo=2:2 am=0,0,0,0 vol=+9.0 f0=427.956 dac9=0   # (2026-12-31) Crateria: fiel sin DT (operadores desafinados que baten) y dac9=0
+0x06 24 media parche=7,1,0:2:28:1:26:9:2:7:14,1:2:13:1:31:1:0:2:11,3:3:12:1:29:3:0:0:13,2:8:16:0:24:2:5:7:15 lfo=0:1 am=0,0,0,0 vol=+7.0 f0=427.956   # (2026-12-31) Crateria: timbres.py --ajustar media (nota 48 (B 37); fm; 06_5)
+0x06 24 media_s parche=7,1,0:2:28:1:26:9:2:7:14,0:2:13:1:31:1:0:2:11,0:3:12:1:29:3:0:0:13,0:8:16:0:24:2:5:7:15 lfo=0:1 am=0,0,0,0 vol=+7.0 f0=427.956 dac9=0   # (2026-12-31) Crateria: media sin DT (operadores desafinados que baten) y dac9=0
+0x06 24 sega parche=7,0,0:3:9:1:26:5:4:8:14,1:2:2:0:27:7:3:1:14,0:1:2:1:31:0:0:2:15,0:8:21:0:30:1:5:9:14 lfo=1:0 am=0,0,0,0 vol=+1.5 f0=427.956   # (2026-12-31) Crateria: timbres.py --ajustar sega (nota 41 (B 37); fm; 06_5)
+0x06 24 sega_s parche=7,0,0:3:9:1:26:5:4:8:14,0:2:2:0:27:7:3:1:14,0:1:2:1:31:0:0:2:15,0:8:21:0:30:1:5:9:14 lfo=1:0 am=0,0,0,0 vol=+1.5 f0=427.956 dac9=0   # (2026-12-31) Crateria: sega sin DT (operadores desafinados que baten) y dac9=0
+0x06 24 b_d dac9=0   # (2026-12-31) Crateria: el de B3 (tipo=auto: las 4 armónicas más fuertes, algoritmo 7) con dac9=0
+0x06 25 b_d dac9=0   # (2026-12-31) Crateria: el de B3 (tipo=auto: dos senos, MUL 1 y 2) con dac9=0
+0x06 25 coro_s tipo=fm parche=5,0,0:3:77:0:18:2:1:0:15,0:1:2:0:29:0:2:10:13,0:2:10:0:24:0:4:6:13,0:1:4:0:14:3:4:9:13 lfo=3:0 am=0,0,0,0 vol=-2.3 dac9=0   # (2026-12-31) Crateria: el coro del prólogo (36 36 coro, una muestra de la misma familia: voces) sin DT y dac9=0
+0x06 25 coro tipo=fm parche=5,0,0:3:77:0:18:2:1:0:15,3:1:2:0:29:0:2:10:13,0:2:10:0:24:0:4:6:13,7:1:4:0:14:3:4:9:13 lfo=3:0 am=0,0,0,0 vol=-2.3   # (2026-12-31) Crateria: el coro del prólogo (36 36 coro) tal cual
+0x06 26 lluvia_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_trozo=lazo pcm_paso=6 pcm_calla=1 capa=0 perc=ambiente pcm_db=-6.2 pcm_min=-40   # (2026-12-31) Crateria: la lluvia de fondo (un ruido oscuro de hasta 1,2 kHz con un lazo de 1,6 s; B3: el ruido blanco del PSG, +37..+44 dB arriba de 2,5 kHz) con la muestra del SNES en el canal PCM 1, junto con la 27 (pcm_mezcla): cada vuelta del lazo, la misma copia
+0x06 27 lluvia_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=6 capa=0 perc=ambiente pcm_db=-2 pcm_min=-40   # (2026-12-31) Crateria: las ráfagas de la lluvia (un ruido grave que baja, voces 3 y 4; B3: tipo=auto lo tomaba como una nota FM de 2 kHz, sin nada abajo de 250 Hz: -30 dB) con la muestra del SNES en el canal PCM 1, junto con la 26 (pcm_mezcla)
+# Crateria, los niveles (2026-12-31): en el juego la pista 5 quedaba +0,4 dB contra el SNES (B3) y -0,2 (la nueva) y
+# la 7 +1,0; las demás canciones, -4 dB: todo 4 dB más suave (la 6, la lluvia sola, sale +0,8 en genrender: -5)
+0x06 24 eleccion nivel5=-4 nivel7=-5
+0x06 25 eleccion nivel5=-4 nivel7=-5
+0x06 26 eleccion nivel5=-4 nivel6=-5
+0x06 27 eleccion nivel5=-4 nivel6=-5

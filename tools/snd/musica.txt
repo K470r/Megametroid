@@ -16,6 +16,7 @@
 0x03 6 xgm2    # Menú de partidas
 0x06 5 xgm2    # Crateria vacía, pista 5
 0x06 6 xgm2    # Crateria vacía, pista 6
+0x06 7 xgm2 estilo=b  # Crateria vacía, pista 7: la 5 sin la lluvia (Brinstar azul dormido); sin estilo no se convierte
 0x09 5 xgm2    # Crateria subterránea, pista 5
 0x09 6 xgm2    # Crateria subterránea, pista 6
 0x0C 5 xgm2    # Crateria superficie

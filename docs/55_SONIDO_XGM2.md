@@ -1486,7 +1486,9 @@ las 125 muestras de las 37 canciones una por una:
   frases en inglés por familia sobre las notas y el fragmento de la canción con la muestra sola, y la similitud
   audio-audio de cada variante Genesis (genrender) contra el SNES. Solo con los pesos en la caché de Hugging Face (no
   baja nada; `MM_CLAP_BAJAR=1` deja ir a la red, `MM_CLAP_ALEATORIO=1` prueba la herramienta con pesos al azar);
-- la combinación: confirmada > reglas y CLAP iguales ("segura") > reglas ("probable" con 80 % o más) > "a escuchar";
+- la combinación: confirmada > "segura" (reglas y CLAP dicen lo mismo) > lo de las reglas solas cuando CLAP dice
+  otra cosa o no está ("probable" con 80 % o más, si no "a escuchar"). CLAP solo confirma, no decide: en los seis
+  casos de oído acertó 2 (las reglas, 6);
 - `tools/snd/familias_confirmadas.txt` (`CONJ SRCN familia  # nota`, etiquetas nuestras, van a git): manda sobre el
   clasificador; sembrado con los seis casos de arriba;
 - `--coherencia [--todo] [--contra COMMIT]` y `estilos.py sm.smc --familias`: la familia de cada muestra contra la del
@@ -1507,7 +1509,8 @@ las 125 muestras de las 37 canciones una por una:
   dos, 39/5 muestra 38 y 24/5 muestra 28, siguen en la lista de hoy). El timbal 36 31 no
   sale: B3 ya le daba un parche de timbal (`b_timbal`); lo que fallaba era el timbre, no la familia (eso lo mide
   `timbres.py`);
-- las 125 muestras: 69 "probable" y 56 "a escuchar" (sin CLAP). Reglas: piano 28, viento 18, voz 17, timbal 15, bajo
+- las 125 muestras, con CLAP: 6 confirmadas, 37 segura, 38 probable y 44 a escuchar (sin CLAP: 69 probable y 56 a
+  escuchar). Reglas: piano 28, viento 18, voz 17, timbal 15, bajo
   11, ruido 10, campana 6, hihat 5, bombo 4, pad 4, plato 3, órgano 1, cuerdas 1, otro 2;
 - gemelas que importan: el piano de los acordes del prólogo (36 27) es la misma muestra que las "cuerdas" de Ridley y
   la huida (24 28) y que 3C 27 (créditos); el piano grave (36 24/25) es 3C 25; el coro (36 36) es 3C 31; el timbal
@@ -1516,8 +1519,14 @@ las 125 muestras de las 37 canciones una por una:
   confirmado): 39/5 muestra 38 (plato tocado como nota FM, sin estilo, 34 % de la canción), 24/5 y 24/7 muestra 28
   (piano: la gemela de 36 27, pero allí entra con un fundido de 1,8 s, B3 cuerdas), 36/5 muestra 11 (piano o pad; B3
   pad), 03/5 muestras 29/30/31 (piano o voz; B3 coro y celesta), 2D/5 y 2D/7 muestra 12 (B3 celesta: sintética);
-- CLAP: el proxy rechaza `huggingface.co` (y `download.pytorch.org`); torch 2.16 y transformers 5.27 se instalaron
-  desde PyPI. Probado con pesos al azar; con los pesos en la caché se usa solo.
+- CLAP (2026-12-31, con `huggingface.co` y `us.aws.cdn.hf.co` permitidos; torch 2.16 y transformers 5.27 de PyPI,
+  `download.pytorch.org` sigue cerrado): coincide con las reglas en 39 de 125 muestras; en los seis casos de oído acierta
+  2 (36 25 piano, 36 31 timbal; al plato lo llama timbal, al piano grave bajo, a los acordes viento y al coro órgano).
+  En los acordes y los tonos sostenidos tiende a decir "órgano" con poca confianza (33-57 %). Por eso solo suma
+  confianza. Lo que sí sirve es la similitud de las variantes (`work/snd/familias/clap_variantes.txt`): en el
+  prólogo las de piano y coro le ganan a B3 en las cuatro muestras (36 24: `piano_fiel` 0,635, `piano` 0,601, B3
+  0,466; 36 27: `piano` 0,549, B3 0,189); el plato del título no sale (va por el PCM). La tabla de desajustes no
+  cambia; 39/5 muestra 38 (plato, 34 % de la canción) pasa a "segura".
 
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 

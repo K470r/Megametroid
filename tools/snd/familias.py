@@ -13,7 +13,8 @@ muestra (CONJ SRCN) de las 37 canciones una familia, con su confianza y sus razo
      Face y hay torch y transformers): zero-shot con una frase en inglés por familia, sobre notas tocadas por el N-SPC
      y fragmentos de la canción con la muestra sola; y la similitud audio-audio de cada variante Genesis (genrender)
      contra el SNES;
-  3. las dos juntas: si coinciden, "segura"; si no, "a escuchar";
+  3. las dos juntas: si coinciden, "segura"; si no (o sin CLAP), lo de las reglas solas: "probable" con 80 % o más,
+     si no "a escuchar" (CLAP solo confirma: acertó 2 de los 6 casos de oído);
   4. tools/snd/familias_confirmadas.txt (CONJ SRCN familia  # nota: lo que se confirmó de oído) manda sobre todo;
   5. la coherencia: la familia de cada muestra contra la del instrumento Genesis que le da B3 (estilo_b.txt y la
      elección de eleccion_b.txt), de lo que más suena en su canción a lo que menos (también estilos.py --familias).
@@ -830,11 +831,8 @@ def clasificar(R=None, usar_confirmadas=True, clap=None):
         fila["clap"], fila["conf_clap"] = (cl["familia"], cl["prob"]) if cl else (None, None)
         if k in conf:
             fila["familia"], fila["estado"], fila["nota"] = conf[k][0], "confirmada", conf[k][1]
-        elif cl:
-            if cl["familia"] == fam:
-                fila["familia"], fila["estado"] = fam, "segura"
-            else:
-                fila["familia"], fila["estado"] = fam, "a escuchar"
+        elif cl and cl["familia"] == fam:               # (CLAP solo confirma: 2 de 6 en los casos de oído)
+            fila["familia"], fila["estado"] = fam, "segura"
         else:
             fila["familia"], fila["estado"] = fam, ("probable" if c >= 0.8 else "a escuchar")
         filas[k] = fila
@@ -1226,7 +1224,11 @@ La planilla (planilla.csv para la hoja de cálculo, separada por punto y coma; p
   canciones               dónde suena
   reglas, confianza       lo que dice el clasificador por reglas (tools/snd/familias.py)
   clap, confianza_clap    lo que dice LAION CLAP (vacío si no se pudo usar)
-  estado                  confirmada (ya la confirmaste), segura (reglas y CLAP coinciden), probable o a escuchar
+  estado                  confirmada: ya la confirmaste de oído (familias_confirmadas.txt)
+                          segura: las reglas y CLAP dicen lo mismo
+                          probable: las reglas solas, con 80 % de confianza o más (CLAP dice otra cosa o no está)
+                          a escuchar: las reglas con menos de 80 %
+                          CLAP solo confirma, no decide: en los 6 casos confirmados de oído acertó 2 (las reglas, 6)
   b3, hoy                 la familia del instrumento Genesis que le da hoy el estilo B (B3 y la elección); "-": esa
                           canción todavía no tiene estilo (suena como siempre)
   desajuste               sí: la familia de la muestra no es la del instrumento de la Genesis

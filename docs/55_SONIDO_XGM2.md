@@ -1466,6 +1466,70 @@ Los archivos (no van a git): `out/entrega/prologo/` (el prólogo grabado en el j
 tablas, `LEEME.txt`), `Megametroid_<v>_PROLOGO.zip` y `Megametroid_<v>_MUSICA_B3_PROLOGO.zip` (la ROM). Las medidas
 están en `work/snd/prologo/`.
 
+### El timbal del prólogo, segundo repaso (2026-12-31)
+
+Edwin, escuchando `31_2_timbal_pcm` (el timbal solo): en 5,47 s y 14,40 s suena "tu tun ti zi zi" y debería ser
+"tuuun ti zi" (`31_0_snes`: un solo golpe claro); "ti zi zi" son los hi-hats, que en el SNES son dos (6,48 y 6,63 s;
+8,72 y 8,85 s...), secos, y en la Genesis tres; y nuestro timbal se oía de más.
+
+**Las causas** (las tres en la conversión, ninguna en la muestra):
+- **El eco falso del estilo**: `arreglos.txt` tiene `b 0x36 5 eco voz=4,5,6 cuadros=9 db=-10 clase=psg` (para las
+  voces del coro: una copia de cada nota 9 cuadros después). Las voces 5 y 6 son también las del golpe grande del
+  timbal (5,47, 14,40, 54,62, 63,56 s) y la 4 la del hi-hat. La copia del timbal era otro golpe PCM 0,15 s después
+  (-8 dB): con `pcm_cola`, como dejaba de ser un golpe "suelto", `pcm_largo=14` cortaba el primero a los 0,23 s y el
+  segundo sonaba entero hasta 0,67 s: "tu tun" y una cola más larga que la del SNES (0,52 s). La copia del hi-hat
+  de 6,63 s daba el tercero en 6,78 s. En el SNES esos golpes no llevan eco (EON apagado).
+  Arreglo (`mksnd.py`, para cualquier canción): una voz de mentira (eco o doblado) no dispara un golpe PCM
+  (`pcm_alto_plan`, el bucle de notas y las copias por nivel), y el eco falso (`_add_voice(..., eco=True)`) de un
+  instrumento de percusión (`perc=` o `tipo=bateria`) no suena: el eco del SNES es difuso, no un ataque nuevo. En las
+  demás pistas con estilo no cambia nada (sus ecos no caen en percusión): solo cambia `36/5`. El prólogo pasa de 96
+  copias PCM a 84 (247 KB).
+- **El hi-hat en el timbal solo**: al medir un instrumento solo (`convert_track(oir=)`) los demás quedan con
+  atenuación máxima, pero el ruido de percusión nunca baja de 14 (-28 dB: "un golpe del SNES se oye entero"), así que
+  el hi-hat se colaba en los audios `31_*`. Ahora callado de verdad (solo para medir).
+- **`timbal_b` sonaba de más**: sus 7 modos eran de libro (0,5, 1, 1,5, 1,98, 2,44, 2,9, 3,4), con la quinta 11 dB
+  sobre el SNES, nada entre 350 y 1000 Hz (el SNES tiene ahí los modos 3,05, 3,4-4,6) y la principal cayendo a 1/e en
+  0,54 s contra 0,2 s del SNES: la nota seguía sonando. Ahora los modos y sus caídas son los medidos en el golpe del
+  SNES de 14,40 s (picos de la FFT de los primeros 0,12 s y lo que bajan en 0,2 s: 1 / 1,51 / 3,05 / 3,38-4,62 / 7,15),
+  `tau=1,29` (la muestra suena 0x3E1/0x300 veces más rápida) y un final que se apaga más rápido (`fin`), como la
+  muestra del SNES.
+
+**El fundido del principio** (Edwin: "la intro hace un fade in que no estamos haciendo bien"; es el prólogo): el N-SPC
+sube su volumen maestro de 100 a ~200 entre los cuadros 6 y 300 (el volumen de las voces del piano grave, de 13 a 55
+y a 65 en 8 s); `mksnd` ya lo seguía (el TL de cada cuadro). Pero el YM2612 sale por un DAC de 9 bits y una nota FM
+suave no baja lo que pide el TL: medido con genrender (MAME y Nuked dan lo mismo), un operador solo baja 27 dB con TL
+36 (pide 27), 30 con TL 48 (pide 36) y desde TL 64 se queda en -34 dB. Las notas del principio del prólogo (TL 38-50)
+sonaban 3-6 dB de más y el fundido quedaba con la mitad de la subida. `DAC9`/`dac9_tl` en `mksnd.py` (solo con estilo;
+`MM_SND_DAC9=0` lo quita): el TL que hace sonar lo pedido, por la curva medida (lo que pide menos de -34 dB queda en
+TL 64, que suena igual). Vale para cualquier fundido o nota suave. El sonido por defecto no cambia (sin estilo no se
+aplica). Con estilo cambian las 8 pistas: lo suave baja; en genrender `03/5` croma 0,877 → 0,870, envolvente 0,686 →
+0,675; `24/5` 0,626 → 0,618 y 0,538 → 0,571; `24/7` 0,763 → 0,761 y 0,528 → 0,568; `2D/7` igual. En el prólogo la
+mezcla de cada instrumento bajó 0,3-1,1 dB y se volvió a poner al nivel del SNES (`24 piano vol=-2.9`, `27 piano
+vol=+2.5`, `36 coro vol=-2.3`, `11 eleccion nivel5=-2.4`).
+
+**Medido** (`prologo.py --medir`, el timbal solo contra el SNES; golpe a golpe con los scripts de la carpeta de
+trabajo):
+
+| | antes | ahora | SNES |
+|---|---|---|---|
+| golpes PCM en 5,47 s | 2 (5,47 y 5,62 s) | 1 | 1 (dos voces juntas) |
+| hi-hats en 6,5 s / 8,7 s / 15,4 s (VGM y audio solo) | 3 / 3 / 3 | 2 / 2 / 2 | 2 / 2 / 2 |
+| `timbal_pcm`: lo grave (0-500 Hz) 0,45 s después del golpe de 14,40 | -10 dB | -25 dB | -30 dB |
+| `timbal_pcm`: bandas 180-250 / 250-350 / 500-700 Hz contra la principal | -9 / -14 / -31 | -20 / -29 / -15 | -17 / -25 / -14 |
+| mezcla `timbal_pcm` / `timbal_snes` (SNES -4,1) | -3,9 / -4,0 | -4,2 / -4,1 | |
+| nota `timbal_pcm` / `timbal_snes` | 52 / 66 | 54 / 65 | |
+| redobles (299 golpes), nivel Genesis-SNES, mediana | +0,2 / +0,2 | -0,3 / +0,1 | |
+
+**En el juego** (Genesis Plus GX; la canción entera contra el SNES; `out/entrega/prologo/juego/`): `timbal_snes`
+sonoridad -3,1 → -3,5 dB, croma 0,799 → 0,790, envolvente 0,723 → 0,731; `timbal_pcm` 0,788 → 0,757 y 0,714 → 0,717;
+`timbal_fm` 0,791 → 0,790 y 0,744 → 0,747. El golpe de 5,47 s, lo grave (145-170 Hz) cada 25 ms: antes bajaba y
+volvía a subir en 5,70 s (114 → 125: el segundo golpe); ahora baja de corrido. El fundido de los primeros 5 s, en la
+mezcla con el tecleo del diario, apenas cambia (+2 dB al principio, como antes); con el piano solo, ahora empieza al
+nivel del SNES (el pico de la primera nota 56 dB contra 56; antes 59).
+
+Lo que queda: el PCM de 8 bits tiene su ruido (lo de arriba de 2,5 kHz, -28 dB contra -50 del SNES, en todos los
+golpes PCM), y lo que el SNES pide por debajo de -34 dB el FM no lo puede dar.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

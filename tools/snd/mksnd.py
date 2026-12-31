@@ -719,7 +719,7 @@ def apply_rules(V, rules, instrs):
                     V["meta"][vo]["cola"] = True
         elif name == "eco":
             for vo in _voices(kv["voz"]):
-                nv = _add_voice(V, vo, int(kv.get("cuadros", 8)), db, kv.get("pan") == "opuesto", **meta)
+                nv = _add_voice(V, vo, int(kv.get("cuadros", 8)), db, kv.get("pan") == "opuesto", eco=True, **meta)
                 if "usa" in kv or "oct" in kv:
                     _remap(V, nv, instrs, rules, kv)
         elif name == "doblar":
@@ -875,6 +875,8 @@ def pcm_alto_plan(V, instrs, n, drums, hit, pcm_db_of=None):
         fs, vs = np.nonzero(kon[:n] & (srcn[:n] == sk))
         golpes = {}
         for f, vo in zip(fs.tolist(), vs.tolist()):
+            if V["meta"][vo].get("virtual"):         # (un eco o un doblado del estilo no vuelve a dar el golpe: el
+                continue                              # canal PCM lo empezaría de nuevo; docs/55 "segundo repaso")
             a = hit(vo, f)
             if a <= 1e-4:
                 continue
@@ -971,6 +973,29 @@ def pcm_alto_plan(V, instrs, n, drums, hit, pcm_db_of=None):
     return plan, bank
 
 
+# el YM2612 sale por un DAC de 9 bits: una nota FM suave no baja como pide el TL (0,75 dB por paso) sino que se queda
+# arriba (el escalón más chico del DAC), y desde TL 64 ya no baja más (-34 dB). Medido con genrender (MAME y Nuked
+# igual; Genesis Plus GX en el juego, lo mismo): un operador solo, (TL, dB contra TL 0). Sin corregir, un fundido de
+# entrada del SNES (el volumen maestro del N-SPC que sube, como al principio del prólogo) sonaba con la mitad de la
+# subida: las notas del principio, 3-5 dB de más (docs/55 "El timbal del prólogo, segundo repaso")
+DAC9 = ((0, 0.0), (4, -2.95), (8, -5.88), (12, -8.76), (16, -11.61), (20, -14.38), (24, -17.09), (28, -19.65),
+        (32, -22.13), (36, -24.33), (40, -26.49), (44, -28.21), (48, -29.95), (52, -31.18), (56, -32.46),
+        (60, -32.76), (64, -34.15))
+
+
+def dac9_tl(tl):
+    """el TL que suena como pide `tl` (a 0,75 dB por paso) a la salida del DAC de 9 bits; lo que pide menos de lo que
+    da el DAC (-34 dB) queda en TL 64, que suena igual que más"""
+    if tl <= 0 or tl >= DAC9[-1][0]:
+        return tl
+    want = -0.75 * tl
+    t = np.array([x for x, _ in DAC9], dtype=float)
+    d = np.array([y for _, y in DAC9])
+    if want <= d[-1]:
+        return DAC9[-1][0]
+    return max(tl, int(round(float(np.interp(-want, -d, t)))))
+
+
 def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None, stats=None, notes=None, oir=None):
     """estados del SPC por cuadro -> VGM (YM2612: canales 0-4; PSG: 0-2 tono, 3 ruido). Con `trace` (una lista)
     anota además lo que suena en cada canal y cuadro, para el proyecto de Furnace (mkfur.py):
@@ -1001,6 +1026,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
     vchan = [None] * NV                               # canal de cada voz del SNES
     vlast = [None] * NV                               # el último canal que usó (para volver al mismo)
     master = mix.get("musica_db", 0.0)
+    dac9 = bool(rules) and os.environ.get("MM_SND_DAC9", "1") != "0"   # (con estilo; docs/55 "segundo repaso")
     # inicio: LFO apagado, canal 3 normal, todo en silencio
     vg.ym(0, 0x22, 0)
     vg.ym(0, 0x27, 0)
@@ -1085,6 +1111,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 sk = [k for k, x in instrs.items() if x is ins][0]
                 fs, vs = np.nonzero(kon[:n] & (srcn[:n] == sk))
                 for ff, vo in zip(fs, vs):
+                    if meta[vo]["virtual"]:           # (los ecos del estilo no tocan el PCM)
+                        continue
                     lv = pcm_level(hit(vo, ff) * 10 ** (ins.pcm_db / 20), ins.ref)
                     if lv is not None:
                         drums.setdefault(f"{ins.pcm}@{lv}", _scaled(drums[ins.pcm], lv))
@@ -1159,13 +1187,18 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
             if not kon[f, voice]:
                 continue
             ins = instrs.get(int(srcn[f, voice]))
+            if ins is not None and meta[voice].get("eco") and (ins.perc or ins.kind == "bateria"):
+                ins = None                            # (el eco falso de un estilo es para las notas: el de un golpe
+                                                      # es otro golpe, que el SNES no da; docs/55 "segundo repaso")
             if ins is None or ins.kind == "no":
                 if vchan[voice]:
                     release(vchan[voice])
                     vchan[voice] = None
                 continue
             if ins.kind == "bateria":                # el golpe: la muestra en el DAC (y su capa de ruido, si tiene)
-                if getattr(ins, "pcm_alto", False):   # (a la altura del golpe; None: más suave que pcm_min)
+                if ins.pcm and meta[voice]["virtual"]:
+                    name = None                       # (el eco de un estilo no da otro golpe PCM: cortaría el primero)
+                elif getattr(ins, "pcm_alto", False):   # (a la altura del golpe; None: más suave que pcm_min)
                     name = alto_plan.get(f)
                 elif ins.pcm:                         # (cada golpe, al nivel del SNES)
                     lv = pcm_level(hit(voice, f) * 10 ** (ins.pcm_db / 20), ins.ref)
@@ -1257,7 +1290,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 release(c, keep=cola)
                 continue
             att_db = -20 * np.log10(max(a, 1e-5)) - ins.vol - master
-            if oir is not None and int(srcn[f, voice]) not in oir:
+            callada = oir is not None and int(srcn[f, voice]) not in oir
+            if callada:
                 att_db = 300.0                        # (medir: callada, con su canal)
             kind, i = c
             hz = (ins.f0 or 0) * pitch[f, voice] / 4096.0 * (2.0 ** ins.oct)
@@ -1285,6 +1319,9 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                     vg.ym(port, 0xA0 + ch, fr & 0xFF)
                     last[c]["fr"] = fr
                 att = int(round(att_db / 0.75))
+                if dac9:                              # (el DAC de 9 bits del YM2612: lo suave suena de más)
+                    tl0 = min(ins.ops[o][2] for o in ins.carriers()) + att
+                    att += dac9_tl(tl0) - tl0
                 if last[c].get("att") is None or abs(att - last[c]["att"]) >= 1:
                     for o in ins.carriers():
                         tl = min(127, max(0, ins.ops[o][2] + att))
@@ -1317,7 +1354,7 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                     vg.psg(0xE0 | 4 | rate)
                     last[c]["n"] = rate
                 att = min(15, max(0, int(round(att_db / 2.0)) + mix.get("ruido_extra", 0)))
-                if ins.perc and att >= 15:
+                if ins.perc and att >= 15 and not callada:
                     att = 14                          # (un golpe del SNES se oye entero mientras suena la muestra,
                                                       # aunque sea muy suave: el PSG no baja de -28 dB)
                 if last[c].get("att") != att:

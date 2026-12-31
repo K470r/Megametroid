@@ -199,17 +199,26 @@ def plato_roce():
     return _norm(_forma_plato(len(t), r, 11) * e, 120), r
 
 
-# el timbal: la amplitud y el tiempo (s) en que cae a 1/e cada modo, contra la principal; el macillo y la caída
-TIMBAL = dict(modos=((0.5, 0.37, 0.047), (1.0, 1.0, 0.32), (1.5, 0.55, 0.20), (1.98, 0.32, 0.21), (2.44, 0.20, 0.15),
-                     (2.9, 0.13, 0.105), (3.4, 0.08, 0.075)), tau=1.69, golpe=1.6, fc=1440.0, caida=0.06, ataque=0.0008)
-# (buscado a mano y por coordenadas contra los golpes del SNES con tools/snd/prologo.py: la nota y la armonía)
+# el timbal: (la frecuencia contra la principal, la amplitud, el tiempo (s) en que cae a 1/e) de cada modo; tau: por
+# cuánto se multiplican esos tiempos; el macillo (golpe: ruido grave de 12 ms, fc), la caída de altura al golpear y
+# fin: (desde, ancho) el final que se apaga más rápido, en segundos de la muestra.
+# Segundo repaso (2026-12-31, docs/55): los modos medidos en el golpe del SNES (14,40 s, $3E1: la principal en 156 Hz;
+# picos de la FFT de los primeros 0,12 s y lo que caen en 0,2 s); los tiempos son de ese golpe y tau=1,29 los pasa a
+# la muestra (que suena 0x3E1/0x300 = 1,29 veces más rápida). Antes (2026-12-30): 7 modos de libro (0,5, 1, 1,5, 1,98,
+# 2,44, 2,9, 3,4) con la quinta 11 dB más fuerte que el SNES, sin los de 3-4,6 y una caída tres veces más lenta: la
+# nota se oía de más y no se apagaba
+TIMBAL = dict(modos=((0.84, 0.038, 0.08), (1.0, 1.0, 0.195), (1.51, 0.164, 0.14), (1.69, 0.06, 0.09),
+                     (1.83, 0.03, 0.07), (2.16, 0.02, 0.3), (3.05, 0.305, 0.11), (3.38, 0.076, 0.5),
+                     (3.51, 0.084, 0.21), (3.97, 0.084, 0.14), (4.31, 0.035, 0.2), (4.52, 0.073, 0.14),
+                     (4.62, 0.098, 0.10), (5.28, 0.03, 0.08), (7.15, 0.045, 0.4)),
+              tau=1.29, golpe=0.8, fc=1440.0, caida=0.02, ataque=0.0008, fin=(0.48, 0.11))
 
 
 def timbal_b(p=None):
-    """el timbal de orquesta del prólogo (2026-12-30), para tocarlo a la altura de cada golpe del SNES (mksnd.py
-    pcm_altura=0x300: la nota principal en 120,75 Hz). Los modos de un timbal afinado (1, 1,5, 2, 2,44, 2,9 de la
-    principal, de los libros de acústica) que se apagan antes cuanto más agudos, el golpe sordo de abajo (0,5) que
-    dura poco, el macillo (ruido grave de 12 ms) y la altura un 6 % más aguda al golpear, que baja en 40 ms"""
+    """el timbal de orquesta del prólogo (2026-12-30; segundo repaso 2026-12-31), para tocarlo a la altura de cada
+    golpe del SNES (mksnd.py pcm_altura=0x300: la nota principal en 120,75 Hz). Los modos de TIMBAL, cada uno con su
+    caída, el macillo (ruido grave de 12 ms), la altura un poco más aguda al golpear (baja en 40 ms) y el final que se
+    apaga más rápido (como la muestra del SNES)"""
     p = dict(TIMBAL, **(p or {}))
     r = FULL
     t = _t(1.2, r)
@@ -220,7 +229,11 @@ def timbal_b(p=None):
         x += a * _sweep(f0 * k * glide, r) * np.exp(-t / (tau * p["tau"]))
     golpe = _lp(_noise(len(t), 32), p["fc"], r, 2) * np.exp(-t / 0.012) * p["golpe"]
     ataque = 1 - np.exp(-t / p["ataque"])
-    return _norm((x + golpe) * ataque, 120), r
+    y = (x + golpe) * ataque
+    if p.get("fin"):
+        t0, w = p["fin"]
+        y *= np.where(t > t0, np.exp(-((t - t0) / w) ** 2), 1.0)
+    return _norm(y, 120), r
 
 
 KITS = {

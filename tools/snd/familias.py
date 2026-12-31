@@ -944,8 +944,9 @@ class Clap:
                 self.fe = tr.ClapFeatureExtractor(truncation="rand_trunc")
                 self.tok = None
             else:
-                self.model = tr.ClapModel.from_pretrained(CLAP_MODELO, local_files_only=True).eval()
-                proc = tr.ClapProcessor.from_pretrained(CLAP_MODELO, local_files_only=True)
+                solo_cache = os.environ.get("MM_CLAP_BAJAR") != "1"
+                self.model = tr.ClapModel.from_pretrained(CLAP_MODELO, local_files_only=solo_cache).eval()
+                proc = tr.ClapProcessor.from_pretrained(CLAP_MODELO, local_files_only=solo_cache)
                 self.fe, self.tok = proc.feature_extractor, proc.tokenizer
         except Exception as e:                          # noqa: BLE001
             self.porque = (f"los pesos de {CLAP_MODELO} no están en la caché de Hugging Face (~/.cache/huggingface): "

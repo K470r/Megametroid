@@ -18,6 +18,10 @@ Uso: estilos.py sm.smc carpeta nombre=rocola.bin [nombre=rocola.bin ...]
      estilos.py sm.smc --coherencia b [tabla]  sin grabar: por qué camino va cada golpe de percusión del SNES (un
                                       tipo de golpe siempre por el mismo; ninguno sin nada). tabla: otra versión de
                                       estilo_b.txt (git show 5bdbd36:tools/snd/estilo_b.txt > vieja.txt)
+     estilos.py sm.smc --familias [--todo]   la familia de cada muestra del SNES (tools/snd/familias.py: reglas,
+                                      CLAP si está, lo confirmado en familias_confirmadas.txt) contra la del
+                                      instrumento Genesis de B3 y de la elección, en las 37 canciones: los desajustes
+                                      de lo que más suena a lo que menos (antes: familias.py sm.smc --rasgos)
      estilos.py sm.smc --notas a|b    las notas de cada voz del SNES con el estilo contra las de hoy (las mismas
                                       alturas en los mismos cuadros: lo que cambia es solo el instrumento)
   (las ROM se arman con `EXPFL=-DMD_SND_ROCOLA make rom` después de `make snd [MM_SND_ESTILO=a|b]`)
@@ -387,6 +391,11 @@ def coherencia(rom, est, estilo_txt=None):
 def main():
     if sys.argv[2] == "--coherencia":
         return 1 if coherencia(sys.argv[1], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None) else 0
+    if sys.argv[2] == "--familias":
+        import familias
+        cs = familias.coherencia()
+        print(familias.tabla_coherencia(cs, "--todo" in sys.argv), end="")
+        return 1 if any(c["peso"] >= 1 and c["estado"] in ("confirmada", "segura") for c in cs) else 0
     if sys.argv[2] == "--notas":
         return notas(sys.argv[1], sys.argv[3])
     if sys.argv[2] == "--percusion":

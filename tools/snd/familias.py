@@ -732,7 +732,8 @@ def reglas(x):
         # cuerdas, pad, voz: entrada lenta y notas largas
         if natk >= 150 or _f(x, "tot_sube", 0) >= 0.3:
             for f_, p_ in (("cuerdas", 1.5), ("pad", 1.5), ("voz", 1.5)):
-                dar(f_, p_, f"entra despacio ({natk:.0f} ms) o con un fundido")
+                dar(f_, p_, f"entra despacio ({natk:.0f} ms)" if natk >= 150 else
+                    f"entra con un fundido del volumen ({100 * _f(x, 'tot_sube', 0):.0f} % de las notas)")
             dar("piano", -1, "entra despacio")
             dar("organo", -0.5, "entra despacio")
         elif natk90 >= 400:
@@ -782,7 +783,7 @@ def decidir(P, W):
     if s1 <= 0:
         return "otro", 0.0, ["ninguna regla dio puntos"], o
     conf = float(1 / (1 + np.exp(-(s1 - s2))))          # (0,5: empate; 0,95: 3 puntos de ventaja)
-    return f1, conf, [r for r in W[f1] if r.startswith("+")] + [f"(segunda: {f2}, {s2:g} puntos)"], o
+    return f1, conf, [r for r in W[f1] if r.startswith("+")] + [f"(segunda: {f2}, {s2:.1f} puntos)"], o
 
 
 def leer_confirmadas(path=CONFIRMADAS):
@@ -926,6 +927,8 @@ class Clap:
 
     def __init__(self):
         self.ok, self.porque = False, ""
+        if os.environ.get("MM_CLAP_BAJAR") != "1":
+            os.environ.setdefault("HF_HUB_OFFLINE", "1")   # (sin la red: los pesos, de la caché o nada)
         try:
             import torch
             import transformers as tr
@@ -1070,7 +1073,8 @@ PARCHE_FAM = {"b_bajo": "bajo", "b_pizz": "bajo", "b_trompeta": "viento", "b_tro
               "b_pad": "pad", "b_catedral": "organo", "b_coro": "voz", "b_flauta": "viento", "b_celesta": "campana",
               "b_timbal": "timbal", "b_viento": "ruido", "b_brisa": "ruido", "b_arpa": "campana", "b_plato": "plato",
               "b_plato_cuerpo": "plato", "b_piano": "piano", "b_timbal_golpe": "timbal"}
-PERC_FAM = {"hihat_cerrado": "hihat", "timbal": "timbal", "explosion_grave": "bombo", "golpe_grande": "ruido",
+CONTRA = None                                          # (--contra COMMIT: estilo_b/eleccion_b de otra versión)
+PERC_FAM = {"ruido_sostenido": "ruido", "hihat_cerrado": "hihat", "timbal": "timbal", "explosion_grave": "bombo", "golpe_grande": "ruido",
             "plato_suspendido": "plato", "ambiente": "ruido", "caja": "caja", "bombo": "bombo"}
 # las variantes de eleccion_b.txt que cambian de instrumento (las demás afinan el parche B de la misma familia)
 VARIANTE_FAM = (("piano", "piano"), ("coro", "voz"), ("timbal", "timbal"), ("plato", "plato"))
@@ -1097,8 +1101,9 @@ def familia_b3(song, track, srcn, _cache={}):
     """(familia, qué toca, con elección, qué toca) del instrumento Genesis que B3 le da a la muestra en esa pista: el de
     estilo_b.txt tal cual y el de la elección de eleccion_b.txt. Sin estilo en la pista: None y lo que toca hoy"""
     if "t" not in _cache:
-        tab, _ = mksnd.read_style("b")
-        _cache.update(t=tab, r=mksnd.read_rules("b"), c=mksnd.read_choice("b"),
+        nombre = CONTRA or "b"
+        tab, _ = mksnd.read_style(nombre)
+        _cache.update(t=tab, r=mksnd.read_rules("b"), c=mksnd.read_choice(nombre),
                       hoy=mksnd.read_instr_table(HERE / "instrumentos.txt"))
     tab, rules, choice, hoy = _cache["t"], _cache["r"], _cache["c"], _cache["hoy"]
     if (song, track) not in rules or (song, srcn) not in tab:
@@ -1206,6 +1211,112 @@ def tabla_coherencia(cs, todo=False):
     return "\n".join(L) + "\n"
 
 
+# ------------------------------------------------------------------------------------------------ la entrega
+LEEME = """MegaMetroid — las familias de los instrumentos del SNES, para clasificarlas de oído ({version})
+
+Cada muestra del SNES (un instrumento: el conjunto de música y su número, CONJ_SRCN) está sola en muestras/:
+  CONJ_SRCN_1_nota.mp3       una nota tocada por el SNES (con su envolvente y su altura de verdad, sin eco)
+  CONJ_SRCN_2_sola.mp3       6 segundos de la canción donde más suena, solo esa muestra (con el eco del SNES)
+  CONJ_SRCN_3_cancion.mp3    los mismos 6 segundos con toda la canción
+(La pista de cada fragmento está en la planilla, columna fragmento.)
+
+La planilla (planilla.csv para la hoja de cálculo, separada por punto y coma; planilla.txt para leer):
+  conjunto, srcn          la muestra
+  canciones               dónde suena
+  reglas, confianza       lo que dice el clasificador por reglas (tools/snd/familias.py)
+  clap, confianza_clap    lo que dice LAION CLAP (vacío si no se pudo usar)
+  estado                  confirmada (ya la confirmaste), segura (reglas y CLAP coinciden), probable o a escuchar
+  b3, hoy                 la familia del instrumento Genesis que le da hoy el estilo B (B3 y la elección); "-": esa
+                          canción todavía no tiene estilo (suena como siempre)
+  desajuste               sí: la familia de la muestra no es la del instrumento de la Genesis
+  misma_muestra           la misma grabación en otros conjuntos (suena igual, salvo la envolvente)
+  familia_segun_oido      VACÍA: para llenar
+
+Cómo llenarla: escucha primero las de "a escuchar" y las de desajuste "sí" (la planilla va en ese orden). En
+familia_segun_oido escribe una de estas: {familias}. Si no estás seguro, déjala vacía o escribe "?" y una nota.
+Después se pasa cada fila llena a tools/snd/familias_confirmadas.txt (CONJ SRCN familia  # nota), que manda sobre
+el clasificador. Recién entonces se cambian los instrumentos de la Genesis que no coinciden.
+
+Los audios salen de tu ROM: no se comparten ni van a git.
+"""
+
+
+def entrega(rom, carpeta):
+    import csv
+    import subprocess
+    R = cargar()
+    M = por_muestra(R)
+    filas = clasificar(R)
+    cs = coherencia(filas, R)
+    carpeta = Path(carpeta).resolve()
+    mu = carpeta / "muestras"
+    mu.mkdir(parents=True, exist_ok=True)
+    spc = mksnd.Spc(rom, WORK / "spc")
+    por = {}
+    for c in cs:
+        por.setdefault((c["song"], c["srcn"]), []).append(c)
+    orden = sorted(filas, key=lambda k: (filas[k]["estado"] not in ("a escuchar",),
+                                         not any(c["peso"] >= 1 for c in por.get(k, [])),
+                                         -max([c["parte"] for c in por.get(k, [])] or [0]), k))
+    tabla = []
+    for k in orden:
+        f, m = filas[k], M[k]
+        tag = f"{k[0]:02X}_{k[1]:02d}"
+        tr = max(m["frags"], key=lambda t: m["usos"][t].get("energia", 0))
+        if m["audios"]:
+            a = max(m["audios"], key=len).astype(np.float64)
+            T.guardar_audio(mu / f"{tag}_1_nota", a * (0.8 * 32767 / max(np.abs(a).max(), 1)))
+        for i, solo in ((2, True), (3, False)):
+            try:
+                y = fragmento_audio(rom, k[0], tr, k[1], m["frags"][tr], solo, spc).astype(np.float64)
+            except Exception as e:                      # noqa: BLE001
+                log(f"{tag}: sin fragmento ({e})")
+                continue
+            if np.abs(y).max() > 0:
+                T.guardar_audio(mu / f"{tag}_{i}_{'sola' if solo else 'cancion'}", y * (0.8 * 32767 / np.abs(y).max()))
+        cc = por.get(k, [])
+        b3 = sorted({c["b3"] for c in cc if c["b3"]})
+        hoy = sorted({c["que_eleccion"] for c in cc if c["que_eleccion"]}) or sorted({c["que_b3"] for c in cc})
+        des = "sí" if any(c["peso"] >= 1 for c in cc) else ("vecina" if any(c["peso"] > 0 for c in cc) else
+                                                               ("n/a" if all(c["b3"] is None for c in cc) else "no"))
+        tabla.append(dict(
+            conjunto=f"{k[0]:02X}", srcn=k[1],
+            canciones=", ".join(f"{k[0]:02X}/{t} {nombre_cancion(k[0], t)}" for t in m["pistas"]),
+            fragmento=f"{k[0]:02X}/{tr} desde {m['frags'][tr][0] / FPS:.1f} s",
+            reglas=f["reglas"], confianza=f"{100 * f['conf_reglas']:.0f}",
+            clap=f.get("clap") or "", confianza_clap=f"{100 * f['conf_clap']:.0f}" if f.get("clap") else "",
+            estado=f["estado"], b3=", ".join(b3) or "-", hoy="; ".join(hoy), desajuste=des,
+            parte=f"{100 * max([c['parte'] for c in cc] or [0]):.1f}",
+            misma_muestra=", ".join(f"{g[0]:02X} {g[1]}" for g in f["gemelas"]),
+            razones="; ".join(f["razones"]), familia_segun_oido=""))
+    cols = list(tabla[0])
+    with open(carpeta / "planilla.csv", "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.DictWriter(fh, cols, delimiter=";")
+        w.writeheader()
+        w.writerows(tabla)
+    L = [f"{'mu':6s} {'reglas':8s} {'conf':>4s} {'clap':8s} {'estado':11s} {'b3':10s} {'desaj':6s} {'parte':>5s} "
+         f"{'misma muestra':20s} {'oído':6s} canciones"]
+    for t in tabla:
+        L.append(f"{t['conjunto']} {t['srcn']:2d}  {t['reglas']:8s} {t['confianza']:>3s}% {t['clap'] or '-':8s} "
+                 f"{t['estado']:11s} {t['b3'][:10]:10s} {t['desajuste']:6s} {t['parte']:>5s} {t['misma_muestra'][:20]:20s} "
+                 f"______ {t['canciones'][:70]}")
+        L.append(f"{'':9s}por qué: {t['razones'][:300]}")
+    (carpeta / "planilla.txt").write_text("# Las familias de las muestras del SNES: planilla para clasificar de oído "
+                                          "(LEEME.txt)\n# parte: % de la energía de la canción donde más suena\n\n"
+                                          + "\n".join(L) + "\n")
+    version = subprocess.run(["sh", str(T.ROOT / "tools" / "version.sh")], capture_output=True, text=True).stdout.strip()
+    (carpeta / "LEEME.txt").write_text(LEEME.format(version=version, familias=", ".join(FAMILIAS)))
+    (carpeta / "coherencia.txt").write_text(tabla_coherencia(cs, todo=True))
+    (carpeta / "familias.txt").write_text(tabla_familias(filas))
+    (carpeta / "aceptacion.txt").write_text(aceptacion(clasificar(R, usar_confirmadas=False))[0])
+    zp = carpeta.parent / f"Megametroid_{version}_FAMILIAS.zip"
+    if zp.exists():
+        zp.unlink()
+    subprocess.run(["zip", "-qr", str(zp), carpeta.name], cwd=str(carpeta.parent), check=True)
+    log(f"{len(tabla)} muestras; {zp}")
+    return zp
+
+
 # ------------------------------------------------------------------------------------------------ main
 def main():
     args = sys.argv[1:]
@@ -1231,6 +1342,29 @@ def main():
             return 1
         txt, _ = clap_variantes(rom)
         (WORK / "clap_variantes.txt").write_text(txt)
+        print(txt, end="")
+        return 0
+    if "--entrega" in args:
+        entrega(rom, opt("--entrega"))
+        return 0
+    if "--coherencia" in args and opt("--contra"):
+        # la coherencia con el estilo B de otra versión (git show COMMIT:...): para ver que encuentra lo que estaba mal
+        import subprocess
+        global CONTRA
+        tmp = []
+        try:
+            for f in ("estilo", "eleccion"):
+                q = subprocess.run(["git", "show", f"{opt('--contra')}:tools/snd/{f}_b.txt"], capture_output=True,
+                                   cwd=str(T.ROOT))
+                t = HERE / f"{f}_viejo_prueba.txt"
+                t.write_bytes(q.stdout if q.returncode == 0 else b"")
+                tmp.append(t)
+            CONTRA = "viejo_prueba"
+            txt = tabla_coherencia(coherencia(clasificar(usar_confirmadas="--sin-confirmadas" not in args)))
+        finally:
+            for t in tmp:
+                t.unlink()
+        print(f"# contra estilo_b.txt y eleccion_b.txt de {opt('--contra')}")
         print(txt, end="")
         return 0
     if "--coherencia" in args:

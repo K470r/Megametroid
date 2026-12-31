@@ -1466,6 +1466,59 @@ Los archivos (no van a git): `out/entrega/prologo/` (el prólogo grabado en el j
 tablas, `LEEME.txt`), `Megametroid_<v>_PROLOGO.zip` y `Megametroid_<v>_MUSICA_B3_PROLOGO.zip` (la ROM). Las medidas
 están en `work/snd/prologo/`.
 
+### Familias de instrumentos (2026-12-30)
+
+En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título
+(03 28, se tomaba como ruido), el piano del prólogo (36 24/25 como bajo de cuerdas y órgano, 36 27 como cuerdas), el
+timbal (36 31, un FM grave que sonaba a bajo) y el coro (36 36, como flauta). Para encontrar los demás sin escuchar
+las 125 muestras de las 37 canciones una por una:
+
+- `tools/snd/familias.py sm.smc --rasgos`: graba con el N-SPC tres notas de cada muestra en cada canción (la más
+  larga, la de altura mediana, la más fuerte; seca) y mide la muestra (lazo, ciclos del lazo, tramo antes del lazo,
+  armónicas, fundamental débil), cada nota (caída, aperiodicidad YIN, inarmonía de los parciales, planitud, brillo,
+  formantes, vibrato, el parcial partido de un ensemble) y el uso (la envolvente del DSP y la que se oye, ENVX por el
+  volumen: los fundidos de la secuencia; acordes, voces a la vez, redobles, alturas, registro). Las muestras con los
+  mismos datos BRR en otros conjuntos son "gemelas" y suman su timbre y su uso. ~5 min, en `work/snd/familias/`;
+- `--clasificar [--sin-confirmadas]`: las reglas, la primera opinión: puntos por familia (piano, cuerdas, voz, viento,
+  organo, bajo, pad, campana, timbal, bombo, caja, plato, hihat, ruido, otro) con sus razones legibles, más 0,6 del
+  promedio de las gemelas; la confianza sale de la ventaja sobre la segunda;
+- `--clap`: LAION CLAP (`laion/clap-htsat-unfused`, transformers en la CPU), la segunda opinión: zero-shot con dos
+  frases en inglés por familia sobre las notas y el fragmento de la canción con la muestra sola, y la similitud
+  audio-audio de cada variante Genesis (genrender) contra el SNES. Solo con los pesos en la caché de Hugging Face (no
+  baja nada; `MM_CLAP_BAJAR=1` deja ir a la red, `MM_CLAP_ALEATORIO=1` prueba la herramienta con pesos al azar);
+- la combinación: confirmada > reglas y CLAP iguales ("segura") > reglas ("probable" con 80 % o más) > "a escuchar";
+- `tools/snd/familias_confirmadas.txt` (`CONJ SRCN familia  # nota`, etiquetas nuestras, van a git): manda sobre el
+  clasificador; sembrado con los seis casos de arriba;
+- `--coherencia [--todo] [--contra COMMIT]` y `estilos.py sm.smc --familias`: la familia de cada muestra contra la del
+  instrumento Genesis de B3 (`estilo_b.txt`: `usa=`, `capa=@`, `perc=`) y de la elección (`eleccion_b.txt`: las
+  variantes piano/coro/timbal/plato cambian de familia), pista por pista, de lo que más suena (la parte de la energía
+  de la canción: envolvente por volumen) a lo que menos. Las 29 pistas sin estilo solo se miran en lo grueso (una
+  percusión tocada como nota FM, una nota tocada como ruido). `--contra` usa el estilo de otra versión (git show);
+- `--aceptacion`: los seis casos sin `familias_confirmadas.txt`;
+- `--entrega out/entrega/familias`: cada muestra sola (`CONJ_SRCN_1_nota`, `_2_sola`, `_3_cancion`: 6 s de la
+  canción donde más suena, sola y entera), `planilla.csv`/`planilla.txt` con la columna vacía "familia según oído"
+  (primero las "a escuchar" y los desajustes), `LEEME.txt`, y `Megametroid_<v>_FAMILIAS.zip`.
+
+**Resultados** (2026-12-30):
+- prueba de aceptación, solo con las reglas: **6 de 6** (03 28 plato 99 %, 36 24/25/27 piano 100/99/100 %, 36 31 timbal
+  100 %, 36 36 voz 94 %); también 6 de 6 sin las gemelas;
+- contra el B3 de antes (`--coherencia --contra 224c550 --sin-confirmadas`), de los siete primeros desajustes, cinco son
+  los que oyó Edwin: 03 28 (plato como ruido, 42 % de la energía del título), 36 24, 36 36, 36 25 y 36 27 (los otros
+  dos, 39/5 muestra 38 y 24/5 muestra 28, siguen en la lista de hoy). El timbal 36 31 no
+  sale: B3 ya le daba un parche de timbal (`b_timbal`); lo que fallaba era el timbre, no la familia (eso lo mide
+  `timbres.py`);
+- las 125 muestras: 69 "probable" y 56 "a escuchar" (sin CLAP). Reglas: piano 28, viento 18, voz 17, timbal 15, bajo
+  11, ruido 10, campana 6, hihat 5, bombo 4, pad 4, plato 3, órgano 1, cuerdas 1, otro 2;
+- gemelas que importan: el piano de los acordes del prólogo (36 27) es la misma muestra que las "cuerdas" de Ridley y
+  la huida (24 28) y que 3C 27 (créditos); el piano grave (36 24/25) es 3C 25; el coro (36 36) es 3C 31; el timbal
+  (36 31) está en 8 conjuntos (09, 0C, 12, 15, 21, 30, 36, 48);
+- los desajustes que quedan con la elección de hoy, de más a menos importante (todos "a escuchar" o "probable", ninguno
+  confirmado): 39/5 muestra 38 (plato tocado como nota FM, sin estilo, 34 % de la canción), 24/5 y 24/7 muestra 28
+  (piano: la gemela de 36 27, pero allí entra con un fundido de 1,8 s, B3 cuerdas), 36/5 muestra 11 (piano o pad; B3
+  pad), 03/5 muestras 29/30/31 (piano o voz; B3 coro y celesta), 2D/5 y 2D/7 muestra 12 (B3 celesta: sintética);
+- CLAP: el proxy rechaza `huggingface.co` (y `download.pytorch.org`); torch 2.16 y transformers 5.27 se instalaron
+  desde PyPI. Probado con pesos al azar; con los pesos en la caché se usa solo.
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando

@@ -2040,3 +2040,5 @@ estaban. El cuadro siguiente a cada uno, igual.
 **Prólogo aprobado (2026-12-31).** El usuario aprueba el prólogo como suena en `prologo_3_nueva_piano2` (entrega TIMBAL2): `0x36 31 timbal_snes` y `0x36 25 piano2`, con piano 24/27 y coro 36. `timbal_pcm` en toda la canción se probó y se descartó (redobles algo más lejos del SNES).
 
 **Título aprobado (2026-12-31).** El usuario aprueba `titulo_3_nueva_organo_bajo`: la elección del repaso con `0x03 24 b_env_d_bajo` (el acorde 0,5 dB más suave que `b_env_d`).
+
+**Ceres aprobado (2026-12-31).** El usuario aprueba todas las canciones de Ceres como suenan en `2_nueva` (entrega CERES): `0x2D 24 ambiente_snes`, `0x24 25 bajo_b`, `0x24 26 b_env_s`, `0x24 27 media_s`, `0x24 28 b_env_c`, con los niveles de la elección y la huida 0,9 dB más suave. El acompañamiento bajo y `trompa`/`ruido_snes` quedan como alternativas sin usar.

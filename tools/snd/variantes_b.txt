@@ -82,7 +82,7 @@
 0x24 26 media parche=4,0,0:2:45:1:9:5:2:1:14,1:1:33:1:17:13:5:2:15,3:2:17:1:24:1:4:4:11,7:1:4:1:16:3:2:3:11 lfo=5:0 am=0,0,0,0 vol=+1.0 f0=1340.520 nivel5=+2.5 nivel7=-0.5   # nota 63 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 26 sega parche=4,5,1:0:41:1:16:2:2:2:13,4:1:39:0:14:0:6:7:13,1:2:10:0:20:6:7:2:11,7:1:5:0:19:3:5:3:12 lfo=3:1 am=0,0,0,0 vol=-0.5 f0=1340.520 nivel5=+3.5   # nota 62 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 27 b_env parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,3:1:0:0:15:6:1:6:15,7:1:4:0:25:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0   # nota 67 (B 10); b_trompas; ceres_huida, ceres_ridley; croma 0.77 (B 0.76), 0.80 (B 0.79)
-0x24 27 eleccion nivel7=+2.9 nivel5=+6.9   # Ceres (2026-12-31): con trompa; antes nivel7=+4.0 nivel5=+5.5
+0x24 27 eleccion nivel7=+4.1 nivel5=+6.9   # Ceres (2026-12-31): con media_s (la huida al nivel del SNES); antes nivel7=+4.0 nivel5=+5.5
 0x24 27 fiel parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 nivel5=+5.0 nivel7=+3.5   # nota 80 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 27 media parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 nivel5=+5.0 nivel7=+3.5   # nota 80 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 27 sega parche=4,1,1:2:53:1:27:0:5:3:15,1:2:46:1:25:8:6:2:11,2:2:3:1:24:2:2:9:11,5:1:7:0:24:3:6:6:14 lfo=4:1 am=0,0,0,0 vol=-2.0 nivel5=+4.5 nivel7=+3.0   # nota 65 (B 17); b_trompas; ceres_huida, ceres_ridley

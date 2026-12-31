@@ -223,6 +223,7 @@ class Instr:
         self.perc = None                            # qué golpe es en el SNES (hihat_cerrado, caja, bombo...)
         self.eco = True                             # el eco falso de arreglos.txt lo toca (eco=0: no)
         self.dac9 = True                            # con estilo, la corrección del DAC de 9 bits (dac9=0: no)
+        self.doblar = True                          # la regla "doblar" de arreglos.txt lo copia (doblar=0: no)
 
     def pick(self, a):
         """batería: la muestra para un golpe de amplitud a (relativa al más fuerte de la pista, self.ref)"""
@@ -337,6 +338,8 @@ def make_instr(ram, song, srcn, table, patches=None):
     # dac9=0 (el título): sin la corrección del DAC de 9 bits (DAC9): en una nota suave el TL que pide el SNES, no el
     # del piso (TL 64), que la deja en el escalón del DAC (una onda cuadrada) y ensucia la armonía
     ins.dac9 = kv.get("dac9", "1") != "0"
+    # doblar=0 (el ambiente de Ceres): la regla "doblar" de arreglos.txt no copia las voces de este instrumento
+    ins.doblar = kv.get("doblar", "1") != "0"
     if "peso" in kv:                                # (para quedarse con un canal, por encima de las notas más suaves)
         ins.peso = float(kv["peso"])
     # nivelN=dB (las variantes de tools/snd/timbres.py): el instrumento más fuerte o más suave solo en la pista N del
@@ -346,6 +349,9 @@ def make_instr(ram, song, srcn, table, patches=None):
     # PCM) sigue el paneo de las voces del SNES que tocan este golpe: izquierda o derecha cuando una supera a la otra en
     # U dB, si no al centro. pansinN=a-b,c-d: cuadros de la pista sin paneo (un efecto PCM suena ahí: la superbomba)
     ins.pan = {int(k[3:]): float(v) for k, v in kv.items() if k.startswith("pan") and k[3:].isdigit()}
+    # sueltaN=RR (las cuerdas de Ridley y la huida, docs/55 "Ceres, repaso completo"): en la pista N los portadores se
+    # sueltan con ese RR (0-15): la misma muestra con eco en una pista (la cola) y seca en otra (corta)
+    ins.suelta = {int(k[6:]): int(v) for k, v in kv.items() if k.startswith("suelta") and k[6:].isdigit()}
     ins.pansin = {int(k[6:]): [tuple(int(x) for x in r.split("-")) for r in v.split(",") if r]
                   for k, v in kv.items() if k.startswith("pansin") and k[6:].isdigit()}
     if ins.kind == "bateria" and "pcm" in kv:
@@ -368,6 +374,11 @@ def make_instr(ram, song, srcn, table, patches=None):
             ins.pcm_corte = kv.get("pcm_corte", "0") == "1"
             ins.pcm_cola = int(kv.get("pcm_cola", "0"))          # (cuántos golpes que siguen sonando lleva cada copia)
             ins.pcm_largo = int(kv.get("pcm_largo", "0"))        # (y cuántos cuadros como mucho suena cada golpe; 0: entero)
+            # pcm_vol=1 (el ambiente de Ceres, docs/55 "Ceres, repaso completo"): cada copia sigue el volumen de su
+            # voz del SNES cuadro a cuadro (los fundidos dentro de la nota: la voz que crece y se apaga en 4,6 s), y
+            # una muestra con lazo se repite hasta el final de la nota (pcm=snes)
+            ins.pcm_vol = kv.get("pcm_vol", "0") == "1"
+            ins.pcm_junta = int(kv.get("pcm_junta", "0"))
     if ins.kind in ("ruido", "bateria"):
         # la percusión es una grabación (un platillo...) que se apaga sola y, sin lazo, el DSP corta la voz al final:
         # su volumen a lo largo de la muestra (RMS cada 64 muestras) y su brillo (centroide del espectro)
@@ -389,6 +400,10 @@ def apply_track_level(instrs, track):
     for ins in instrs.values():
         ins.pan_u = getattr(ins, "pan", {}).get(track)
         ins.pan_sin = getattr(ins, "pansin", {}).get(track, [])
+        rr = getattr(ins, "suelta", {}).get(track)
+        if rr is not None and ins.ops:
+            car = ins.carriers()
+            ins.ops = [o[:8] + (rr,) if i in car else o for i, o in enumerate(ins.ops)]
         d = getattr(ins, "nivel", {}).get(track)
         if d:
             ins.vol += d
@@ -733,6 +748,9 @@ def apply_rules(V, rules, instrs):
                     _remap(V, nv, instrs, rules, kv)
         elif name == "doblar":
             for vo in _voices(kv["voz"]):
+                ss = set(V["srcn"][V["kon"][:, vo], vo].tolist())
+                if ss and all(not getattr(instrs.get(x), "doblar", True) for x in ss):
+                    continue                           # (doblar=0: el instrumento no se dobla; el ambiente PCM)
                 nv = _add_voice(V, vo, 0, db, kv.get("pan") == "opuesto", **meta)
                 _remap(V, nv, instrs, rules, kv)
         elif name == "vol":
@@ -898,11 +916,55 @@ def pcm_alto_plan(V, instrs, n, drums, hit, pcm_db_of=None):
             fin = f + 1 + int(q[0]) if len(q) else fin
             golpes.setdefault(f, []).append((int(pitch[f, vo]), int(PCM_PASO * round(db / PCM_PASO)), fin - f))
         cache = {}
+        if getattr(ins, "pcm_vol", False) and ins.pcm_brr is not None and ins.sloop is not None and golpes:
+            dmax = max((d for g in golpes.values() for _, _, d in g), default=1)
+            need = int(dmax / 60.0 * max(p for g in golpes.values() for p, _, _ in g) / base * rate0) + 64
+            lz = src[ins.sloop:]
+            if len(lz) and len(src) < need:           # (el lazo de la muestra, hasta el final de la nota)
+                src = np.concatenate([src] + [lz] * int(np.ceil((need - len(src)) / len(lz))))
 
         def una(p):
             if p not in cache:
                 cache[p] = _resample(src, p / base * rate0 / ins.pcm_hz)
             return cache[p]
+        if getattr(ins, "pcm_vol", False):
+            import hashlib
+            fr = ins.pcm_hz / 60.0
+            por = {}
+            for f, vo in zip(fs.tolist(), vs.tolist()):
+                if V["meta"][vo].get("virtual"):
+                    continue
+                nx = np.nonzero(kon[f + 1:n, vo])[0]
+                fin = f + 1 + int(nx[0]) if len(nx) else n
+                q = np.nonzero(env[f + 1:fin, vo] == 0)[0]
+                fin = f + 1 + int(q[0]) if len(q) else fin
+                cv = np.array([hit(vo, x) for x in range(f, fin)]) / max(ins.ref, 1e-6)
+                if cv.max() <= 10 ** (ins.pcm_min / 20):
+                    continue
+                # pcm_junta=N: una nota que empieza N cuadros o menos después de otra va en la copia de esa (el canal
+                # toca una muestra a la vez: la segunda cortaba a la primera; el ruido de la huida, voces 2 y 0)
+                f0 = max([x for x in por if 0 <= f - x <= ins.pcm_junta] or [f])
+                por.setdefault(f0, []).append((int(pitch[f, vo]), f - f0, np.round(cv, 3)))
+            ys = {}
+            for f, g in sorted(por.items()):
+                # (2 cuadros de más: la copia siguiente, la vuelta de la pista, entra antes de que esta termine y
+                # no queda un hueco; al final se apaga en 4 ms)
+                L = int((max(o + len(cv) for _, o, cv in g) + 2) * fr)
+                y = np.zeros(L)
+                for p_, o, cv in g:
+                    seg = np.concatenate([np.zeros(int(o * fr)), una(p_)])[:L]
+                    t = np.arange(len(seg)) / fr - o
+                    y[:len(seg)] += seg * np.interp(t, np.arange(len(cv)) + 0.5, cv, left=0.0)
+                fade = min(len(y), int(0.004 * ins.pcm_hz))
+                y[len(y) - fade:] *= np.linspace(1, 0, fade)
+                key = hashlib.md5(repr([(p_, o, cv.tolist()) for p_, o, cv in g]).encode()).hexdigest()[:10]
+                ys[key] = y
+                plan[f] = f"{ins.pcm}@v{key}"
+            top = max((np.abs(y).max() for y in ys.values()), default=1.0)
+            gain = ins.pcm_pico / max(top, 1e-9) * 10 ** (ins.pcm_db / 20)
+            for key, y in ys.items():
+                bank[f"{ins.pcm}@v{key}"] = (_a8(y * gain, ins.pcm_forma), ins.pcm_hz)
+            continue
         top = max((np.abs(una(p)).max() for g in golpes.values() for p, lv, _ in g if lv == 0), default=1.0)
         gain = ins.pcm_pico / max(top, 1e-9) * 10 ** (ins.pcm_db / 20)
         hits = sorted(golpes)

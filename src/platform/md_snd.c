@@ -293,14 +293,21 @@ __attribute__((section(".late_text"), noinline, optimize("Os"))) static u8 sfx_c
 
 __attribute__((section(".late_text"), noinline, optimize("Os"))) static void lib_stop(u16 j) {
   SfxLib *L = &libs[j];
+  u8 busy = lib_busy(j);
   u8 ch = L->cur ? L->ch : j;
   L->cur = 0;
   L->prio = 0;
   L->looping = 0;
   L->loop_wait = 0;
   L->ch = j;
-  if (ch != j) XGM2_stopPCM((SoundPCMChannel)ch);  /* (la 1 en un canal prestado) */
+  if (ch != j) {                                   /* (la 1 en un canal prestado: solo ese) */
+    XGM2_stopPCM((SoundPCMChannel)ch);
+    if (!j) return;
+  }
   if (j && libs[0].cur && libs[0].ch == j) return;   /* (el canal lo tiene la 1: su efecto sigue) */
+  /* el silencio de la biblioteca 1 sin un efecto suyo en el canal 1 no corta los golpes de la música (el ambiente PCM
+     de Ceres se callaba hasta la vuelta siguiente; docs/55 "Ceres, repaso completo") */
+  if (!j && !busy && snd_music_pcm) return;
   XGM2_stopPCM((SoundPCMChannel)j);
 }
 

@@ -69,7 +69,7 @@
 0x24 24 sega nivel5=+7.0
 0x24 25 b_env parche=4,3,0:1:33:0:31:5:2:2:15,0:2:16:1:31:10:5:4:15,0:1:0:0:25:2:2:7:9,3:1:8:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-0.5   # B3: b_env_brillante con el S1 a TL 33 (menos modulación del primer portador), a mano: nota 28 (B 15) sin bajar la envolvente de la huida (0,52; B 0,53); b_bajo; ceres_huida, ceres_ridley
 0x24 25 b_env_brillante parche=4,3,0:1:27:0:31:5:2:2:15,0:2:16:1:31:10:5:4:15,0:1:0:0:25:2:2:7:9,3:1:8:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-0.5   # nota 26 (B 13); b_bajo; ceres_huida, ceres_ridley; croma 0.68 (B 0.65), 0.77 (B 0.76); la de la búsqueda: más brillo, pero la envolvente de la huida baja de 0,53 a 0,45
-0x24 25 eleccion nivel7=+6.5 nivel5=+8.0
+0x24 25 eleccion nivel7=+5.9 nivel5=+7.2   # Ceres (2026-12-31): con bajo_b; antes nivel7=+6.5 nivel5=+8.0
 0x24 25 fiel parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+5.5 nivel7=+4.0   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
 0x24 25 fiel_croma parche=4,1,0:6:40:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:2:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=-0.5   # nota 24 (B 13); b_bajo; ceres_huida, ceres_ridley; croma 0.66 (B 0.65), 0.76 (B 0.76)
 0x24 25 media parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+5.5 nivel7=+4.0   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
@@ -77,17 +77,17 @@
 0x24 25 sega parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+6.0 nivel7=+4.5   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
 0x24 25 sega_croma parche=4,2,0:1:28:0:31:1:3:0:15,0:2:41:1:28:12:8:6:15,0:1:0:0:31:1:2:2:10,3:2:12:0:30:5:5:0:12 lfo=0:0 am=0,0,0,0 vol=-2.0   # nota 15 (B 12); b_bajo; ceres_huida, ceres_ridley; croma 0.69 (B 0.65), 0.77 (B 0.76)
 0x24 26 b_env parche=4,2,0:1:32:0:20:3:2:1:15,0:1:53:0:18:3:2:1:15,3:1:0:0:18:1:4:7:12,7:1:4:0:14:2:3:1:13 lfo=2:0 am=0,0,0,0 vol=-2.0 f0=1340.520   # nota 36 (B 7); b_trompas; ceres_huida, ceres_ridley; croma 0.61 (B 0.61), 0.77 (B 0.77)
-0x24 26 eleccion nivel5=+3.5
+0x24 26 eleccion nivel5=+2.3 nivel7=-0.9   # Ceres (2026-12-31): con b_env_s; antes nivel5=+3.5
 0x24 26 fiel parche=4,0,0:2:45:1:9:5:2:1:14,1:1:33:1:17:13:5:2:15,3:2:17:1:24:1:4:4:11,7:1:4:1:16:3:2:3:11 lfo=5:0 am=0,0,0,0 vol=+1.0 f0=1340.520 nivel5=+2.5 nivel7=-0.5   # nota 63 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 26 media parche=4,0,0:2:45:1:9:5:2:1:14,1:1:33:1:17:13:5:2:15,3:2:17:1:24:1:4:4:11,7:1:4:1:16:3:2:3:11 lfo=5:0 am=0,0,0,0 vol=+1.0 f0=1340.520 nivel5=+2.5 nivel7=-0.5   # nota 63 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 26 sega parche=4,5,1:0:41:1:16:2:2:2:13,4:1:39:0:14:0:6:7:13,1:2:10:0:20:6:7:2:11,7:1:5:0:19:3:5:3:12 lfo=3:1 am=0,0,0,0 vol=-0.5 f0=1340.520 nivel5=+3.5   # nota 62 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 27 b_env parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,3:1:0:0:15:6:1:6:15,7:1:4:0:25:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0   # nota 67 (B 10); b_trompas; ceres_huida, ceres_ridley; croma 0.77 (B 0.76), 0.80 (B 0.79)
-0x24 27 eleccion nivel7=+4.0 nivel5=+5.5
+0x24 27 eleccion nivel7=+2.9 nivel5=+6.9   # Ceres (2026-12-31): con trompa; antes nivel7=+4.0 nivel5=+5.5
 0x24 27 fiel parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 nivel5=+5.0 nivel7=+3.5   # nota 80 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 27 media parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 nivel5=+5.0 nivel7=+3.5   # nota 80 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 27 sega parche=4,1,1:2:53:1:27:0:5:3:15,1:2:46:1:25:8:6:2:11,2:2:3:1:24:2:2:9:11,5:1:7:0:24:3:6:6:14 lfo=4:1 am=0,0,0,0 vol=-2.0 nivel5=+4.5 nivel7=+3.0   # nota 65 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 28 b_env parche=5,5,0:1:42:0:20:2:1:1:15,2:1:4:0:14:2:4:6:13,6:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5   # nota 42 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
-0x24 28 eleccion nivel5=+3.0
+0x24 28 eleccion nivel5=+2.2 nivel7=-0.4   # Ceres (2026-12-31): con b_env_c; antes nivel5=+3.0
 0x24 28 fiel parche=4,6,1:3:46:0:21:3:7:7:15,0:1:7:0:23:2:4:10:1,6:1:7:2:15:2:6:8:9,0:1:37:1:8:6:3:6:8 lfo=5:1 am=0,0,0,0 vol=+2.5 nivel5=+4.5 nivel7=-0.5   # nota 52 (B 9); b_cuerdas; ceres_huida, ceres_ridley
 0x24 28 fiel_croma parche=5,4,0:1:38:0:20:2:1:1:12,2:1:4:0:16:3:3:5:11,6:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0 am=0,0,0,0 vol=-2.5   # nota 38 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
 0x24 28 media parche=5,5,1:3:35:1:26:16:2:11:13,3:1:14:1:28:4:1:3:13,7:1:19:3:13:7:2:3:11,3:2:6:3:16:6:2:10:7 lfo=1:0 am=0,0,0,0 vol=+1.0 nivel5=+4.5 nivel7=-0.5   # nota 48 (B 9); b_cuerdas; ceres_huida, ceres_ridley
@@ -95,11 +95,11 @@
 0x24 28 sega parche=5,3,1:1:21:1:31:14:4:8:15,0:3:18:1:11:2:3:0:7,5:1:9:1:16:6:1:6:7,1:1:4:1:26:4:2:2:8 lfo=3:0 am=0,0,0,0 vol=+1.0 nivel5=+0.5 nivel7=-4.0   # nota 22 (B 9); b_cuerdas; ceres_huida, ceres_ridley
 0x24 28 sega_croma parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,6:1:2:0:14:0:5:4:15,2:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5   # nota 39 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
 0x24 29 b_env parche=4,3,0:1:23:0:24:4:2:2:15,0:3:25:0:26:6:3:2:15,0:1:0:0:16:3:1:6:9,0:1:6:0:28:6:4:2:12 lfo=2:0 am=0,0,0,0 vol=-2.5   # nota 46 (B 31); b_trompeta; ceres_huida, ceres_ridley; croma 0.83 (B 0.82), 0.77 (B 0.76)
-0x24 29 eleccion nivel7=+3.0 nivel5=+5.0
+0x24 29 eleccion nivel7=+3.1 nivel5=+5.0   # Ceres (2026-12-31): en la huida +1 dB contra el resto (con el bajo nuevo quedaba 1,1 dB bajo el SNES) y la huida entera -0,9 dB; antes nivel7=+3.0
 0x24 29 fiel parche=4,0,1:3:34:0:20:12:1:3:13,2:1:58:1:25:0:5:1:14,1:1:2:1:31:7:4:2:8,1:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 nivel5=+5.0 nivel7=+2.5   # nota 60 (B 43); b_trompeta; ceres_huida, ceres_ridley
 0x24 29 media parche=4,0,1:3:34:0:20:12:1:3:13,2:1:58:1:25:0:5:1:14,1:1:2:1:31:7:4:2:8,1:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 nivel5=+5.0 nivel7=+2.5   # nota 60 (B 43); b_trompeta; ceres_huida, ceres_ridley
 0x24 29 sega parche=4,3,0:1:26:0:24:4:2:2:15,0:3:42:0:26:6:3:2:15,0:1:0:0:29:1:1:1:8,0:1:6:0:29:1:1:1:8 lfo=2:0 am=0,0,0,0 vol=+0.0 nivel5=+4.0 nivel7=+2.0   # nota 42 (B 43); b_trompeta; ceres_huida, ceres_ridley
-0x24 30 eleccion nivel7=+13.5
+0x24 30 eleccion nivel7=+13.2   # Ceres (2026-12-31): antes +13.5 (la huida entera 0,9 dB más suave: quedaba -3,0 dB contra el SNES y las demás -4)
 0x24 30 fiel nivel7=+13.5
 0x24 30 media nivel7=+13.5
 0x24 30 sega nivel7=+13.5
@@ -173,3 +173,30 @@
 0x36 36 coro_fiel parche=5,4,0:2:55:2:22:8:1:2:11,2:1:10:0:20:2:5:2:7,1:2:15:1:20:13:2:6:7,7:2:14:1:7:3:7:1:6 lfo=6:0 am=0,0,0,0 vol=+5.1   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 35 (B 14); b_coro; prologo; croma 0.86 (B 0.83)
 0x36 36 media parche=4,0,3:1:60:0:20:1:6:7:15,4:0:63:0:28:5:6:12:15,1:1:8:1:25:4:2:2:10,1:2:25:0:26:2:3:1:11 lfo=5:0 am=0,0,0,0 vol=+5.0 nivel5=+3.5   # nota 63 (B 49); b_flauta; prologo
 0x36 36 sega parche=4,0,0:1:51:0:16:1:0:2:15,2:7:69:0:26:16:3:3:11,1:1:3:0:24:4:2:7:13,2:2:13:0:23:7:4:5:13 lfo=4:0 am=0,0,0,0 vol=+2.0 nivel5=+3.5   # nota 71 (B 49); b_flauta; prologo
+0x2D 24 ambiente_snes tipo=bateria pcm=snes pcm_vol=1 doblar=0 capa=0 pcm_db=-7 pcm_min=-40 perc=ambiente   # (2026-12-31) Ceres: la muestra del SNES en el canal PCM 1, a la altura de cada nota, con el volumen de la voz cuadro a cuadro y el lazo (de tu ROM al compilar; sin el doblado de b_brisa)
+0x24 26 sega_s parche=4,5,0:0:41:1:16:2:2:2:13,0:1:39:0:14:0:6:7:13,0:2:10:0:20:6:7:2:11,0:1:5:0:19:3:5:3:12 lfo=3:1 am=0,0,0,0 vol=-0.5 f0=1340.520 dac9=0   # (2026-12-31) Ceres: sega sin DT (operadores desafinados que baten) y dac9=0
+0x24 26 sega_d parche=4,5,1:0:41:1:16:2:2:2:13,4:1:39:0:14:0:6:7:13,1:2:10:0:20:6:7:2:11,7:1:5:0:19:3:5:3:12 lfo=3:1 am=0,0,0,0 vol=-0.5 f0=1340.520 dac9=0   # (2026-12-31) Ceres: sega con dac9=0
+0x24 26 b_env_s parche=4,2,0:1:32:0:20:3:2:1:15,0:1:53:0:18:3:2:1:15,0:1:0:0:18:1:4:7:12,0:1:4:0:14:2:3:1:13 lfo=2:0 am=0,0,0,0 vol=-2.0 f0=1340.520 dac9=0   # (2026-12-31) Ceres: b_env sin DT (operadores desafinados que baten) y dac9=0
+0x24 26 b_env_d parche=4,2,0:1:32:0:20:3:2:1:15,0:1:53:0:18:3:2:1:15,3:1:0:0:18:1:4:7:12,7:1:4:0:14:2:3:1:13 lfo=2:0 am=0,0,0,0 vol=-2.0 f0=1340.520 dac9=0   # (2026-12-31) Ceres: b_env con dac9=0
+0x24 27 media_s parche=4,1,0:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,0:2:17:1:30:1:3:4:10,0:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 dac9=0   # (2026-12-31) Ceres: media sin DT (operadores desafinados que baten) y dac9=0
+0x24 27 media_d parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 dac9=0   # (2026-12-31) Ceres: media con dac9=0
+0x24 27 b_env_s parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,0:1:0:0:15:6:1:6:15,0:1:4:0:25:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0 dac9=0   # (2026-12-31) Ceres: b_env sin DT (operadores desafinados que baten) y dac9=0
+0x24 27 b_env_d parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,3:1:0:0:15:6:1:6:15,7:1:4:0:25:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0 dac9=0   # (2026-12-31) Ceres: b_env con dac9=0
+0x24 28 b_env_s parche=5,5,0:1:42:0:20:2:1:1:15,0:1:4:0:14:2:4:6:13,0:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5 dac9=0   # (2026-12-31) Ceres: b_env sin DT (operadores desafinados que baten) y dac9=0
+0x24 28 b_env_d parche=5,5,0:1:42:0:20:2:1:1:15,2:1:4:0:14:2:4:6:13,6:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5 dac9=0   # (2026-12-31) Ceres: b_env con dac9=0
+0x24 28 fiel_croma_s parche=5,4,0:1:38:0:20:2:1:1:12,0:1:4:0:16:3:3:5:11,0:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: fiel_croma sin DT (operadores desafinados que baten) y dac9=0
+0x24 28 fiel_croma_d parche=5,4,0:1:38:0:20:2:1:1:12,2:1:4:0:16:3:3:5:11,6:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: fiel_croma con dac9=0
+0x24 28 sega_croma_s parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,0:1:2:0:14:0:5:4:15,0:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: sega_croma sin DT (operadores desafinados que baten) y dac9=0
+0x24 28 sega_croma_d parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,6:1:2:0:14:0:5:4:15,2:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: sega_croma con dac9=0
+0x24 29 media_s parche=4,0,0:3:34:0:20:12:1:3:13,0:1:58:1:25:0:5:1:14,0:1:2:1:31:7:4:2:8,0:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 dac9=0   # (2026-12-31) Ceres: media sin DT (operadores desafinados que baten) y dac9=0
+0x24 29 media_d parche=4,0,1:3:34:0:20:12:1:3:13,2:1:58:1:25:0:5:1:14,1:1:2:1:31:7:4:2:8,1:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 dac9=0   # (2026-12-31) Ceres: media con dac9=0
+0x24 29 b_env_s parche=4,3,0:1:23:0:24:4:2:2:15,0:3:25:0:26:6:3:2:15,0:1:0:0:16:3:1:6:9,0:1:6:0:28:6:4:2:12 lfo=2:0 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: b_env sin DT (operadores desafinados que baten) y dac9=0
+0x24 29 b_env_d parche=4,3,0:1:23:0:24:4:2:2:15,0:3:25:0:26:6:3:2:15,0:1:0:0:16:3:1:6:9,0:1:6:0:28:6:4:2:12 lfo=2:0 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: b_env con dac9=0
+0x24 25 bajo parche=4,0,0:8:50:0:31:5:2:2:15,0:10:52:0:31:10:5:4:15,0:1:0:0:25:2:2:7:9,0:2:7:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-2.0   # (2026-12-31) Ceres: un bajo con la fundamental y la 2ª (-5 dB) como el SNES (b_env: la 2ª 9 dB sobre la fundamental, la 9ª a -4: sonaba una octava arriba y metálico) y la 7ª/9ª/8ª/12ª suaves (moduladores MUL 8 y 10); sin DT
+0x24 25 bajo_d parche=4,0,0:8:50:0:31:5:2:2:15,0:10:52:0:31:10:5:4:15,0:1:0:0:25:2:2:7:9,0:2:7:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-2.0 dac9=0   # (2026-12-31) Ceres: bajo con dac9=0
+0x24 30 ruido_snes tipo=bateria pcm=snes capa=0 pcm_db=-22 pcm_min=-40 perc=ambiente   # (2026-12-31) Ceres: el ruido sostenido de la huida (400-1600 Hz) con la muestra del SNES en el canal PCM 1 (de tu ROM al compilar); el ruido del PSG es blanco: +8..+10 dB en 80-315 Hz y +26 a 6 kHz
+0x24 28 piano parche=4,3,0:1:35:2:31:10:3:5:8,0:7:74:2:31:18:15:0:15,0:1:0:2:19:4:3:4:8,0:2:10:2:11:5:4:2:12 lfo=0:0 am=0,0,0,0 vol=+1.5   # (2026-12-31) Ceres: la misma muestra que los acordes de piano del prólogo (36 27): su parche "piano" (sin el DT del modulador)
+0x24 25 bajo_b parche=4,0,0:8:46:0:31:5:2:2:15,0:10:48:0:31:10:5:4:15,0:1:0:0:25:2:2:7:9,0:2:7:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-2.0   # (2026-12-31) Ceres: bajo con los moduladores 4 pasos más fuertes (7ª/9ª a -12 dB): más brillo
+0x24 27 trompa parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,0:1:0:0:12:6:1:6:15,0:1:4:0:15:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0 dac9=0   # (2026-12-31) Ceres: b_env sin DT (portadores MUL 1 con DT +3/-3 que baten), dac9=0 y los portadores con AR 12/15: entra como el SNES (-6 dB y sube en 150 ms; b_env y media entran de golpe)
+0x24 28 b_env_c parche=5,5,0:1:42:0:20:2:1:1:15,0:1:4:0:14:2:4:6:13,0:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5 dac9=0 suelta7=15   # (2026-12-31) Ceres: b_env_s que en la huida (seca en el SNES, sin eco) se suelta enseguida (RR 15); en Ridley la cola de b_env, como el eco del SNES
+0x24 28 sega_croma_c parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,0:1:2:0:14:0:5:4:15,0:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5 dac9=0 suelta7=15   # (2026-12-31) Ceres: sega_croma_s (entra como el SNES: -12 dB y sube en 100 ms) con la suelta corta en la huida

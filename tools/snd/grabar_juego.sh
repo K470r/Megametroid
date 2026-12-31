@@ -6,7 +6,8 @@
 # normal, sin tocar el mando: el logo y la línea de tiempo del título, 3400 cuadros; la música del título suena
 # 0-39 s y la secuencia vuelve a empezar; docs/55 "El título, repaso completo"). Deja la ROM en
 # CARPETA/ESCENA.bin y res/gen/md/test_input.s como estaba. Compila: no correr con otro make ni con la regresión.
-# Todo lo que graba es de la ROM: no va a git (docs/55 "El prólogo").
+# SOLO_MUSICA=1: sin los efectos (MD_SND_NOSFX), para medir la música sola contra el SNES con solo los pedidos de
+# música (docs/55 "Ceres, repaso completo"). Todo lo que graba es de la ROM: no va a git (docs/55 "El prólogo").
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 W=$1; ESC=${2:-intro}
@@ -19,6 +20,7 @@ esac
 mkdir -p "$W"
 cp "$ROOT/res/gen/md/test_input.s" "$W/test_input.orig.s"
 if [ -n "$IN" ]; then cp "$ROOT/tests/regress/inputs/$IN" "$ROOT/res/gen/md/test_input.s"; T=1; else T=; fi
+if [ -n "$SOLO_MUSICA" ]; then EXTRA="$EXTRA EXPFL=-DMD_SND_NOSFX"; fi
 if ! env TEST=$T $EXTRA make -C "$ROOT" rom > "$W/build_$ESC.log" 2>&1; then
   cp "$W/test_input.orig.s" "$ROOT/res/gen/md/test_input.s"; echo "$ESC: no compila ($W/build_$ESC.log)"; exit 1
 fi

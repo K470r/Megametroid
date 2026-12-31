@@ -213,9 +213,16 @@
 0x06 25 coro tipo=fm parche=5,0,0:3:77:0:18:2:1:0:15,3:1:2:0:29:0:2:10:13,0:2:10:0:24:0:4:6:13,7:1:4:0:14:3:4:9:13 lfo=3:0 am=0,0,0,0 vol=-2.3   # (2026-12-31) Crateria: el coro del prólogo (36 36 coro) tal cual
 0x06 26 lluvia_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_trozo=lazo pcm_paso=6 pcm_calla=1 capa=0 perc=ambiente pcm_db=-6.2 pcm_min=-40   # (2026-12-31) Crateria: la lluvia de fondo (un ruido oscuro de hasta 1,2 kHz con un lazo de 1,6 s; B3: el ruido blanco del PSG, +37..+44 dB arriba de 2,5 kHz) con la muestra del SNES en el canal PCM 1, junto con la 27 (pcm_mezcla): cada vuelta del lazo, la misma copia
 0x06 27 lluvia_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=6 capa=0 perc=ambiente pcm_db=-2 pcm_min=-40   # (2026-12-31) Crateria: las ráfagas de la lluvia (un ruido grave que baja, voces 3 y 4; B3: tipo=auto lo tomaba como una nota FM de 2 kHz, sin nada abajo de 250 Hz: -30 dB) con la muestra del SNES en el canal PCM 1, junto con la 26 (pcm_mezcla)
+# ---- Brinstar azul dormido ($06/7, la sala de la Morph Ball), segundo intento (2026-12-31; docs/55 "Brinstar dormido,
+# segundo intento"): variantes solo para la pista 7 (pista=7: las pistas 5 y 6, aprobadas, no cambian). La canción es
+# 20 dB más suave que las demás en el chip (TL mediano 45 contra 24): el DAC de 9 bits del YM2612 deja un piso fijo por
+# canal (la onda cuadrada de un escalón, arriba de 2 kHz) que en el juego tapaba la nota (-10..-25 dB contra -26..-60)
+0x06 24 organo7 pista=7 tipo=fm parche=5,0,0:4:38:0:31:0:0:0:15,0:2:0:0:11:0:0:0:15,0:3:2:0:11:0:0:0:15,0:4:2:0:11:0:0:0:15 vol=+1.5 calla=56 techo=11   # (2026-12-31) Brinstar dormido: el acorde grave (un órgano: la 2ª, 3ª y 4ª fuertes, la 6ª/8ª/10ª a -9..-16 dB; B3, tipo=auto, solo la 1ª, 2ª, 3ª y 8ª: 250-1600 Hz vacío) con tres portadores MUL 2, 3 y 4 y un modulador MUL 4 (algoritmo 5) que entran despacio (AR 11: la muestra crece 0,7 s): 1ª-8ª a -12 0 -6 -7 -22 -12 -11 -11 (SNES -13 0 -6 -3 -21 -9 -18 -13); callado debajo de TL 56, techo TL 11 (la suma de los tres portadores llega a 2,6)
+0x06 24 b7 pista=7 calla=56 techo=6   # (2026-12-31) Brinstar dormido: el de B3 (tipo=auto) callado debajo de TL 56 (solo el nivel y el piso)
+0x06 25 coro7 pista=7 f0=421.0526 calla=56 techo=8   # (2026-12-31) Brinstar dormido: el coro grave con su altura (la muestra tiene la 1ª a -21 dB, la 2ª y la 4ª fuertes y la 3ª a -13: tipo=auto la tomaba como 842 Hz y sonaba una octava arriba, dos senos: el "pito"); tipo=auto con f0 421 Hz: 1ª, 2ª, 3ª y 4ª como el SNES; callado debajo de TL 56
 # Crateria, los niveles (2026-12-31): en el juego la pista 5 quedaba +0,4 dB contra el SNES (B3) y -0,2 (la nueva) y
 # la 7 +1,0; las demás canciones, -4 dB: todo 4 dB más suave (la 6, la lluvia sola, sale +0,8 en genrender: -5)
-0x06 24 eleccion nivel5=-4 nivel7=-5
-0x06 25 eleccion nivel5=-4 nivel7=-5
+0x06 24 eleccion nivel5=-4 nivel7=+3
+0x06 25 eleccion nivel5=-4 nivel7=+3
 0x06 26 eleccion nivel5=-4 nivel6=-5
 0x06 27 eleccion nivel5=-4 nivel6=-5

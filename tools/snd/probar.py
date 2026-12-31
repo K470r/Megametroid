@@ -71,6 +71,8 @@ class Prueba:
         for k, kv in extra.items():
             ln = dict(tab.get((self.song, k), {}))
             ln.update(kv)
+            for n in [n for n in ln if n.startswith("@pista")]:   # (y en la variante de una pista, pista=N)
+                ln[n] = dict(ln[n], **kv)
             tab[(self.song, k)] = ln
         return tab, pat, reg
 

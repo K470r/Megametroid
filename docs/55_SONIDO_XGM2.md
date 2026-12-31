@@ -2139,3 +2139,7 @@ estaban. El cuadro siguiente a cada uno, igual.
 **Título aprobado (2026-12-31).** El usuario aprueba `titulo_3_nueva_organo_bajo`: la elección del repaso con `0x03 24 b_env_d_bajo` (el acorde 0,5 dB más suave que `b_env_d`).
 
 **Ceres aprobado (2026-12-31).** El usuario aprueba todas las canciones de Ceres como suenan en `2_nueva` (entrega CERES): `0x2D 24 ambiente_snes`, `0x24 25 bajo_b`, `0x24 26 b_env_s`, `0x24 27 media_s`, `0x24 28 b_env_c`, con los niveles de la elección y la huida 0,9 dB más suave. El acompañamiento bajo y `trompa`/`ruido_snes` quedan como alternativas sin usar.
+
+**Crateria antes de despertar: llegada y Landing Site despierto aprobados (2026-12-31).** El usuario aprueba `$06/5` (la llegada y las cuevas) y `$06/6` (Landing Site despierto) como suenan en `2_nueva` (entrega CRATERIA): la lluvia 26/27 `lluvia_snes` por el canal PCM (`pcm_mezcla`), el piano 24 y el coro 25 de B3 (`tipo=auto`), con los niveles de la elección.
+
+**Brinstar azul dormido rechazado (2026-12-31).** `$06/7` (la sala de la Morph Ball) como sonaba en `2_nueva` (entrega CRATERIA), en palabras del usuario: "en snes suena como las voces de un órgano en grave, pero en genesis quedó un sonido distorsionado y en el segundo 8 y algo que entra la voz de órgano atmosférica, en genesis quedó como un pito de un carro". Ver "Brinstar dormido, segundo intento".

@@ -224,6 +224,8 @@ class Instr:
         self.eco = True                             # el eco falso de arreglos.txt lo toca (eco=0: no)
         self.dac9 = True                            # con estilo, la corrección del DAC de 9 bits (dac9=0: no)
         self.doblar = True                          # la regla "doblar" de arreglos.txt lo copia (doblar=0: no)
+        self.calla = None                           # calla=TL: la nota FM más suave que esto no suena (el piso del DAC)
+        self.techo = None                           # techo=TL: la nota FM más fuerte no pasa de ese TL (no satura)
 
     def pick(self, a):
         """batería: la muestra para un golpe de amplitud a (relativa al más fuerte de la pista, self.ref)"""
@@ -340,6 +342,15 @@ def make_instr(ram, song, srcn, table, patches=None):
     ins.dac9 = kv.get("dac9", "1") != "0"
     # doblar=0 (el ambiente de Ceres): la regla "doblar" de arreglos.txt no copia las voces de este instrumento
     ins.doblar = kv.get("doblar", "1") != "0"
+    # calla=TL (Brinstar azul dormido, docs/55 "Brinstar dormido, segundo intento"): cuando el SNES pide una nota FM
+    # más suave que ese TL (en el portador más fuerte, antes de DAC9) el canal se calla (TL 127). El DAC de 9 bits del
+    # YM2612 no baja de -34 dB: lo que el SNES toca muy suave (el principio y el final de un fundido) sale como una
+    # onda cuadrada de un escalón del DAC, un zumbido que en una canción callada se oye
+    ins.calla = int(kv["calla"]) if "calla" in kv else None
+    # techo=TL (lo mismo): el portador más fuerte no baja de ese TL. La salida de un canal del YM2612 se recorta (14
+    # bits): con varios portadores a la vez (algoritmos 5-7) la suma pasa del máximo antes que cada uno; con la canción
+    # más fuerte (contra el piso del DAC), los pocos cuadros más fuertes se quedan en el techo en lugar de saturar
+    ins.techo = int(kv["techo"]) if "techo" in kv else None
     if "peso" in kv:                                # (para quedarse con un canal, por encima de las notas más suaves)
         ins.peso = float(kv["peso"])
     # nivelN=dB (las variantes de tools/snd/timbres.py): el instrumento más fuerte o más suave solo en la pista N del
@@ -395,6 +406,17 @@ def make_instr(ram, song, srcn, table, patches=None):
             ins.pcm_trozo = -1 if kv.get("pcm_trozo") == "lazo" else int(kv.get("pcm_trozo", "0"))   # (lazo: lo que dura el lazo)
             ins.pcm_paso = float(kv.get("pcm_paso", "0"))       # (pcm_mezcla: el nivel de cada nota en pasos de N dB)
             ins.pcm_calla = kv.get("pcm_calla", "0") == "1"      # (pcm_mezcla, un fondo: calla mientras suena otra nota)
+    # pista=N en una variante (variantes_<x>.txt; Brinstar azul dormido, docs/55 "Brinstar dormido, segundo intento"):
+    # la variante vale solo en la pista N del conjunto (apply_variant la guarda en "@pistaN"): otro instrumento para esa
+    # pista, con la línea de la tabla y la variante encima; apply_track_level lo pone en su lugar
+    ins.otra = {}
+    for k, v in kv.items():
+        if k.startswith("@pista") and k[6:].isdigit():
+            base = {a: b for a, b in table.get((song, srcn), {}).items() if not a.startswith("@")}
+            base.update(v)
+            t2 = dict(table)
+            t2[(song, srcn)] = base
+            ins.otra[int(k[6:])] = make_instr(ram, song, srcn, t2, patches)
     if ins.kind in ("ruido", "bateria"):
         # la percusión es una grabación (un platillo...) que se apaga sola y, sin lazo, el DSP corta la voz al final:
         # su volumen a lo largo de la muestra (RMS cada 64 muestras) y su brillo (centroide del espectro)
@@ -412,7 +434,11 @@ def make_instr(ram, song, srcn, table, patches=None):
 
 def apply_track_level(instrs, track):
     """el nivel de cada instrumento en esta pista (nivelN=dB de la tabla): el volumen de las notas FM, PSG y ruido y el
-    de los golpes PCM (pcm_db: las copias de la muestra cada 4 dB)"""
+    de los golpes PCM (pcm_db: las copias de la muestra cada 4 dB). Un instrumento con otro para esta pista (una
+    variante con pista=N) se cambia por ese"""
+    for s, ins in list(instrs.items()):
+        if track in getattr(ins, "otra", {}):
+            instrs[s] = ins.otra[track]
     for ins in instrs.values():
         ins.pan_u = getattr(ins, "pan", {}).get(track)
         ins.pan_sin = getattr(ins, "pansin", {}).get(track, [])
@@ -531,7 +557,12 @@ def apply_variant(tab, estilo, variante):
         if name != want:
             continue
         line = dict(out.get((song, srcn), {}))
-        line.update({k: v for k, v in kv.items() if variante != "eleccion" or not k.startswith("nivel")})
+        kv = {k: v for k, v in kv.items() if variante != "eleccion" or not k.startswith("nivel")}
+        if "pista" in kv:                               # (solo en esa pista: make_instr, "@pistaN")
+            n = kv.pop("pista")
+            line[f"@pista{n}"] = kv
+        else:
+            line.update(kv)
         out[(song, srcn)] = line
     if variante == "eleccion":                          # (los niveles de la mezcla con lo elegido: variante "eleccion")
         for (song, srcn, name), kv in var.items():
@@ -1576,9 +1607,14 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                     vg.ym(port, 0xA0 + ch, fr & 0xFF)
                     last[c]["fr"] = fr
                 att = int(round(att_db / 0.75))
-                if dac9 and ins.dac9:                 # (el DAC de 9 bits del YM2612: lo suave suena de más)
-                    tl0 = min(ins.ops[o][2] for o in ins.carriers()) + att
-                    att += dac9_tl(tl0) - tl0
+                if ins.calla is not None and min(ins.ops[o][2] for o in ins.carriers()) + att > ins.calla:
+                    att = 127                         # (calla=TL: más suave que el piso, callada)
+                else:
+                    if ins.techo is not None:         # (techo=TL: no satura)
+                        att = max(att, ins.techo - min(ins.ops[o][2] for o in ins.carriers()))
+                    if dac9 and ins.dac9:             # (el DAC de 9 bits del YM2612: lo suave suena de más)
+                        tl0 = min(ins.ops[o][2] for o in ins.carriers()) + att
+                        att += dac9_tl(tl0) - tl0
                 if last[c].get("att") is None or abs(att - last[c]["att"]) >= 1:
                     for o in ins.carriers():
                         tl = min(127, max(0, ins.ops[o][2] + att))

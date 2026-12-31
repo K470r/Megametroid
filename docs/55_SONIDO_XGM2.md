@@ -1541,6 +1541,11 @@ la mezcla del golpe (0,6 s, las cuatro veces), 100-140 Hz contra todo el golpe: 
 250-500 Hz: -13,6 / -13 / -11. Los redobles no cambian (no llevan la 25); la canción entera: croma 0,790 → 0,784,
 envolvente 0,731 → 0,729.
 
+Después Edwin prefirió el timbal de `timbal_pcm` en el golpe grande: `eleccion_b.txt` pasa la 31 a `timbal_pcm` (con
+`piano2` en la 25). En el juego la canción entera da croma 0,760 y envolvente 0,722 (con `timbal_snes` 0,784 / 0,729);
+los redobles quedan al nivel del SNES (+0,5 y -0,2 dB), pero el timbal solo se parece algo menos en armonía (croma
+0,76 / 0,78 contra 0,84 / 0,85), porque es sintetizado; 84 copias PCM.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

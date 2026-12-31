@@ -1530,6 +1530,17 @@ nivel del SNES (el pico de la primera nota 56 dB contra 56; antes 59).
 Lo que queda: el PCM de 8 bits tiene su ruido (lo de arriba de 2,5 kHz, -28 dB contra -50 del SNES, en todos los
 golpes PCM), y lo que el SNES pide por debajo de -34 dB el FM no lo puede dar.
 
+**El "pownn" de los golpes grandes (2026-12-31, después).** Edwin: con `timbal_snes` y `timbal_pcm`, en 5,5 y 14,4 s
+el golpe suena "pownn", como una cuerda de bajo desafinada; los redobles suenan bien. No era el timbal: su altura es
+la del SNES (156,0-156,2 Hz contra 156,3) y en 90-108 s toca a casi la misma altura ($3E8/$3EE) sin el piano 25, y
+suena bien. Era el piano sostenido 25 (FM `piano`): la fundamental de 38,7 Hz bien, pero las impares (116 y 194 Hz)
+12-18 dB sobre el SNES y casi nada de 500-1400 Hz, con un modulador desafinado (DT 3) que batía. `piano2`: el mismo
+algoritmo 4 con las bandas del golpe ajustadas contra el SNES (un render del acorde de las voces 2/3/4 con el volumen
+del SNES cuadro a cuadro, tres ventanas: 0-0,4, 0,4-1,2 y 1,2-3 s), sin DT; elegido en `eleccion_b.txt`. En el juego,
+la mezcla del golpe (0,6 s, las cuatro veces), 100-140 Hz contra todo el golpe: SNES -22 dB, `piano` -7, `piano2` -15;
+250-500 Hz: -13,6 / -13 / -11. Los redobles no cambian (no llevan la 25); la canción entera: croma 0,790 → 0,784,
+envolvente 0,731 → 0,729.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

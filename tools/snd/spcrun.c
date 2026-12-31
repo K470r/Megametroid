@@ -9,6 +9,10 @@
  *   f N            avanza hasta el cuadro N (cada cuadro: 534 muestras a 32 kHz, como RtlRenderAudio)
  *   ram ARCHIVO    vuelca los 64 KB de la RAM del SPC (muestras BRR, tabla DIR)
  *   noecho         sin eco (los efectos se graban secos)
+ *   solo S,S,...   solo suenan las voces que tocan esas muestras (SRCN): la percusión sola (tools/snd/estilos.py);
+ *                  las demás quedan con volumen 0 (también en estados.bin)
+ *   voces MÁSCARA  desde ese cuadro solo suenan las voces de la máscara (bit 0 = voz 0; 0xFF todas): una nota sola de
+ *                  una voz (tools/snd/timbres.py); las demás quedan con volumen 0, como con solo
  *   sfxst ARCHIVO  en cada tick de efectos ($20 de cada $100), la muestra en que pasa y el estado de los 8 canales de
  *                  efectos (ptr, ptr_idx, instr_timer, note, subnote, release_timer, release_flag, legato,
  *                  enable_pitch_slide, disable): con eso se encuentra el lazo de los efectos que no terminan
@@ -16,7 +20,9 @@
  * estados.bin: por cuadro, por voz (8): srcn, pitch (u16), volL, volR (s8), env al final (u16), env máximo (u16),
  * kon (subpaso del KON dentro del cuadro + 1, 0 si no hubo), kof (idem), noise; 12 bytes por voz; después 8 bytes:
  * music_ptr_toplevel (la lista de patrones), la pista que suena (port_to_snes[0]), el efecto que suena en cada
- * biblioteca (sfxN.cur_sound) y sus prioridades (bit 0-2: sfx1-3.priority, bit 3: sfx3.some_value == 2). */
+ * biblioteca (sfxN.cur_sound), sus prioridades (bit 0-2: sfx1-3.priority, bit 3: sfx3.some_value == 2) y las voces con
+ * eco (EON de la música, reg_EON: lo usa el eco falso de tools/snd/arreglos.txt). Con la variable MM_ECO_LOG escribe en
+ * stderr el retardo y la realimentación del eco (EDL, EFB) cada vez que cambian. */
 #include "spc_player.c"
 #include <stdio.h>
 
@@ -42,6 +48,8 @@ int main(int argc, char **argv) {
   DspRegWriteHistory hist;
   p->reg_write_history = &hist;
   int noecho = 0;
+  uint8 solo[256] = {0}; int has_solo = 0;          /* (solo: las muestras que suenan) */
+  int vmask = 0xFF;                                 /* (voces: las voces que suenan) */
   FILE *sfxst = NULL;
   long frame = 0, nsamp = 0;
   char line[256];
@@ -65,6 +73,13 @@ int main(int argc, char **argv) {
       sfxst = fopen(arg, "wb");
     } else if (!strcmp(cmd, "noecho")) {
       noecho = 1;
+    } else if (!strcmp(cmd, "solo")) {
+      sscanf(line, "%*s %199s", arg);
+      for (char *t = strtok(arg, ","); t; t = strtok(NULL, ",")) solo[strtol(t, NULL, 0) & 255] = 1;
+      has_solo = 1;
+    } else if (!strcmp(cmd, "voces")) {
+      sscanf(line, "%*s %i", &a);
+      vmask = a & 0xFF;
     } else if (!strcmp(cmd, "f")) {
       sscanf(line, "%*s %i", &a);
       while (frame < a) {
@@ -98,6 +113,12 @@ int main(int argc, char **argv) {
             }
             step++;
             if (noecho) { dsp_write(p->dsp, EVOLL, 0); dsp_write(p->dsp, EVOLR, 0); }
+            if (has_solo)
+              for (int c = 0; c < 8; c++)
+                if (!solo[p->dsp->channel[c].srcn]) { dsp_write(p->dsp, c << 4, 0); dsp_write(p->dsp, (c << 4) | 1, 0); }
+            if (vmask != 0xFF)
+              for (int c = 0; c < 8; c++)
+                if (!(vmask >> c & 1)) { dsp_write(p->dsp, c << 4, 0); dsp_write(p->dsp, (c << 4) | 1, 0); }
           }
           int n = 534 - p->dsp->sampleOffset;
           if (n > 64 - p->timer_cycles) n = 64 - p->timer_cycles;
@@ -121,8 +142,15 @@ int main(int argc, char **argv) {
           uint8 o[8] = {p->music_ptr_toplevel, p->music_ptr_toplevel >> 8, p->port_to_snes[0], p->sfx1.cur_sound,
                         p->sfx2.cur_sound, p->sfx3.cur_sound,
                         (p->sfx1.priority & 1) | (p->sfx2.priority & 1) << 1 | (p->sfx3.priority & 1) << 2 |
-                        (p->sfx3.some_value == 2) << 3, 0};
+                        (p->sfx3.some_value == 2) << 3, p->reg_EON};
           fwrite(o, 1, 8, st);
+        }
+        if (getenv("MM_ECO_LOG")) {
+          static int last = -1;
+          int now = p->echo_parameter_EDL | p->reg_EFB << 8;
+          if (now != last) fprintf(stderr, "eco cuadro %ld EDL %d EFB %d EON %02X\n", (long)frame,
+                                   p->echo_parameter_EDL, (int8)p->reg_EFB, p->reg_EON);
+          last = now;
         }
         dsp_getSamples(p->dsp, buf, 534);
         if (wav) fwrite(buf, 2, 534 * 2, wav);

@@ -1,7 +1,8 @@
 # 55 — Música y efectos del cartucho (XGM2)
 
 Fecha: 2026-10-28 (de la intro a Zebes, rama `intro-audio`); 2026-11-03 (todo el juego, rama `musica-juego`: ver
-"Todo el juego" abajo). Opción elegida por Edwin: **XGM2 de SGDK** (la A de la propuesta).
+"Todo el juego" abajo). Opción elegida por Edwin: **XGM2 de SGDK** (la A de la propuesta). 2026-12-25: dos estilos de
+música para elegir a oído, al compilar (`make snd MM_SND_ESTILO=a|b`): ver "Estilos" al final.
 
 Qué suena:
 - **Las 37 canciones del juego** (`musica.txt`) y las voces de la intro, en los mismos cuadros que el SNES (los pide la
@@ -509,3 +510,1386 @@ función con `QueueMusic_*`/`QueueSfx*` contra la del port con el mismo nombre):
   cinemáticas del final.
 - Lo que corre fuera del motor ya pide lo suyo: el título (música y chillidos), el menú de partidas y las opciones
   (arreglado aquí), el fin de juego (`gameover.c`: conjunto $03 y pista 4).
+
+## Estilos: "al estilo Sega con la identidad de Samus" (2026-12-25, rama `tas-partida-completa`)
+
+Prueba pedida por Edwin: que la música suene como un buen juego de la Genesis sin perder la identidad de Super Metroid.
+Decisión: **las notas, el ritmo y los lazos se quedan exactos** (salen del N-SPC como siempre) y **cambia la
+orquestación**. Dos estilos para que Edwin elija escuchando; él no diseña los instrumentos.
+
+Referencias (de la escuela; no se copió ningún sonido, parche ni muestra: todo se diseñó aquí):
+- **A, "Bloodlines"**: Castlevania: Bloodlines (oscuro, bajos FM agresivos con golpe, metales, órgano, batería con
+  fuerza) y, desde el 2026-12-25, también **The Adventures of Batman & Robin**, que a Edwin le parece genial: FM
+  densa e industrial, bajos y leads muy agresivos, golpes metálicos, batería con mucho peso. Se tomó sobre todo para
+  A y para la pelea con Ridley.
+- **B, "Gauntlet IV"**: más atmosférico y "de aventura": pads amplios, leads melódicos claros, colores de orquesta.
+
+Canciones de la prueba (solo estas; las otras 29 suenan como hoy en los dos estilos): el título ($03/5), la intro con
+el diario ($36/5), el vuelo a Ceres ($2D/5), la sala con su ambiente ($2D/6), la pelea con Ridley ($24/5), la huida
+($24/7), la explosión y el viaje ($2D/7) y la explosión con Samus dentro ($2D/8).
+- Las frases del principio ($3F/5 "The last Metroid is in captivity" y $42/5 "The galaxy is at peace") van antes del
+  prólogo y no se tocan: son una sola voz cada una (2 muestras de voz en la voz 0, 2,9 y 2,3 s), no música con
+  instrumentos; siguen como PCM con el eco del SNES. Terminan antes de que empiece $36 (cuadros 2390 y 2678).
+- "Los sonidos de Ceres" son el ambiente y la música (lo confirmó Edwin): los efectos (disparos, explosiones de
+  misiles y similares) no se tocan, siguen siendo las grabaciones del SNES.
+
+### Cómo se elige al compilar
+
+    make snd MM_SND_ESTILO=a        (o b; también MM_SND_ESTILO=a make snd)
+    make snd                        vuelve a la música de hoy
+
+`mksnd.py` lee `MM_SND_ESTILO`: las pistas que nombra `tools/snd/arreglos.txt` para ese estilo se convierten con su
+paleta (`tools/snd/estilo_a.txt`, `estilo_b.txt`, encima de `instrumentos.txt`, que no cambió), sus reglas y su
+batería (`tools/snd/bateria.py`). Sin la variable sale todo como hoy: los VGM de las 37 pistas comparados con los de
+antes del cambio, iguales byte a byte. Un `make rom` después usa el sonido que quedó en `res/gen`.
+
+### La paleta
+
+Parches FM de verdad (algoritmos 0, 2, 4, 5, 6 y 7 con moduladores, realimentación, desafinado, LFO y AM), en vez de
+la FM aditiva de hoy. Formato (`estilo_a.txt`): `@nombre parche=alg,fb,S1,S3,S2,S4 [lfo=fms:ams] [am=...]` y
+`CONJ SRCN usa=nombre`. Los portadores siguen llevando la envolvente del SNES en el TL; su RR es la cola al soltar.
+
+Estilo A (13 parches):
+
+| parche | qué es | muestras del SNES (conjunto muestra) |
+|---|---|---|
+| `a_bajo_golpe` | sierra con realimentación + chasquido que decae (mul 3) | 24 25 (el bajo de Ridley y la huida) |
+| `a_bajo_sub` | bajo muy grave con la octava de arriba para que se oiga | 36 24 (los pulsos de la intro, 34-61 Hz) |
+| `a_sierra` | dos sierras desafinadas, la segunda una octava arriba | 24 29 (el lead/arpegio en sierra) |
+| `a_metal` | metales: los moduladores entran despacio | 24 26, 24 27 |
+| `a_organo` | 8', 4', 2' y 8' desafinado, vibrato | 03 24 (el teclado grave del título), 36 25 |
+| `a_cuerdas` | dos sierras suaves desafinadas que crecen | 24 28, 36 27 |
+| `a_coro` | un modulador para tres portadores, entrada lenta | 03 29, 03 31, 36 11, 2D 11 |
+| `a_campana` | campana oscura (mul 7 contra 2) | 03 30 (la nota que repite en el título) |
+| `a_lead` | lead hueco "de cristal" con vibrato | 03 25, 03 26, 36 36 |
+| `a_timbal` | golpe grave con altura | la capa FM de 36 31 y de la muestra 8 en 2D |
+| `a_chispa` | chispa metálica | 2D 12 (los destellos agudos de Ceres) |
+| `a_ambiente` | realimentación 7 en serie, el portador late con el LFO | 2D 24 (el retumbo de la sala) |
+| `a_aire` | siseo de arriba del ambiente | doblando 2D 24 (arreglos) |
+
+Estilo B (14 parches):
+
+| parche | qué es | muestras |
+|---|---|---|
+| `b_bajo` | bajo redondo | 24 25 |
+| `b_pizz` | pizzicato de contrabajo | 36 24 |
+| `b_trompeta` | metal claro, lead | 24 29 |
+| `b_trompas` | metal suave y ancho | 24 26, 24 27 |
+| `b_cuerdas` | cuerdas de orquesta (desafinadas + octava), entrada lenta | 24 28, 36 27 |
+| `b_pad` | senos desafinados que crecen, brillo del LFO | 36 11, 2D 11 |
+| `b_catedral` | órgano de catedral suave (8', 4', 2 2/3', 2') | 03 24, 36 25 |
+| `b_coro` | "aah": mul 3 sobre tres portadores | 03 29, 03 31 |
+| `b_flauta` | soplo al empezar y la octava de aire, vibrato | 03 25, 03 26, 36 36 |
+| `b_celesta` | golpe brillante y cuerpo | 03 30, 2D 12 |
+| `b_timbal` | timbal de orquesta | 36 31, la capa FM de la muestra 8 en 2D |
+| `b_viento` | viento: realimentación 7 que sube y baja | 2D 24 |
+| `b_brisa` | el aire de arriba del viento | doblando 2D 24 |
+| `b_arpa` | arpa | (en la paleta para las demás canciones; no la usa la prueba) |
+
+### La percusión y los canales PCM
+
+Hoy los platillos y golpes van al ruido del PSG y suenan flojos. Con estilo hay tres caminos, según el golpe:
+- **Golpes sin altura con cuerpo** (los platillos graves del título 03 28, el golpe grande del vuelo 2D 25, los acentos
+  de la caja en Ridley 24 24): una **muestra PCM** en el DAC, sintetizada en `tools/snd/bateria.py` (senos, barridos de
+  altura y ruido filtrado, semilla fija; nada del SNES ni de otros juegos). A: `bombo_a`, `caja_a`, `metal_a`,
+  `impacto_a`; B: `bombo_b`, `caja_b`, `gong_b`, `golpe_b`. Además sigue la **capa de ruido del PSG** con la envolvente
+  de la grabación (la cola del platillo y los hi-hats), así el ritmo no se pierde si un efecto ocupa el canal PCM.
+  `golpes=muestra:umbral`: solo los golpes que no están más de `umbral` dB debajo del más fuerte de la pista (en Ridley,
+  la caja va solo en los acentos: 18 de 190 golpes en A).
+- **Golpes con altura** (los timbales de la intro 36 31, la muestra 8 de la explosión de Ceres): una nota **FM**
+  (`a_timbal`, `b_timbal`) a la altura del SNES; en A además el bombo PCM en los golpes más fuertes (`capa=@parche`).
+- **Hi-hats y ruidos agudos** (24 24, 36 34, 24 30): el ruido del PSG como hoy (es más brillante que una muestra a
+  13 kHz).
+
+Cómo conviven con los efectos: el VGM lleva las muestras en un bloque de datos y las toca con un flujo al DAC (0x67,
+0x90-0x93); `xgm2tool` las pasa a muestras de la pista XGM2, que **siempre van al canal PCM 1 con la prioridad baja de
+la música** (`XGMFMCommand.createPCMCommand`, canal 0, sin el bit de prioridad). Los efectos de la biblioteca 1 van
+también al canal 1 pero con `XGM2_playPCMEx(..., 15, ...)`: el controlador solo cambia la muestra si la nueva tiene
+prioridad mayor o igual, así un efecto le gana a un golpe. **Corrección (2026-12-30):** esa comparación la hace solo el
+68000; el Z80, al tocar un golpe de la pista, cambia la muestra sin mirarla, y **el golpe siguiente sí corta el
+efecto** (la superbomba de la explosión de Ceres: abajo, "La nave del modo 7 en el juego y la superbomba"). Desde
+entonces, con una pista con golpes, los efectos de la biblioteca 1 van a un canal libre de las otras dos. Los canales 2 y 3 (las
+bibliotecas 2 y 3: Ridley, los chillidos, el tecleo del diario) no se tocan. Las voces de la intro ($3F y $42) usan el
+canal 1, pero suenan sin música. La percusión FM "cuando no hay canal" se descartó: los 5 FM ya van llenos en Ridley y la
+huida (5-7 voces del SNES) y un bombo FM le quitaría el canal a una nota.
+
+### Los arreglos (`tools/snd/arreglos.txt`)
+
+Solo números y reglas; los aplica `apply_rules` (mksnd.py) sobre las voces del SPC antes de repartir los canales:
+
+| regla | qué hace |
+|---|---|
+| `eco voz=V cuadros=N db=X [clase=psg] [pan=opuesto]` | eco falso: una voz "de mentira" con la voz V N cuadros después, X dB más suave, en un canal libre |
+| `doblar voz=V oct=N db=X [usa=parche]` | la voz doblada N octavas o con otro parche, a la vez |
+| `arpegio voces=A,B,C cuadros=2 minimo=12` | un acorde sostenido pasa a un arpegio en el PSG y libera canales FM (lista; la prueba no la usa) |
+| `cola voces=eco psg=N` | al soltar la nota (KOF) la FM sigue con el RR del parche y el PSG baja N pasos por cuadro (las voces con eco del SNES: EON, que ahora anota `spcrun.c`) |
+| `lfo hz=0..7` | el LFO del YM2612 para el vibrato y el trémolo de los parches |
+| `vol`, `pan`, `peso`, `clase`, `quitar` | volumen, paneo, prioridad para quedarse con un canal, FM o PSG a la fuerza, simplificar un pasaje |
+
+Las voces de mentira (eco, doblado, arpegio) nunca le quitan el canal a una voz del SNES y son las primeras en perderlo.
+Con estilo, además, una nota más grave que 110 Hz no va al PSG (no baja de 109 Hz): hoy esas notas suenan fuera de
+altura (249 en la intro y 103 en Ridley); con estilo van a FM o, si no hay, no suenan.
+
+El eco del SNES en estas canciones (`MM_ECO_LOG`): EDL 2 (32 ms) en todas; EFB 120 en el título (cola larga), 50 en la
+intro, 70 en Ridley y la huida, 10 en Ceres (casi sin realimentación).
+
+| canción | A | B |
+|---|---|---|
+| título | LFO; cola de las voces con eco; los leads (voces 0, 1) con peso 2; eco de la voz 0 en el PSG (12 cuadros, -10 dB) | igual, eco de las voces 0 y 1 (10 cuadros, -9 dB) |
+| intro | LFO; cola; el bajo (voz 0) doblado una octava arriba en el PSG (-9 dB) | LFO; cola; eco de los leads (voces 4-6) en el PSG (9 cuadros, -10 dB) |
+| vuelo y explosión-viaje | LFO; eco de los destellos (voces 4, 5) en el PSG (6 cuadros, -9 dB) | igual, 8 cuadros, -8 dB |
+| sala de Ceres | el ambiente doblado con `a_aire` (-26 dB, izquierda y derecha); LFO lento | igual con `b_brisa` |
+| explosión con Samus | solo la paleta | solo la paleta |
+| Ridley | LFO; el bajo (voces 0, 1) con peso 1,5; eco del lead (voz 6) en el PSG (5 cuadros, -10 dB) | igual, 8 cuadros, -9 dB |
+| huida | LFO; el bajo (voz 1) con peso 1,5; eco del lead en sierra (voz 3) en el PSG | igual, 8 cuadros |
+
+Qué se simplifica en los pasajes densos: en el título el acorde grave son 4 voces (2, 3, 5, 6) y los leads 2: no entran
+en 5 FM; la voz 6 del acorde se queda sin canal (como hoy: suena el 6 % de lo que suena en el SNES). En la huida las
+dos voces del ruido sostenido comparten el canal de ruido (la voz 0 casi no suena, como hoy).
+
+### Cómo se escucha y se mide (`tools/snd/estilos.py`)
+
+    EXPFL=-DMD_SND_ROCOLA make rom          después de `make snd [MM_SND_ESTILO=a|b]`
+    python3 tools/snd/estilos.py sm/sm.smc out/entrega/musica_prueba hoy=hoy.bin a=a.bin b=b.bin
+    python3 tools/snd/estilos.py sm/sm.smc --notas a
+
+La **rocola** (`EXPFL=-DMD_SND_ROCOLA`, `md_main.c`) es una ROM sin el juego que toca el conjunto y la pista que se
+escriben en `md_rocola` (`poke` de retrorun). `estilos.py` graba cada canción en la Genesis (Genesis Plus GX, RR_WAV) y en
+el SNES (el N-SPC del decomp con eco), las corta en el mismo tramo desde que empieza a sonar, las iguala de volumen y
+las guarda en MP3; `--notas` compara la altura de cada nota de cada voz del SNES con estilo contra la de hoy.
+
+### Lo medido (2026-12-25)
+
+Las notas (`estilos.py --notas`): cada nota de cada voz del SNES que suena en la Genesis tiene la misma altura con A,
+con B y hoy, en las 8 pistas (título 268, intro 794, vuelo 33, sala 2, Ridley 765, huida 623, explosión-viaje 184,
+explosión con Samus 88). Las notas fuera de altura (una nota grave que hoy va al PSG, que no baja de 109 Hz): hoy 249 en
+la intro y 103 en Ridley; con A y con B, 0.
+
+Contra el SNES (`medidas.txt`; croma = las 12 notas, 1 igual; "+0" = el mejor acuerdo sin correr las notas):
+
+| canción | croma hoy / A / B (cada 0,1 s) | en el tramo | envolvente hoy / A / B | agudos (SNES) hoy / A / B |
+|---|---|---|---|---|
+| título | 0,85 / 0,73 / 0,80 | 0,95 / 0,91 / 0,97, +0 | 0,81 / 0,81 / 0,80 | -30: -22 / -19 / -15 dB |
+| intro | 0,81 / 0,74 / 0,72 | 0,97 / 0,96 / 0,93, +0 | 0,94 / 0,94 / 0,95 | -32: -27 / -20 / -29 |
+| vuelo | 0,60 / 0,63 / 0,53 | 0,88 / 0,94 / 0,91, +0 | 0,71 / 0,63 / 0,60 | -22: -25 / -24 / -17 |
+| sala (ambiente) | sin notas: el croma no dice nada | | 0,82 / 0,73 / 0,52 | -50: -34 / -16 / -23 |
+| Ridley | 0,67 / 0,63 / 0,63 | 0,45 / 0,40 / 0,39 | 0,76 / 0,81 / 0,88 | -22: -22 / -11 / -18 |
+| huida | 0,75 / 0,66 / 0,72 | 0,73 / 0,63 / 0,70, +0 | 0,47 / 0,25 / 0,47 | -20: -25 / -21 / -22 |
+| explosión-viaje | 0,62 / 0,60 / 0,48 | 0,90 / 0,91 / 0,90, +0 | 0,96 / 0,90 / 0,88 | -30: -28 / -23 / -23 |
+| explosión con Samus | casi todo ruido | | 0,99 / 0,99 / 0,94 | -45: -37 / -23 / -30 |
+
+El croma baja un poco con los estilos porque los parches tienen armónicos de verdad (la FM de hoy es casi un seno por
+voz): las notas son las mismas (lo dice `--notas`); cambia el timbre. En Ridley el croma de todo el tramo es bajo en los
+tres (la batería y el ruido llenan el espectro). A es más brillante a propósito (Batman & Robin); en Ridley queda 11 dB
+más brillante que el SNES. La envolvente de la huida en A baja (0,25) porque el bajo con golpe marca cada nota; es
+lo que se busca en ese estilo, pero si a Edwin le parece demasiado se le sube el `ar` al modulador de `a_bajo_golpe`.
+
+Cuadros perdidos (cuadros de la consola que repiten el cuadro del motor en las grabaciones de `regress.sh`, ROM con
+`TEST=1`, contados por el cuadro del motor; la referencia aprobada contada igual):
+
+| | referencia | hoy | A | B |
+|---|---|---|---|---|
+| intro | 61 | 62 | 63 | 62 |
+| Ceres hasta 7000 / 7000-9900 / Zebes | 35 / 7 / 18 | 35 / 8 / 19 | 36 / 8 / 21 | 35 / 8 / 19 |
+| Zebes (escena zebes) | 37 / 7 / 18 | 37 / 8 / 19 | 38 / 8 / 21 | 37 / 8 / 19 |
+
+(Con esta cuenta la referencia da otros números que la tabla de 2026-11: aquellos se contaron con otra referencia.)
+La regresión de imagen con A y con B: intro 0 distintos; Ceres y Zebes 34-39 distintos en 5101-5357 y 9998-10074, lo
+normal (rc=1).
+
+Tamaño: las pistas de la prueba (con sus golpes PCM) ocupan con A 97 KB (hoy 54 KB) y con B 91 KB. El sonido sigue con su parte fija de
+502 KB; las páginas: hoy 5 (6, 14, 15, 16, 17), B 5 (las mismas), A 6 (6, 14-17 y la 26, con 213 KB: la ROM con A pasa
+de 12,6 a 13,25 MB). `.data` + 0x16a = 0x2FFCAA, debajo de 0x300000 (la música va en las páginas, no en la parte fija).
+
+Las ROM y audios de la prueba (no van a git): `out/entrega/musica_prueba/` (4 audios por canción, `LEEME.txt`,
+`medidas.txt`), `out/entrega/Megametroid_beta_097_dev_MUSICA_A.zip` y `_MUSICA_B.zip` (arrancan en la intro: el
+laboratorio en el cuadro 900, con sonido).
+
+### Para llevar el estilo elegido a las 37 canciones
+
+1. Asignar en `estilo_<x>.txt` las muestras de las otras canciones (`CONJ SRCN usa=parche`, o `tipo=bateria`); la
+   paleta ya está y cubre bajos, leads, metales, cuerdas, pads, coro, campanas, timbales y ambientes. `mksnd.py`
+   escribe en su registro las muestras que usa cada pista.
+2. Poner una línea por pista en `arreglos.txt` (`x CONJ PISTA estilo` basta para usar la paleta sin más reglas).
+3. Escucharlas con la rocola y `estilos.py` (sumar las canciones a `CANCIONES`) y medir las notas con `--notas`.
+4. Ver las páginas: A ya pide una página más solo con la prueba; con todo el juego quizá 2-3 más (hay libres).
+5. Cuando Edwin elija, que el estilo sea el de siempre (que `make snd` sin la variable lo use) y volver a aprobar.
+`make fur` (`mkfur.py`) todavía no conoce los estilos: hace los proyectos de Furnace con los instrumentos de hoy.
+
+### La percusión del estilo B, segunda vuelta (2026-12-25)
+
+Edwin eligió **el estilo B**. A queda en el repo como estaba, sin trabajarlo más. Su crítica de B: "a veces el
+redoblante suena muy fuerte y a veces suena fuera de lugar". En Ridley de Ceres el SNES no tiene redoblante: tiene un
+**hi-hat cerrado**, corto y suave, en corcheas (del segundo 0 al 19 y desde el 27).
+
+**Qué estaba mal.** La muestra 24 de Ridley es un hi-hat cerrado (77 ms, ataque de 7 ms, centroide de 9,5 kHz,
+tocada cada 8 cuadros), y B la tocaba como caja: la caja PCM sonaba solo en los golpes fuertes (`golpes=caja_b:-1.5`,
+6 de 190) y el ruido en todos. Por eso la caja aparecía "a veces sí, a veces no", siempre al nivel máximo (el PCM del
+XGM2 no tiene volumen). En el título, la muestra 28 no es un golpe: es un ruido sostenido de 2 s, sin ataque, en
+300-3000 Hz (un soplo que crece y se apaga), y B le ponía un tam-tam PCM encima, con un ruido que se cortaba antes
+(`decae`). En el resto, el umbral en dB y el nivel fijo del PCM hacían que los golpes no siguieran al volumen del SNES.
+
+**Cada muestra de percusión, una por una** (medida con `brr.py` a la altura en que la toca el SNES; las muestras solas
+se escriben en `work/snd/muestras/`):
+
+| canción | muestra | qué es en el SNES | medida | en B ahora |
+|---|---|---|---|---|
+| título $03 | 28 | ruido sostenido (soplo) | 2 s sin lazo, sube en 0,35 s, 300-3000 Hz; 31 golpes | ruido del PSG, velocidad 1, con la envolvente de la muestra |
+| intro $36 | 31 | timbal / tom grave con altura | 0,96 s, ataque 10 ms, casi todo < 300 Hz; 333 golpes cada 9 cuadros | FM `b_timbal` a la altura del SNES, con la envolvente de la muestra |
+| intro $36 | 34 | hi-hat cerrado | 57 ms, ataque 5 ms, 12,9 kHz; 16 golpes | ruido brillante del PSG (abajo) |
+| Ceres $2D | 8 | explosión grave (bombo) | 0,5 s, ataque 7 ms, < 150 Hz; 88 golpes cada 5 cuadros | PCM `bombo_b` en cada golpe, a su nivel, + FM `b_timbal` |
+| Ceres $2D | 25 | golpe grande (estruendo) | 2,3 s, ataque 70 ms, 100-1000 Hz; en 6 voces a la vez | PCM `golpe_b` (nuevo: estruendo de 1,8 s, nada agudo) a su nivel -4 dB (`pcm_db`) + ruido del PSG, velocidad 2 |
+| Ceres $2D | 24 | ambiente (el retumbo de la sala) | lazo, 20-40 Hz | FM `b_viento` (no es percusión) |
+| Ridley $24/5 | 24 | **hi-hat cerrado** (no una caja) | 77 ms, ataque 7 ms, 9,5 kHz; 190 golpes cada 8 cuadros, de -33 a -10 dB | ruido brillante del PSG (abajo) |
+| huida $24/7 | 30 | ambiente (ruido sostenido con lazo) | 0,84 s en lazo, 1,3 kHz | el ruido del PSG, como hoy (no es percusión) |
+
+Las demás muestras de estas canciones son instrumentos con altura (las 12 y 29 son ondas de 1-12 ms en lazo).
+
+**Las reglas nuevas** (`perc=` en `estilo_b.txt`; mksnd.py):
+- Cada golpe del SNES suena en el mismo cuadro y con un instrumento del mismo tipo. No se agrega ningún golpe: solo no
+  suenan los que en el SNES tienen volumen 0. Si dos voces tocan el mismo golpe en el mismo cuadro, suena uno.
+- Un tipo de golpe va siempre por el mismo camino. **No hay más umbral** (`golpes=` queda solo para A).
+- `pcm=muestra`: el PCM suena en **cada** golpe, al nivel del golpe del SNES. Como el XGM2 no tiene volumen para el
+  PCM, mksnd.py arma una copia de la muestra por cada nivel que se usa, cada 4 dB y hasta -24 dB (`pcm_level`). Las
+  copias son pocas: en Ceres los golpes van todos a 0 dB.
+- El ruido de la percusión sigue la envolvente de la grabación. Toma lo más fuerte de lo que suena en cada cuadro, así
+  el ataque no se pierde entre dos cuadros. Mientras suena la muestra, no baja de la atenuación 14: el PSG no baja de
+  -28 dB, y los hi-hats suaves se perdían, o se cortaban en un cuadro.
+- **El hi-hat**: el ruido de velocidad 0 se corre a reloj/32/16 = 7 kHz. Suena como un "shhh" oscuro: centroide de
+  1,6 kHz contra los 4 kHz del SNES. Con `ruido=3 ruido_n=5`, el registro se corre al ritmo del cuadrado 3 del PSG con
+  período 5 (22 kHz), y el brillo queda como el del SNES (centroide 3,8 kHz). Ese cuadrado queda para eso, en
+  silencio, en las pistas que lo usan (Ridley y la intro). Ninguna voz del SNES pierde canal: la cobertura de las
+  voces es la misma que con la velocidad 0. Se probó un hi-hat PCM: el XGM2 lo toca a 13,3 kHz, que no pasa de
+  6,6 kHz (más oscuro que el ruido brillante), y lo cortaría cada disparo de Samus.
+- **Si un efecto ocupa el canal PCM** (le gana siempre a la música), el golpe sigue en su capa: la FM `b_timbal` en la
+  explosión y el ruido grave en el golpe grande. El carácter no cambia: se pierde el cuerpo de ese golpe y el siguiente
+  vuelve al DAC.
+
+**Medido** (`estilos.py --percusion b`; la rocola con `MM_SND_SOLO=percusion`, y el SNES con la orden `solo` de
+spcrun.c, que deja sonar solo esas muestras). Nivel de la percusión contra la mezcla entera, y duración de cada golpe
+(ms desde su pico hasta 20 dB menos; mediana de los golpes con 100 ms libres después):
+
+| canción | percusión contra la mezcla, SNES / B | duración de cada golpe (ms), SNES / B |
+|---|---|---|
+| título | -16,5 / -17,1 dB | ruido sostenido 185 / 285 |
+| intro | -5,0 / -5,2 dB | hi-hat 50 / 50; timbal 130 / 130 |
+| vuelo a Ceres | -3,7 / -2,6 dB | golpe grande 370 / 415 |
+| Ridley | -25,2 / -24,8 dB | hi-hat 70 / 50 |
+| explosión y viaje | -1,6 / -2,3 dB | explosión 75 / 80; golpe grande 565 / 505 |
+| explosión con Samus | (solo hay golpes) | explosión 75 / 80 |
+
+En Ridley, el hi-hat de B suena del segundo 0,2 al 19,7 y del 27,1 en adelante, como el del SNES (la tabla
+`percusion_24_5_ceres_ridley.txt` tiene los 173 golpes de los primeros 30 s). Su brillo: el centroide da 3,8 kHz en B
+y 4,1 kHz en el SNES (antes 1,6 kHz). Es 20 ms más corto que el del SNES porque el PSG cambia el volumen una vez por
+cuadro. El ruido del título dura un poco más que en el SNES por el piso de -28 dB. La sala y la huida no tienen golpes.
+
+`estilos.py --coherencia b [tabla]` revisa sin grabar por qué camino va cada golpe del SNES. Con la tabla del 25/12
+(`git show 5bdbd36:tools/snd/estilo_b.txt`) encuentra el problema de Edwin: "Ridley, muestra 24: 190 golpes, ruido 184,
+PCM caja_b + ruido 6: fuera de lugar". Con la tabla de hoy da 0. Que el tipo sea el correcto (que el golpe del título
+no es un tam-tam) no lo puede ver: eso lo dice la clasificación `perc=` de arriba.
+
+Las notas siguen iguales al SNES (`--notas b`, las 8 pistas). La regresión de imagen con B: intro 0 distintos; Ceres y
+Zebes 33 distintos en 5297-5305 y 9998-10073 (lo normal, rc=1). Cuadros perdidos con B: intro 62; Ceres 37 / 8 / 21;
+Zebes 39 / 8 / 21 (hoy 62; 35 / 8 / 19; 37 / 8 / 19). Con B, el sonido usa 6 páginas (la 26 lleva 2D, 3F y 45), y la
+ROM pasa a 13,25 MB.
+
+Ideas tomadas del análisis de ChronoTriggerGenesis (licencia MIT; solo las ideas, no el código):
+- la de medir los golpes fuera de lugar y probar la medida contra la versión que tenía el problema (`--coherencia`).
+- No hicieron falta: el hi-hat híbrido (el PCM hasta 6 kHz y el ruido arriba), la envolvente del ruido sacada de lo
+  agudo de la muestra y el realce del PCM. El hi-hat de ruido brillante ya da el brillo, el nivel y la duración del
+  SNES, y los golpes PCM de B son graves.
+
+Los archivos: `out/entrega/musica_prueba/*_5_percusion_snes.mp3`, `*_6_percusion_b.mp3` y
+`*_7_percusion_snes_izq_b_der.mp3` (el SNES a la izquierda y B a la derecha, a la vez). Cada `percusion_<canción>.txt`
+lleva la tabla de los golpes (segundo, voz, muestra, qué es en el SNES, nivel, qué suena en B), y
+`percusion_medidas.txt` las medidas.
+
+## Timbres: el comparador de instrumentos y su ajuste (2026-12-29, rama `tas-partida-completa`)
+
+Edwin escuchó el estilo B y dijo que "los sonidos de algunos instrumentos van distintos al SNES" y que "el sonido de
+la nave en las escenas modo 7 está muy alto". Para eso está `tools/snd/timbres.py`. Compara cada instrumento del SNES
+(cada muestra BRR, `CONJ SRCN`) con lo que toca la Genesis, lo mide y busca un parche FM que se le parezca más. También
+mide y arregla el nivel de cada instrumento dentro de su canción.
+
+### Qué se instaló y qué se armó
+
+- `pip install scipy cma`: scipy 1.18 (filtros, remuestreo) y cma 4.6 (CMA-ES, la búsqueda).
+- `tools/snd/genrender/` (`genrender.c` y un `shared.h` mínimo): una biblioteca para ctypes con el YM2612 (MAME, en
+  modo DISCRETE como retrorun; o Nuked), el PSG, el DAC y `blip_buf` de `third_party/gpgx`. Toca un VGM de mksnd.py
+  igual que Genesis Plus GX en retrorun: preamp 100 / 150, 44 100 Hz y la batería PCM al DAC. Contra la rocola en
+  retrorun, el RMS da dentro de 0,4 dB, las bandas dentro de 0,7 dB y la envolvente con correlación 0,98-0,99
+  (2D/5, 2D/7). Va a más de 100 veces el tiempo real. Se compila sola en `work/snd/timbres/genrender.so`.
+  Arreglo: `blip_read_samples` con 0 muestras lee una de más (sin BLIP_ASSERT), así que no se llama con 0.
+- `spcrun.c`: la orden `voces MÁSCARA` (desde ese cuadro solo suenan esas voces). Sirve para grabar una nota sola
+  del SNES con su ADSR/GAIN, su altura, su vibrato, su paneo y, si se quiere, su eco.
+- `mksnd.py`: `MM_SND_VARIANTE=fiel|media|sega|eleccion` (`tools/snd/variantes_b.txt` y `eleccion_b.txt`) y la clave
+  `nivelN=dB` (el nivel de un instrumento solo en la pista N, también el `pcm_db` de un golpe PCM). Sin la variable,
+  la salida es la de siempre.
+- `estilos.py --notas` y `--coherencia` también leen `MM_SND_VARIANTE`.
+
+### Qué mide (`--medir`)
+
+Por cada instrumento de cada canción elige 6 notas que el SNES toca de verdad: la más grave, la más aguda, la del
+medio, la más larga, la más corta, la más fuerte y una suave. No toma las de un fundido (menos del 12 % de la más
+fuerte). Graba cada nota sola en el SNES, seca y con eco, y en la Genesis con lo que escribe `convert_track`, con el
+LFO y la cola del estilo. Después mide:
+
+- **volumen**: RMS, pico y sonoridad K (BS.1770). Se compara contra el desfase de la mezcla de esa canción, porque
+  lo que importa es cuánto suena el instrumento dentro de su canción;
+- **envolvente**: ataque (-20 a -3 dB), caída a -6 dB, sostén, suelta, duración (-30 dB) y la cola contra el SNES
+  con su eco;
+- **afinación**: YIN, en cents. Una octava corrida da 1200;
+- **timbre**: 40 bandas mel, MFCC, brillo (centroide), armónicas y la distancia de las bandas en el tiempo. Lleva un
+  piso de -30 dB, porque el ruido del DAC de 9 bits del YM2612 (-35 a -45 dB) inflaba el brillo;
+- **vibrato y trémolo**: la parte de 3-9 Hz de la altura y del volumen.
+
+Cada diferencia se cuenta en unidades de "se nota claro" y se eleva al cuadrado, con tope 9 por término. La nota es
+`100·exp(-c·ln2/6)`, de 0 a 100. La tabla va de peor a mejor. La percusión (`tipo=bateria`, ya aprobada) no entra en
+la tabla.
+
+### El ajuste (`--ajustar`)
+
+CMA-ES sobre 39 números: realimentación y, por operador, MUL, DT, TL, KS, AR, D1R, SL, D2R y RR, más FMS/AMS.
+Empieza desde el parche B. Se prueban el algoritmo del B y los que tienen un portador más o uno menos. Se buscan 600
+parches por instrumento, con 4 procesos, y cada instrumento queda guardado en `work/snd/timbres/ajuste/*.pkl` (se
+retoma desde ahí). El carácter Sega se cuida con la distancia de timbre contra el sonido B, con un peso λ:
+
+- **fiel** (λ 0,1): lo más parecido al SNES;
+- **media** (λ 0,45);
+- **sega** (λ 0,8): el timbre B. Los moduladores, el algoritmo y la realimentación casi no se mueven; la envolvente
+  de los portadores sí, porque es la de la nota y no el carácter.
+
+Ninguna variante puede quedar peor que el parche B con su misma medida. La afinación se corrige con la mediana de los
+cents, en octavas y `f0`. Cada nota queda tan fuerte como con el parche B. Como la búsqueda es al azar, `--unir` junta
+dos corridas y se queda con la mejor de cada variante, y fiel nunca queda debajo de media. `--elegir` escribe
+`eleccion_b.txt`: la variante de nota más alta, pero si una con más carácter Sega queda a menos de 5 puntos, esa; y la
+B si ninguna le gana por 5. `--revisar-croma` mira la canción entera: si con otra variante la armonía (croma cada
+0,1 s, `sndcmp.chroma`) se parece más al SNES, cambia la elección. Así volvieron a B el órgano del título (03 24: su
+variante aditiva tenía la 3ª y la 5ª armónicas fuertes y ensuciaba los acordes; croma 0,69 contra 0,88) y las cuerdas
+de Ridley (24 28; 0,67 contra 0,70).
+
+### La mezcla (`--mezcla`, `--equilibrar`)
+
+Mide cuánto suena cada muestra dentro de su canción: la sonoridad K de esa muestra sola (orden `solo` de spcrun; en la
+Genesis, las otras voces calladas en los estados) contra la canción entera. En el SNES va con eco; en la Genesis, con
+los arreglos, la cola y la batería PCM. `--equilibrar` pone `nivelN=` en cada instrumento para que suene como en el
+SNES, y lleva todas las canciones al mismo desfase contra el SNES (-3,9 dB, la mediana de B). Así las canciones
+quedan entre sí como en el SNES. La percusión aprobada solo se toca si se aleja más de 3 dB.
+
+### Lo medido (2026-12-30, las 8 canciones de la prueba)
+
+Nota de parecido de cada instrumento (0-100), del peor al mejor según el B de hoy. En la columna "elegida" va la
+variante de `eleccion_b.txt`.
+
+| canción | instrumento | B | fiel | media | sega | elegida |
+|---|---|---|---|---|---|---|
+| título | 03 29 b_coro | 2 | 39 | 35 | 25 | 33 (media) |
+| título | 03 30 b_celesta | 3 | 19 | 18 | 11 | 18 (media) |
+| prólogo | 36 11 b_pad | 4 | 20 | 14 | 6 | 25 (fiel) |
+| prólogo | 36 24 b_pizz | 6 | 48 | 44 | 45 | 50 (media) |
+| vuelo | 2D 12 b_celesta | 6 | 49 | 49 | 26 | 49 (media) |
+| huida / Ridley | 24 28 b_cuerdas | 9-10 | 49-51 | 42-51 | 11-38 | 8-9 (B, por el croma) |
+| explosión y viaje | 2D 11 b_pad | 9 | 42 | 31 | 9 | 42 (fiel) |
+| huida / Ridley | 24 26 b_trompas | 11-16 | 53-65 | 53-65 | 46-66 | 44-65 (sega) |
+| prólogo | 36 27 b_cuerdas | 12 | 50 | 49 | 10 | 54 (media) |
+| título | 03 31 b_coro | 14 | 32 | 26 | 14 | 32 (fiel) |
+| prólogo | 36 25 b_catedral | 15 | 47 | 47 | 22 | 47 (media) |
+| huida / Ridley | 24 27 b_trompas | 15-18 | 80-83 | 80-83 | 65-66 | 80-83 (media) |
+| sala | 2D 24 b_viento | 22 | 50 | 50 | 50 | 50 (sega) |
+| huida / Ridley | 24 25 b_bajo | 28-29 | 29-30 | 29-30 | 28-29 | 29-30 (B) |
+| título | 03 26 b_flauta | 37 | 63 | 63 | 49 | 62 (media) |
+| huida / Ridley | 24 29 b_trompeta | 38-47 | 54-69 | 54-69 | 38-47 | 54-69 (media) |
+| título | 03 25 b_flauta | 41 | 77 | 77 | 65 | 77 (media) |
+| título | 03 24 b_catedral | 42 | 69 | 69 | 72 | 42 (B, por el croma) |
+| prólogo | 36 36 b_flauta | 49 | 72 | 72 | 75 | 75 (sega) |
+
+Medianas: B 14,8; fiel 50,0; media 48,8; sega 33,5; elegida 47,9. Lo que más cambió, en la elegida contra B:
+
+- **coros del título** (03 29, 03 31): el brillo pasa de +0,7 octavas a +0,04/+0,3, la envolvente de 23 a 5 dB
+  y la duración de +1,8 a +0,1 octavas.
+- **celestas** (03 30, 2D 12): el brillo pasa de +1,06/+0,88 octavas a +0,21/+0,25, la envolvente de 14-17 a 7-9 dB
+  y la duración de -1,0/+0,9 a -0,3/+0,04 octavas.
+- **cuerdas del prólogo y pizz** (36 27, 36 24): la envolvente pasa de 27/20 a 6/5 dB y la duración de +1,9/+1,6 a
+  +0,3/-0,1 octavas. Era la cola del RR 7 del parche.
+- **trompas** (24 26): la afinación pasa de -9/-10 cents a +1/+2 (`f0`).
+- **viento de la sala** (2D 24): la afinación pasa de -40 a -29 cents y el brillo de -0,95 a -0,69 octavas.
+
+La columna `son` de las tablas es la nota sola, sin `nivelN`. Lo que se oye en la mezcla está en `mezcla_*.txt`.
+
+**La mezcla**, con la elegida y sus niveles (`timbres.py --mezcla --variante eleccion`):
+
+| canción | contra el SNES, B → elegida | instrumento más corrido dentro de la mezcla, B → elegida |
+|---|---|---|
+| título | -7,6 → -3,6 dB | coros +10,5/+10,0 → -0,2/0 dB; celesta +7,9 → +1,3 dB |
+| prólogo | -3,8 → -3,9 dB | b_pad -4,7 → +0,3 dB; hi-hat -5,8 → -0,3 dB |
+| vuelo a Ceres | -1,4 → -3,7 dB | **la nave (2D 25, estruendo): +2,5 → +0,9 dB**; b_pad -4,2 → -0,9 dB |
+| sala | -3,4 → -4,0 dB | (una sola muestra) |
+| Ridley | -7,1 → -4,0 dB | trompas -2,6 → +0,2 dB |
+| huida | -6,0 → -4,0 dB | ambiente (30) -10,4 → -0,4 dB; trompas y cuerdas -3 → -0,5 dB |
+| explosión y viaje | -3,1 → -3,9 dB | **la nave (2D 25): +7,2 → +0,5 dB**; b_pad -3,9 → +0,3 dB |
+| explosión con Samus | -4,0 → -4,0 dB | (solo la explosión) |
+
+**La nave del modo 7.** Es el golpe grande de Ceres (muestra 2D 25), que en B va como PCM `golpe_b` más ruido. No
+hay efectos de sonido en esas escenas (`sm_8b.c` no pide ninguno): la nave es parte de la música 2D/5 y 2D/7. Estaba
+alta por dos razones:
+
+- dentro de la mezcla sonaba +2,5 dB (vuelo) y +7,2 dB (explosión) más fuerte que en el SNES;
+- la canción del vuelo era 2,3-6 dB más fuerte, contra el SNES, que las demás.
+
+Con la elegida baja 4,5 y 7 dB (`nivel5=-4,5 nivel7=-7` sobre el `pcm_db`, es decir, en las copias del PCM cada
+4 dB). La canción del vuelo queda como las otras. Dentro de la mezcla, el resto de la percusión de B sigue igual:
+solo sube o baja con su canción. Se corrigieron solo los golpes que se alejaban más de 3 dB: la nave y el hi-hat del
+prólogo, que estaba 5,8 dB por debajo y quedaba tapado.
+
+**Las 8 canciones en la rocola** (`estilos.py`; croma por cuadro, envolvente y volumen contra el SNES, B → B2):
+
+| canción | croma | envolvente | volumen |
+|---|---|---|---|
+| título | 0,86 → 0,87 | 0,80 → 0,90 | -10,1 → -4,4 dB |
+| prólogo | 0,72 → 0,78 | 0,95 → 0,96 | -2,8 → -2,9 dB |
+| vuelo | 0,55 → 0,59 | 0,74 → 0,85 | -2,3 → -3,6 dB |
+| sala | -0,24 → -0,06 | 0,52 → 0,41 | -5,3 → -4,8 dB |
+| Ridley | 0,63 → 0,64 | 0,89 → 0,90 | -7,6 → -3,9 dB |
+| huida | 0,72 → 0,72 | 0,47 → 0,54 | -6,9 → -4,3 dB |
+| explosión y viaje | 0,51 → 0,61 | 0,88 → 0,98 | -4,5 → -4,3 dB |
+| explosión con Samus | 0,24 → 0,24 | 0,94 → 0,94 | -6,3 → -6,3 dB |
+
+Hay que tener en cuenta dos cosas:
+
+- La sala es un retumbo de 20-40 Hz, sin notas: su croma no dice nada.
+- La explosión con Samus es solo percusión: queda igual.
+
+`estilos.py --notas b` con la elegida da las mismas notas que el SNES en las 8 pistas. En Ridley y la huida 125 y 48
+notas quedan a menos de medio semitono: es la afinación corregida de las trompas. `--coherencia b` da 0 golpes fuera
+de lugar. La ROM B2 usa 6 páginas, como B, y `.data` + 0x16e = 0x2FFAAE (debajo de 0x300000).
+
+### Cómo se usa
+
+```
+python3 tools/snd/timbres.py sm/sm.smc --medir --audio carpeta [--variante b|fiel|media|sega|eleccion]
+python3 tools/snd/timbres.py sm/sm.smc --ajustar --procesos 4        # (unos 70 min las 8 canciones; se retoma)
+python3 tools/snd/timbres.py sm/sm.smc --revisar-croma
+python3 tools/snd/timbres.py sm/sm.smc --equilibrar --variante eleccion --umbral-perc 3
+python3 tools/snd/timbres.py sm/sm.smc --entrega out/entrega/instrumentos
+make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion                   # la ROM con lo elegido (B2)
+```
+
+`--canciones todas` toma las 37 canciones (las que tengan estilo en `arreglos.txt`; sin estilo, compara los
+instrumentos de hoy). Para otra canción alcanza con asignarle instrumentos en `estilo_b.txt` y correr lo mismo.
+
+### Lo que queda (actualizado el 2026-12-30, después de B3)
+
+- Las cuerdas, el bajo de Ridley y el croma en el ajuste: hechos en B3 (abajo).
+- **La nota del prólogo que sigue sonando suave.** En la rocola, la pista 0 (lo que pide la intro al terminar el
+  prólogo, `QueueMusic_Delayed8(0)`) calla todo en menos de 0,25 s: no se repite así. Hay que grabarlo en el juego.
+- `make fur` todavía no conoce las variantes.
+
+Los archivos (no van a git):
+
+- `out/entrega/instrumentos/`: el índice `LEEME.txt`, `tabla_*.txt`, `mezcla_*.txt` y los audios de cada instrumento
+  y variante, `*_1_snes_luego_genesis.mp3` y `*_2_snes_izq_genesis_der.mp3`;
+- `out/entrega/musica_prueba_b2/`: las 8 canciones en SNES, B y B2;
+- `out/entrega/Megametroid_beta_097_dev_INSTRUMENTOS.zip`: las dos carpetas anteriores;
+- `out/entrega/Megametroid_beta_097_dev_MUSICA_B2.zip`: la ROM. Arranca en la intro: el laboratorio en el cuadro
+  900, con sonido.
+
+### B3: la armonía dentro del ajuste y los instrumentos flojos (2026-12-30)
+
+Edwin escuchó B2 y le gustó mucho más que B. Faltaban tres instrumentos: las cuerdas de Ridley y de la huida, el
+bajo de Ridley y el órgano del título. Además, la búsqueda solo veía el croma al final (`--revisar-croma`): podía
+elegir un sonido que suena bien solo pero ensucia los acordes. B3 es la variante `eleccion` de hoy; el estilo B por
+defecto y B2 (git 8e626d5) no cambian.
+
+**Qué cambió en `timbres.py`:**
+
+- **El croma de cada nota** (`croma_espectro`, `PESOS["croma_nota"]`): las 12 notas de 80 a 4000 Hz (como
+  `sndcmp.chroma`), del espectro de alta resolución de la nota sola, contra el del SNES (variación total; unidad
+  0,15). Cuenta como defecto: el peso del carácter Sega (λ) no lo rebaja. La 3ª armónica es la quinta y la 5ª la
+  tercera: un timbre con esas armónicas más fuertes que el SNES las suma al acorde.
+- **La armonía de la canción entera** (`Armonia`): el croma cada 0,1 s de la canción de la Genesis, con el resto de
+  los instrumentos como en la elección de hoy y sus niveles, contra el del SNES, en los tramos en que suena el
+  instrumento. El resto se toca una vez; en cada prueba se toca solo ese instrumento (sus voces, con los arreglos),
+  con la sonoridad que tiene con el parche de hoy, y se suma. Da lo mismo que la canción entera (título 0,873 contra
+  0,880, huida 0,756 contra 0,756) y tarda 0,4-1 s por prueba. Entra en el costo como (1 - r)/0,15 al cuadrado, con
+  tope 16 (`PESO_ARMONIA`); no cuenta si con el parche de hoy r < 0,3 (la sala de Ceres, sin notas).
+- **La envolvente de la canción entera** (log RMS cada 0,1 s, como `estilos.py`; `PESO_ENV_CANCION`): solo cuenta
+  lo que baja contra el parche B aprobado, en unidades de 0,05. Se agregó porque el primer bajo de B3 dejaba la
+  envolvente de la huida en 0,34 (B2 0,53).
+- `--ajustar --croma`: variantes nuevas, con otros nombres para no tocar las de B2 (`fiel_croma`, `media_croma`,
+  `sega_croma`) y **`b_env`**: el parche B tal cual (algoritmo, realimentación, MUL, DT, KS y la envolvente de los
+  moduladores: el carácter) con otra envolvente de los portadores (AR D1R SL D2R RR) y otro brillo (el TL de los
+  moduladores). Parte del B y de él con la envolvente de los portadores de fiel, media y sega de B2. Un trabajo por
+  instrumento y variante; cada uno se guarda en `work/snd/timbres/ajuste_croma/CONJ_SRCN_variante.pkl` apenas
+  termina (si se corta, el mismo comando sigue desde ahí).
+- `tools/snd/semillas_b.txt`: parches pensados a mano (FM nuestros) desde donde también busca, para cuando el B
+  está lejos: el bajo (un modulador MUL 6 da las impares de arriba que tiene el SNES) y las cuerdas.
+- `--comparar-croma`: cada instrumento con cada variante, con la armonía en la nota, y las propuestas.
+- `--escuchar`: SNES / antes / después nota por nota, SNES a la izquierda y después a la derecha, y las medidas.
+- `--equilibrar --solo CONJ:SRCN` (solo el nivel de esos) y `--nivel-cancion` (la canción entera al objetivo).
+- Cada proceso usa su carpeta de spcrun: antes, dos `timbres.py` a la vez se pisaban las grabaciones del SNES.
+
+**Lo que se eligió** (`eleccion_b.txt`): `b_env` en los tres. Antes → después (B2 → B3; nota con la armonía, 0-100;
+crC el croma de la canción en los tramos del instrumento; envC la envolvente de la canción):
+
+| instrumento | nota | envolvente | duración | brillo | espectro | croma nota | crC | envC |
+|---|---|---|---|---|---|---|---|---|
+| órgano del título (03 24) | 35 → 72 | 12,2 → 3,5 dB | +0,44 → +0,03 oct | +0,05 → +0,12 | 4,0 → 3,2 dB | 0,17 → 0,09 | 0,872 → 0,870 | 0,57 → 0,71 |
+| bajo de Ridley (24 25, 24/5) | 10 → 18 | 5,5 → 5,4 dB | +0,12 → +0,13 | -0,58 → +0,41 | 9,3 → 5,3 dB | 0,29 → 0,27 | 0,644 → 0,648 | 0,77 → 0,77 |
+| bajo de la huida (24 25, 24/7) | 15 → 27 | 5,8 → 6,1 dB | +0,17 → +0,18 | -0,59 → +0,41 | 9,6 → 5,4 dB | 0,29 → 0,26 | 0,765 → 0,759 | 0,52 → 0,53 |
+| cuerdas de Ridley (24 28, 24/5) | 5 → 27 | 22,6 → 7,7 dB | +1,34 → -0,45 | +0,53 → +0,09 | 4,9 → 3,1 dB | 0,09 → 0,04 | 0,666 → 0,666 | 0,80 → 0,76 |
+| cuerdas de la huida (24 28, 24/7) | 7 → 55 | 30,7 → 6,3 dB | +2,23 → +0,20 | +0,42 → +0,09 | 4,7 → 2,9 dB | 0,11 → 0,05 | 0,787 → 0,789 | 0,51 → 0,51 |
+
+- **El órgano** queda con los cuatro tubos del B; cambia cómo entra y cómo se apaga cada uno. La armonía del título
+  no baja (las variantes de B2 la llevaban de 0,88 a 0,69-0,72).
+- **Las cuerdas** pierden la cola de 1 s (RR 5 → 8-14) y tienen menos modulación (S1 TL 30 → 42): en el cuerpo de
+  la nota el B era +0,5 octavas más brillante que el SNES. En Ridley quedan algo cortas (-0,45 octavas contra el
+  SNES con su eco).
+- **El bajo**: el modulador del segundo portador modula más (S3 TL 40 → 16: la 2ª y las armónicas de arriba del
+  SNES) y otra envolvente. La búsqueda daba S1 TL 27 (`b_env_brillante`, nota 26-33, croma 0,68/0,77), pero la
+  envolvente de la huida bajaba a 0,45; con S1 en TL 33 (a mano) queda en 0,53 y la nota en 18-27.
+- Los niveles de Ridley, la huida y el título, otra vez como en el SNES (`--equilibrar --umbral-perc 3`): cada
+  instrumento dentro de ±0,5 dB (la celesta del título +1,8) y las tres canciones a -3,9/-4,1 dB.
+
+**Las 8 canciones en la rocola** (`estilos.py`, B2 → B3): título croma 0,87 → 0,88, envolvente 0,90 → 0,91;
+Ridley croma 0,64 → 0,62 (en el tramo 0,33 → 0,36), envolvente 0,90 → 0,89; huida croma 0,72 → 0,72 (tramo 0,65 →
+0,66), envolvente 0,54 → 0,53. Las otras cinco, iguales. El volumen RMS de Ridley y la huida baja 0,4-0,6 dB (la
+sonoridad K, la que se iguala, queda como el SNES: el bajo nuevo tiene más agudos). `--notas b` con la elección: las
+mismas notas que B2; `--coherencia b`: 0 golpes fuera de lugar. La ROM B3 usa 6 páginas y `.data` + 0x16e =
+0x2FFAAE.
+
+**Para elegir** (`variantes_b.txt` tiene `b_env` de los 19 instrumentos; `--comparar-croma` con B3,
+`out/entrega/instrumentos_b3/comparar_croma_B3.txt`). Le ganan a la elegida por 5 puntos o más sin bajar el croma:
+
+- 36 25, órgano del prólogo: media → `b_env`, nota 22 → 29, croma 0,84 → 0,92 (la más clara);
+- 03 31, coro del título: fiel → `b_env`, nota 28 → 34, croma 0,89 → 0,92;
+- 24 26, trompas: sega → `b_env`, nota 29 → 36, croma igual.
+
+No se cambiaron: están en `out/entrega/instrumentos_b3/propuestas/` para oírlas. Para probar una, se cambia su línea
+en `eleccion_b.txt` (por ejemplo `0x36 25 b_env`) y se corre `--equilibrar --variante eleccion --umbral-perc 3` en
+su canción. Las demás variantes de B2 no mejoran con el croma (03 29 fiel queda 3 puntos arriba y baja el croma).
+
+```
+python3 tools/snd/timbres.py sm/sm.smc --ajustar --croma --solo 03:24,24:25,24:28 --canciones 03/5,24/5,24/7 --procesos 4
+python3 tools/snd/timbres.py sm/sm.smc --comparar-croma --variantes b,eleccion,fiel,media,sega,b_env
+python3 tools/snd/timbres.py sm/sm.smc --escuchar carpeta --solo 03:24,24:25,24:28 --canciones 03/5,24/5,24/7 \
+    --antes b --despues eleccion --nombres B2,B3
+python3 tools/snd/timbres.py sm/sm.smc --equilibrar --variante eleccion --umbral-perc 3 --canciones 03/5,24/5,24/7
+make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion                   # la ROM B3
+```
+
+Los archivos (no van a git): `out/entrega/instrumentos_b3/` (los tres instrumentos: SNES, B2 y B3 seguidos; SNES a
+la izquierda y B3 a la derecha; `medidas_instrumentos.txt`; las propuestas), `out/entrega/musica_prueba_b3/` (las 8
+canciones en SNES, B2 y B3), `Megametroid_beta_097_dev_INSTRUMENTOS_B3.zip` y `Megametroid_beta_097_dev_MUSICA_B3.zip`
+(la ROM; arranca hasta la intro: el laboratorio en el cuadro 900, con sonido).
+
+### El plato del título (2026-12-30)
+
+Edwin, escuchando la canción del título ($03/5): "en el SNES, a los 8 y pico segundos suena un plato grande, se repite
+a los 17 y pico y así por toda la canción; en la Genesis ese sonido se cambió por solo ruido, y con algo más de
+volumen". Es la muestra 28, que la segunda vuelta de la percusión había tomado por un "ruido sostenido" (arriba). Ahora
+`perc=plato_suspendido`.
+
+**Qué es.** La muestra 28 del conjunto $03 (la 27 apunta a los mismos datos, $CE9C): 7776 muestras, 0,24 s a 32 kHz,
+sin lazo. Es un plato (un crash) grabado brillante, con el centroide en 9 kHz. El SNES lo toca 3 octavas más grave
+(alturas $1EE y $2ED del DSP, 0,121 y 0,183), con el ADSR al máximo y sin eco (EON apagado). Así suena como un **plato
+suspendido grande tocado con maza**:
+- no tiene golpe de palillo: entra en 10-20 ms, crece hasta los 0,3 s y se sostiene hasta 1 s;
+- después se apaga (-20 dB a los 1,7 s) y el DSP lo corta al final de la muestra: a los 2,0 s el grave y a los 1,33 s
+  el agudo;
+- todo cae entre 0,5 y 2,5 kHz (el grave tiene el cuerpo en 630-1270 Hz y el agudo en 1-2 kHz); arriba de 2,5 kHz
+  no hay nada;
+- muchos parciales inarmónicos juntos: un lavado metálico, ni ride (no tiene "ping"), ni gong (no tiene altura).
+
+**Dónde suena** (segundos desde que empieza la canción):
+- 8,43 y 17,37: la voz 3, agudo, -5,3 dB;
+- 24,62: tres voces a la vez, a -33 dB (casi no se oyen);
+- desde 25,20 (el lazo) cada 4,09 s: la voz 4, grave, a 0 dB;
+- en 25,20, 57,93 y 90,65 (el empiece de cada vuelta) se suma la voz 6, aguda;
+- la canción vuelve al 25,20 cada 81,8 s.
+
+Lo usa también el menú de partidas ($03/6, 29 golpes), que no tiene estilo: no se tocó. Ningún otro conjunto tiene
+esa muestra.
+
+**Las variantes** (`variantes_b.txt`, líneas `0x03 28`; se elige con `eleccion_b.txt`). Ninguna pide un canal nuevo:
+- **a, `plato_fm`**: plato FM metálico, `@b_plato` en `estilo_b.txt`: algoritmo 4, realimentación 7, MUL 11/12/8/11
+  con desafinado, sobre una altura de 5 Hz (f0=38.98). Las bandas laterales quedan tan juntas que suenan como el
+  lavado del plato. Se buscó con CMA-ES contra los golpes del SNES.
+- **b, `plato_mixto`**: el roce en PCM (`plato_roce`, 0,4 s de ruido con la forma del plato) y el cuerpo FM
+  `@b_plato_cuerpo`: algoritmo 5, más metálico, con anillo.
+- **c, `plato_snes`**: la muestra del SNES en el canal PCM 1 de la música (el de la percusión B, libre en el título),
+  a la altura de cada golpe. Se saca de tu ROM al compilar y va a `res/gen`: nunca a git.
+- **d, `plato_pcm`**: un plato nuestro, `plato_b` en `bateria.py`: ruido con la forma de un plato grande y 36 parciales
+  inarmónicos que baten despacio, con la envolvente de arriba. Va por el canal PCM 1, a la altura de cada golpe.
+
+**Qué cambió en las herramientas.**
+- `mksnd.py`, `pcm=snes` y `pcm=NOMBRE pcm_altura=P` (`pcm_alto_plan`):
+  - la copia de cada golpe va a su altura, a su nivel (cada 4 dB contra el más fuerte) y dura lo que la nota del SNES;
+  - si dos voces tocan el plato en el mismo cuadro, se mezclan en una copia (el canal PCM de la música toca una
+    muestra a la vez);
+  - la ganancia (`pcm_db`, exacta) va sobre el pico `pcm_pico`;
+  - `pcm_min`: los golpes de -33 dB del 24,62 quedarían debajo del piso de 8 bits (pico de 1 sobre 127), así que no
+    suenan y `--coherencia` los cuenta aparte.
+- `mksnd.py`, `peso=` por instrumento: para quedarse con un canal FM.
+- `mksnd.py`, `convert_track(oir=)`: para medir, solo suenan esas muestras, pero los canales se reparten como con
+  todas.
+- `tools/snd/plato.py`: el plato solo y la canción con cada variante contra el SNES (las medidas de `timbres.py`) y la
+  entrega.
+- Sin las claves nuevas, la salida es la de antes: B y B3 dan los mismos VGM de las 8 pistas, byte a byte, y el sonido
+  por defecto las mismas páginas y la misma ROM.
+
+**Lo medido** (`plato.py --medir`, salida en `medidas.txt` de la entrega). Las columnas:
+- **mezcla**: la sonoridad K del plato solo contra la canción entera; el SNES da -12,7 dB;
+- **nota**: de 0 a 100, la de `timbres.py`, con la sonoridad dentro de la mezcla;
+- **envolvente**: la de cada golpe (diferencia media);
+- **brillo**: el centroide; el SNES da 1106 Hz;
+- **espectro**: las bandas mel;
+- **canal**: la parte del tiempo en que el plato tiene canal;
+- **croma**: la armonía de la canción entera contra el SNES.
+
+| variante | mezcla | nota | envolvente | brillo | espectro | canal | croma | lo que cuesta |
+|---|---|---|---|---|---|---|---|---|
+| B3 (ruido del PSG) | -12,5 dB | 20 | 6,1 dB | 1264 Hz (+0,21 oct) | 12,3 dB | 96 % | 0,878 | - |
+| a, plato FM | -12,3 dB | 65 | 4,4 dB | 1138 Hz (+0,04) | 3,7 dB | 100 % | 0,860 | la voz 5 del acorde (el órgano) calla 4900 de 4933 cuadros |
+| b, mixto | -12,9 dB | 52 | 4,1 dB | 1142 Hz (+0,04) | 4,7 dB | 100 % | 0,861 | igual que a; 14 KB de PCM |
+| c, la muestra del SNES | -12,7 dB | 59 | 4,0 dB | 1389 Hz (+0,33) | 4,7 dB | 100 % | 0,871 | 71 KB de PCM |
+| **d, plato nuestro (la elegida)** | -12,9 dB | 64 | 3,6 dB | 1192 Hz (+0,11) | 4,6 dB | 100 % | 0,876 | 71 KB de PCM |
+
+- **El ruido de B3** sonaba más fuerte de lo que mide: queda a la misma sonoridad K, pero es siseo de banda ancha, sin el
+  cuerpo de 0,5-2,5 kHz (espectro a 12,3 dB), y el piso de -28 dB del PSG lo deja sonar más.
+- **Las FM**: los 5 canales FM del título van llenos. Sin `peso`, el plato FM suena solo el 41 % (a) o el 49 % (b) del
+  tiempo y se corta; con `peso=10` suena entero, pero se lleva el canal de la voz 5 del acorde.
+- **c y d** van por el canal PCM 1, que en el título está libre: no le quitan nada a nadie. Si un efecto lo pisa, ese
+  golpe se pierde.
+- **Por qué c y d son algo más brillantes**: el PCM del XGM2 va a 13,3 kHz y 8 bits, y sus imágenes (11-13 kHz,
+  -19 dB) les suben el brillo. c, además, está a 5-6 bits, porque el DAC a pleno es 15 dB más fuerte de lo que pide
+  el plato.
+- **Lo que se probó y no ayudó**: a 6650 Hz la nota de c baja de 59 a 33 (imágenes a 4,6-6,6 kHz); el ruido del
+  redondeo pasado a lo grave (`pcm_forma`) no cambia nada.
+- **Se eligió d**: es la de mejor nota sin quitarle canales a nadie, la que deja la armonía más cerca del SNES (0,876;
+  B3 0,878) y la del brillo más parecido. Es un sonido nuestro, sin datos del SNES.
+- **En la rocola** (el XGM2 de verdad), el título con d da lo mismo que `genrender`: la sonoridad igual (0,0 dB) y
+  cada banda dentro de 0,5 dB.
+
+**Comprobado** con la elección (d):
+- `--notas b`: las mismas notas que B3;
+- `--coherencia b`: 0 golpes fuera de lugar (el plato: 28 golpes por el PCM, y 3 debajo de `pcm_min`);
+- el título pasa de 11,5 a 81 KB y la página 26, de 251 a 320 KB: las páginas siguen siendo 6;
+- `.data` + 0x16e = 0x2FFAAE; la ROM B3 pasa de 13,89 a 14,02 MB;
+- compilan la ROM B3 y la de la rocola; la ROM arranca hasta la intro (en el cuadro 900 se ve el laboratorio);
+- `res/gen` quedó con el sonido por defecto (`make snd`), con las mismas páginas que antes;
+- la regresión de imagen: intro 0 distintos, Ceres y Zebes 40 (lo normal, rc=1).
+
+```
+python3 tools/snd/plato.py sm/sm.smc --medir [--variantes b,plato_fm,plato_mixto,plato_snes,plato_pcm]
+python3 tools/snd/plato.py sm/sm.smc --entrega out/entrega/plato
+make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion     # la ROM B3 con el plato elegido (0x03 28 en eleccion_b.txt)
+```
+
+Los archivos (no van a git):
+- `out/entrega/plato/`: la canción del título y el plato solo, en el SNES y con B3 y cada variante, y cada uno con el
+  SNES a la izquierda y la variante a la derecha; `LEEME.txt` con los tiempos y `medidas.txt`;
+- `Megametroid_beta_097_dev_PLATO.zip`: esa carpeta;
+- `Megametroid_beta_097_dev_MUSICA_B3_PLATO.zip`: la ROM.
+
+### La nave del modo 7 en el juego y la superbomba (2026-12-30)
+
+Edwin, con B3: "en los vuelos de la nave, el vuelo 1 y la explosión-viaje, la música suena bien pero el sonido de la
+nave está muy fuerte, algo más fuerte que en el SNES". Y: "se ve una animación de superbomba que creo recordar que
+sonaba su efecto después de la explosión, pero ahora no se escucha".
+
+**Cómo se midió, en el juego** (no en la rocola):
+- **SNES**: el motor del PC sobre las grabaciones del SNES, cuadro a cuadro con la RAM del SNES (`host/check` en modo 1,
+  con `MM_SNDLOG`), y esos pedidos tocados con el N-SPC del decomp (`tools/snd/snesref.py`), música y efectos.
+- **Genesis**: el vuelo ($2D/5) con la ROM de prueba de la intro (`tests/regress/inputs/intro.s`); la explosión y el
+  viaje ($2D/7) con la ROM del TAS (`tools/tas/gen_cmp.py build`), en Genesis Plus GX con `RR_WAV`, desde el pedido de
+  la pista. La ROM de prueba de Ceres (`full.s`) no sirve para esto: llega al tiempo agotado (estado 37) y toca $2D/8.
+- **La medida**: la sonoridad K del tramo donde suena la nave contra la del resto de la canción, en cada uno (así no
+  cuenta que la Genesis entera suena unos 4 dB más baja que el SNES). La de `timbres.py --mezcla` (la nave sola contra
+  la canción entera) aquí engaña: en el vuelo la nave es casi toda la canción.
+
+**Qué es "la nave".** Es música, no un efecto: la muestra 25 del conjunto $2D (SRCN $19), el estruendo de 2,3 s, en
+6 voces. En el vuelo suena de 0 a 3,9 s (solo ella hasta los 3 s); en la explosión, de 6,0 a 8,4 s (con la explosión,
+muestra 8, y la superbomba) y de 18,3 a 20,4 s (cuando la nave pasa hacia Zebes). En B es el PCM `golpe_b` más el ruido
+del PSG (`estilo_b.txt`), con los niveles `nivel5`/`nivel7` de la variante `eleccion` (`variantes_b.txt`).
+
+| escena | tramo de la nave | contra el resto: SNES | B3 antes | B3 ahora |
+|---|---|---|---|---|
+| vuelo a Ceres | 0-3 s | +3,0 dB | +5,1 (**+2,1**) | +1,4 (-1,6) |
+| vuelo a Ceres | 0-1,5 s | +3,9 dB | +7,4 (**+3,5**) | +3,7 (-0,2) |
+| vuelo a Ceres | el máximo de 0,4 s | +5,3 dB | +8,2 (**+2,9**) | +4,5 (-0,9) |
+| explosión y viaje | 18,3-20,5 s | -1,5 dB | +0,8 (**+2,3**) | -1,1 (+0,4) |
+| explosión y viaje | 6,0-8,4 s (con la superbomba) | +6,5 dB | +1,5 (-5,0: sin superbomba) | +7,6 (+1,1) |
+
+**El arreglo de la nave**: `0x2D 25 eleccion nivel5=-6.5 nivel7=-10.0` (antes -4,5 y -7). El PCM va en copias cada
+4 dB (`PCM_PASO`): baja un paso en cada canción (de -8 a -12 dB en el vuelo, de -12 a -16 en la explosión) y el ruido
+del PSG lo mismo que el nivel. Con un paso menos (nivel5 = -5,5) el vuelo queda igual que antes (+2,1 / +3,5): es el
+más cercano. La canción del vuelo entera baja 1,7 dB (la nave es casi toda ella); el resto de la música no cambia. Las
+variantes `fiel`, `media`, `sega` y el B de siempre no cambian.
+
+**La superbomba.** El SNES pide el efecto 1/$01 (la explosión de la bomba de poder) en `SpawnPowerBombExplosion`
+($88:8AA4), con el círculo de la explosión de Ceres, 385 cuadros después de pedir $2D/7 (SNES 19231, grabación 8722).
+La Genesis lo pide en el mismo cuadro (`md_snd_ev`), y el efecto está convertido (`efectos.txt`, `kSndPcm0`), pero no
+se oía:
+- en beta_097 (main, `git worktree` en 66e1f63, el sonido de entonces sin estilos) **sí suena**: la correlación con
+  su muestra da 0,74 y la sonoridad sube de -31 a -21 dB en 6,0-7,2 s, como en el SNES (de -21 a -18);
+- en B, B2 y B3 no: 0,15, y nada sube. Se cortaba a los 0,1 s;
+- **por qué**: B toca los golpes de $2D/7 (2D 8, la explosión, 88 golpes; 2D 25) en el canal PCM 1, el mismo de la
+  biblioteca 1. La prioridad del XGM2 solo la mira el 68000 (`XGM2_playPCMEx`); el Z80, al tocar un golpe de la música
+  (`FM_playPCM`), cambia la muestra sin mirar la prioridad. El golpe siguiente cortaba la superbomba. Pasa con todo
+  efecto de la biblioteca 1 durante una pista con golpes en el DAC.
+- **el arreglo** (`md_snd.c`, `sfx_ch`; `mksnd.py`): `kSndMusic` marca las pistas XGM2 con golpes en el DAC (el cuarto
+  byte, `SndMusic.pcm`; hoy 03/5, 2D/5, 2D/7 y 2D/8 en B3; el sonido por defecto no tiene ninguna, sale igual byte a
+  byte). Con una de ellas sonando, el efecto de la biblioteca 1 va al canal 2 o al 3, el de una biblioteca que no está
+  sonando; si suenan las dos, al 1, como antes. Si después la biblioteca dueña de ese canal pide un efecto, se queda
+  con su canal y el de la 1 se corta (en el SNES cada efecto también le quita la voz a otro). Como en el SNES, el efecto
+  le gana a la música.
+- Con el arreglo la correlación da 0,67 y la sonoridad de 6,4-8,4 s sube como en el SNES y en beta_097.
+
+**Comprobado**: `--notas b` y `--coherencia b` con `eleccion` igual que antes (0 golpes fuera de lugar); la ROM B3 y la
+rocola compilan; la ROM arranca hasta la intro (el laboratorio en el cuadro 900); `.data` + 0x16e = 0x2FFAAE.
+`res/gen` quedó con el sonido por defecto (`make snd` y `make full`): `md_snd_data.s` y las pistas, iguales byte a byte
+a las de beta_097. La regresión de imagen: intro 0 distintos, Ceres y Zebes 32 (lo normal, rc=1).
+
+Los archivos (no van a git): `out/entrega/nave/` (las dos escenas en el SNES, beta_097, B3 antes y B3 ahora, cada una
+también con el SNES a la izquierda y la Genesis a la derecha; la Genesis subida para que el resto de la música suene
+como en el SNES), `Megametroid_beta_097_dev_NAVE.zip` y `Megametroid_beta_097_dev_MUSICA_B3_NAVE.zip` (la ROM).
+
+### El paneo de la nave (2026-12-30)
+
+Edwin, con la ROM B3_NAVE en la MiSTer: el volumen de la nave ya está bien, pero falta el paneo. "En el vuelo, el
+sonido de la nave viaja de izquierda a derecha, me imagino que como se mueve la nave; en la explosión y el viaje, de
+derecha a izquierda cuando escapa, y creería que otro de izquierda a derecha cuando llega a Zebes".
+
+**Cómo lo hace el SNES.** El paneo es de la música: el juego no pide efectos con paneo en esas escenas (en el vuelo no
+pide ninguno; en la explosión solo la superbomba, 1/$01, que suena al centro). La nave son 6 voces de la muestra 25, cada
+una con su volumen izquierdo y derecho del DSP; las que entran después lo hacen con un fundido de volumen:
+- **vuelo ($2D/5)**: cuadro 4, una voz a la izquierda (73/13); 11 y 38, dos a la derecha (13/73); 55, 67 y 78, tres
+  que suben desde 0 en unos 40 cuadros (51/9 izquierda, 7/41 derecha, 21/3 izquierda). La nave sola: empieza a la
+  izquierda (-15 dB, 0-0,2 s), pasa al centro, va a la derecha (+5 a +8 dB a los 0,6-1,0 s), sigue un poco a la
+  derecha (+2 a +4 dB, con un +7 a los 2,2 s) y la cola se va a la derecha (+10 a +15 dB, de 3,1 a 4 s, ya muy suave);
+- **explosión ($2D/7, 5,9-8,9 s)**: entra a la izquierda (59/29, -6 dB) y se va a la derecha (+3 a +17 dB), pero
+  ahí suenan las explosiones (muestra 8: la voz 0 a la izquierda y la 1 a la derecha, alternadas) y la superbomba: en la
+  mezcla del SNES queda al centro (±3 dB);
+- **viaje a Zebes (18,2-20,4 s)**: una voz a la izquierda (59/29, -6 dB) que se apaga; después la música (las muestras
+  11 y 12) se inclina un poco a la derecha (+2 a +4 dB). Es el "izquierda a derecha" de la llegada.
+
+**Qué puede la Genesis.** La nave en B es el PCM `golpe_b` y el ruido del PSG. El PSG no tiene paneo. El PCM sale por el
+DAC, el canal 6 del YM2612, que solo puede ir a la izquierda, al centro o a la derecha (el registro $B6), y es uno
+para todo el PCM: los golpes de la música y los efectos de los tres canales del XGM2 a la vez. El XGM2 sí lleva ese
+paneo desde la pista: xgm2tool pasa la escritura de $B6 al comando de paneo del canal 2 del puerto 1, y el Z80 la
+escribe (`FMCom_setPan1_CH2_*`). El controlador pone todo al centro al cargarse, pero no al parar ni al cambiar de
+pista. Lo estudiado:
+- **pasos I-C-D del DAC con el paneo del SNES**: sirve en las dos canciones; lo elegido;
+- **dos canales FM cruzados, o el cuerpo de la nave en FM**: en el vuelo hay FM libres (0 a 2 ocupados), pero en el viaje
+  a Zebes la música ocupa 3 a 5 canales. Habría que quitarle notas a la música, y la nave sonaría de otra forma;
+- **el DAC solo cuando no suenan efectos**: es parte de lo elegido. En la explosión el DAC se queda al centro: las
+  explosiones (bombo_b) y la superbomba sonarían movidas con la nave.
+
+**Lo hecho** (`mksnd.py`; claves de la tabla, como `nivelN`):
+- `panN=U`, en un golpe PCM: en la pista N, el DAC sigue a las voces del SNES de ese golpe. Por cuadro, cada voz pesa lo
+  que suena (su envolvente, su volumen y la muestra) en cada lado. Si un lado supera al otro en U dB, el DAC va a ese
+  lado; si no, al centro;
+- el plan se hace mirando la pista entera: un lado que dura menos de 6 cuadros (`PAN_MIN`) queda al centro, y un
+  centro corto entre dos veces el mismo lado toma ese lado. Así el cambio cae en el cuadro en que el SNES cambia, sin
+  esperar;
+- queda al centro si suena otro golpe PCM de la pista (en $2D/7, las explosiones, cuadros 101-485), en los cuadros de
+  `pansinN=a-b` (la superbomba: el SNES la pide 385 cuadros después de la pista; `pansin7=380-560`) y al terminar la
+  pista;
+- variantes de `0x2D 25`: `paneo` (U = 4 dB) y `paneo_vivo` (U = 2,5 dB). En `eleccion_b.txt` va `paneo_vivo`; con
+  `b`, al centro como B3. Sin `panN`, la salida no cambia: el sonido por defecto da los mismos archivos.
+
+| cambios del DAC (cuadros de la pista) | |
+|---|---|
+| vuelo, `paneo_vivo` | I 4-10, C 11-37, D 38-69, C 70-103, D 104-109, C 110-125, D 126-143, C 144-187, D 188-254, C desde 255 |
+| vuelo, `paneo` | I 4-10, C 11-37, D 38-63, C 64-189, D 190-254, C desde 255 |
+| explosión y viaje, las dos | C hasta 1090, I 1091-1226 (18,2-20,4 s), C desde 1227 |
+
+**Medido en el juego** (como en "La nave del modo 7": el vuelo con la ROM de prueba de la intro y la explosión con la
+del TAS, en Genesis Plus GX). La diferencia derecha-izquierda va cada 0,1 s. "Del mismo lado" cuenta las ventanas en
+que el SNES se inclina 3 dB o más y la Genesis también, hacia el mismo lado.
+
+| escena | | del mismo lado | correlación con el SNES | diferencia media |
+|---|---|---|---|---|
+| vuelo, 0-3 s | B3_NAVE | 2 de 15 | 0,32 | 3,7 dB |
+| | `paneo` | 7 de 15 | 0,67 | 4,0 dB |
+| | **`paneo_vivo`** | **12 de 15** | **0,73** | 4,0 dB |
+| viaje a Zebes, 18-20,6 s | B3_NAVE | 3 de 15 | 0,44 | 3,4 dB |
+| | con paneo | 8 de 15 | 0,72 | 2,3 dB |
+| explosión, 5,8-8,8 s | las tres | - | - | 1,7 dB (al centro, como la mezcla del SNES) |
+
+- En el juego, la Genesis cambia de lado 1 o 2 cuadros después que el SNES, lo mismo que tarda en empezar la nave
+  misma: va con la nave en pantalla. Se pide la pista en el mismo cuadro (cuadro 7842 de la consola en el vuelo, 4380
+  en la explosión) y la superbomba sigue en el 4766.
+- Lo que no se iguala: un lado del DAC es todo a ese lado. Donde el SNES se inclina 7 dB, la Genesis se inclina 18 dB;
+  por eso la diferencia media del vuelo no baja, aunque la nave vaya hacia el mismo lado. Con `genrender`, la canción
+  entera contra el SNES da en el vuelo 6,3 dB con B3, 5,9 con `paneo` y 6,1 con `paneo_vivo`; en la llegada, de 3,8
+  baja a 2,2.
+- La sonoridad K de los dos canales (la nave contra el resto de la canción):
+  - vuelo, 0-1,5 s: SNES +4,2, B3 +1,3, `paneo` +0,3, `paneo_vivo` +0,1;
+  - viaje, 18,3-20,5 s: SNES -1,9, B3 -1,3, con paneo -2,0;
+  - explosión: sin cambio (+6,2; SNES +6,3).
+  
+  Con un solo altavoz el vuelo pierde 1 dB. No se compensó porque el PCM va en pasos de 4 dB.
+- Fuera de esto: el PCM de la nave del vuelo termina a los 2,7 s y en el SNES la cola sigue hasta los 4 s (-25 a
+  -37 dB, tapada por la música); el `b_pad` (2D 11) del final del vuelo va del todo a un lado como cada nota FM (`pan`
+  de las voces, con el umbral de 0,4).
+- Riesgo: si una pista con paneo se corta en mitad de un lado, el DAC (y con él los efectos) queda en ese lado hasta
+  que otra pista lo escriba, porque el XGM2 no lo repone al parar. Dentro de la pista, el DAC vuelve al centro al
+  terminar cada tramo (cuadros 255 y 1227).
+
+**Comprobado**:
+- `--notas b` y `--coherencia b` con `eleccion`: igual que antes (0 golpes fuera de lugar);
+- compilan la ROM B3 y la rocola; la ROM arranca hasta la intro (el laboratorio en el cuadro 900);
+- `.data` + 0x16e = 0x2FFAAE;
+- `res/gen` quedó con el sonido por defecto (`make snd`, `make full`), sin escrituras de $B6;
+- la regresión de imagen: intro 0 distintos, Ceres y Zebes 32 (lo normal, rc=1).
+
+Los archivos (no van a git):
+- `out/entrega/paneo/`: las dos escenas en el SNES, B3_NAVE y cada opción, en estéreo; la curva (`curva_izq_der.png`
+  y `.txt`); `LEEME.txt`;
+- `Megametroid_beta_097_dev_PANEO.zip`: esa carpeta;
+- `Megametroid_beta_097_dev_MUSICA_B3_PANEO.zip`: la ROM, con `paneo_vivo`.
+
+Las medidas son `work/snd/nave/paneo/` (`curvas.py`, `son.py`, `grafico.py` y, con `genrender`, `prueba.py` y
+`medir.py`).
+
+### El prólogo (2026-12-30)
+
+Edwin, escuchando el prólogo ($36/5, el diario de la intro): "desde el cero inicia un bajo que parece cuerdas, pero es
+piano; en el segundo 5 y algo entra además un golpe de tambor penetrante; entre el 7 y el 8 entran las voces; entre
+el 23 y 24 entra otra vez un piano y al mismo tiempo tambores haciendo pum puru pum pum, pero en la Genesis es como un
+bajo de cuerdas". Y antes: "una especie de timbales grandes, de esos que suenan bajo en el SNES".
+
+**Qué tiene el SNES** (`tools/snd/prologo.py --inventario`; segundos desde que empieza la canción, que se pide en el
+cuadro 703 de la consola; 6498 cuadros, 108,4 s, y vuelve al 23,53 s):
+
+| muestra | qué es | cuándo suena | voces | eco | B3 lo tocaba con |
+|---|---|---|---|---|---|
+| 24 | piano grave, el ostinato (320 notas de 0,23 s) | 1,18-23,41 y 50,35-72,56 | 0, 1 | 100 % | `b_pizz` (un bajo de cuerdas) |
+| 25 | el mismo piano (los mismos datos que la 24), sostenido 4,6 s: los golpes grandes | 5,47, 14,40, 54,62, 63,56 | 2, 3, 4 | 45 % | `b_catedral` (un órgano) |
+| 31 | timbal (modos 1 : 1,5 : 2, como un timbal de orquesta) | el golpe de 5,47 y 14,40 (dos voces, $3E1, 0,52 s); redobles cada 8-9 cuadros 23,53-50,36 y 72,67-108,30 (2-3 voces a la vez, $1F4-$3EE) | 0-2, 4-6 | 91 % | `b_timbal` FM (40-80 Hz: sonaba a bajo) |
+| 36 | voces, un "uh" de coro (3,3 s, con fundidos) | 7,61, 9,85, 16,55, 18,79, 32,47, 35,81-40,30, 56,77... 84,97-89,46 | 4-6 | 0 % | `b_flauta` |
+| 27 | piano, acordes cortos (0,10 s) | 23,53-40,30 y 72,67-89,46 | 2, 3 | 59 % | `b_cuerdas` |
+| 11 | pad | 23,53, 28,00, 32,47-39,18, 72,67... | 5, 6 | 0 % | `b_pad` |
+| 34 | hi-hat cerrado | 6,49, 8,73, 15,44, 17,67, 55,65... | 4 | 0 % | ruido del PSG |
+
+Lo que oye Edwin: a los 0 s la 24; a los 5,47 s el "golpe penetrante" es el timbal agudo ($3E1, dos voces) junto con
+el piano sostenido (25); a los 7,61 s las voces (36); a los 23,53 s los acordes de piano (27) y los redobles del timbal
+(31). Los efectos del diario (el tecleo y los de la intro) no se tocaron.
+
+**Las variantes** (`variantes_b.txt`, líneas `0x36 24/25/27/31/36`; se elige con `eleccion_b.txt`):
+- piano: `@b_piano` en `estilo_b.txt` (algoritmo 4, el golpe del macillo en el modulador y la caída en los
+  portadores) ajustado con `timbres.py --ajustar --croma` para cada muestra: `piano` (b_env) y `piano_fiel`
+  (fiel_croma);
+- voces: `coro` y `coro_fiel` sobre `b_coro` (entran despacio, como el SNES: 450 ms; `b_flauta` en 100);
+- la propuesta del órgano con `b_env` para la 25 se probó: nota 31 contra 73 del piano;
+- timbal (ninguna pide un canal nuevo):
+  - **`timbal_snes`**: la muestra del SNES en el canal PCM 1, a la altura de cada golpe; se saca de tu ROM al compilar
+    y va a `res/gen`, nunca a git;
+  - `timbal_pcm`: un timbal nuestro, `timbal_b` en `bateria.py` (7 modos con sus caídas, el roce del macillo y un poco
+    de caída de altura al golpe), por el mismo camino;
+  - `timbal_fm`: `@b_timbal_golpe` con `caida=2:1` (el primer cuadro 2 semitonos más agudo: el golpe).
+
+**Los redobles en el PCM** (lo que costó). En el SNES cada golpe sigue sonando mientras entra el siguiente: dos o tres
+voces de timbal a la vez. El canal PCM de la música toca una muestra a la vez:
+- con una copia por golpe, cada golpe cortaba al anterior y quedaban huecos de 0,2-0,3 s en los tramos de timbal
+  solo (la envolvente de 40-50 s, contra el SNES, 0,17; B3 0,75);
+- `pcm_cola=K` (`mksnd.py`): cada copia lleva el golpe nuevo y lo que les queda a los K más recientes que siguen
+  sonando, desde donde van, hasta el golpe siguiente; desde dónde y cuánto, en pasos de 2 cuadros;
+- `pcm_largo=N`: el golpe que se monta con el siguiente suena N cuadros como mucho (14: casi todos los del SNES duran
+  14-15); los que acaban antes del siguiente (los de 31 cuadros, el de 5,47 s) suenan enteros;
+- el XGM2 lleva 123 muestras por pista como mucho: con más, xgm2tool avisa y **pierde golpes** (en el juego, silencios
+  de 250 ms). Con K=2 y N=14 son 96 copias, 271 KB. `mksnd.py` ahora para si xgm2tool da ese aviso;
+- a 6650 Hz (`pcm_hz=6650`, la media velocidad del XGM2) la rocola y el juego también perdían golpes: va a 13 300 Hz;
+- `pcm_corte=1` (la copia hasta el golpe siguiente, sin las colas) quedó como opción: 51 copias, 180 KB, pero con los
+  huecos.
+
+**Lo medido** (`prologo.py --medir`; mezcla: la sonoridad K del instrumento solo contra la canción, Genesis (SNES);
+nota: de 0 a 100, la de `timbres.py`; armonía: la de la canción entera contra el SNES con esa variante; de peor a
+mejor según B3):
+
+| muestra | B3 | nota B3 | elegida | nota | mezcla (SNES) | brillo (SNES 192/151/179/469/552 Hz) | espectro B3 → elegida | otras |
+|---|---|---|---|---|---|---|---|---|
+| 25 piano sostenido | `b_catedral` | 27 | **`piano`** | 73 | -11,9 (-12,2); B3 -12,6 | 146 → 208 Hz | 8,9 → 2,9 dB | piano_fiel 45, b_env 31 |
+| 31 timbal | `b_timbal` | 29 | **`timbal_snes`** | 66 | -4,0 (-4,1); B3 -3,5 | 111 → 161 Hz | 7,8 → 2,8 dB | timbal_pcm 52, timbal_fm 39 |
+| 24 piano grave | `b_pizz` | 31 | **`piano`** | 38 | -8,3 (-8,3); B3 -8,5 | 136 → 198 Hz | 8,3 → 4,9 dB | piano_fiel 36 |
+| 34 hi-hat | ruido | 34 | (igual) | | | | | |
+| 27 piano acordes | `b_cuerdas` | 52 | **`piano`** | 59 | -11,7 (-11,7); B3 -12,4 | 374 → 466 Hz | 6,1 → 5,0 dB | piano_fiel 43 |
+| 36 voces | `b_flauta` | 55 | **`coro`** | 59 | -5,6 (-5,7); B3 -6,3 | 517 → 543 Hz | 4,0 → 3,1 dB | coro_fiel 57 |
+| 11 pad | `b_pad` | 58 | (igual) | | | | | |
+
+El paneo no cambia (FM a L/C/R por canal, como B3; el timbal PCM al centro: el SNES lo abre ±6 dB). El eco tampoco:
+la Genesis no tiene; las colas del timbal suplen un poco el 91 % del SNES.
+
+**En el juego** (la ROM de prueba de la intro, Genesis Plus GX, contra el SNES del motor del PC; la armonía y la
+envolvente cada 0,1 s por bloques de 10 s con el mejor desfase de 0,6 s):
+
+| | sonoridad | armonía | envolvente | el golpe grande, 5,4-7,5 s (contra la canción) |
+|---|---|---|---|---|
+| B3 | -3,6 dB | 0,783 | 0,743 | -2,2 dB |
+| **nueva (`timbal_snes`)** | -3,1 dB | **0,799** | 0,723 | -1,1 dB |
+| con `timbal_pcm` | -3,1 dB | 0,788 | 0,714 | -1,3 dB |
+| con `timbal_fm` | -3,7 dB | 0,791 | 0,744 | -2,6 dB |
+
+- En los tramos de timbal solo (40-50 s y 90-110 s), el SNES tiene entre golpe y golpe la cola con eco; la Genesis,
+  con el PCM, un hueco corto donde el SNES suelta la nota (KOF). Por eso la envolvente baja un poco con el PCM aunque
+  el redoble suene a timbal; con el FM la suelta es más larga.
+- La nota del final del diario sigue cortada: en el juego se para en el cuadro 7510-7520 de la consola, como B3.
+
+**Comprobado**:
+- `--notas b` y `--coherencia b` con `eleccion`: el prólogo da 464 notas en las dos (el timbal ya no cuenta como
+  nota: va por el PCM, 333 golpes), otra nota 0; 0 golpes fuera de lugar;
+- la ROM B3 usa 6 páginas (14 155 776 bytes), compila la rocola; la ROM arranca hasta la intro (el laboratorio en el
+  cuadro 900);
+- `res/gen` quedó con el sonido por defecto; sin las claves nuevas (`pcm_cola`, `pcm_largo`, `pcm_corte`, `caida`)
+  `mksnd.py` da lo de antes;
+- `make full` y la regresión de imagen: intro 0 distintos, Ceres y Zebes 32 (lo normal, rc=1).
+
+**Las herramientas** (en `tools/snd/`, para cualquier canción; todo lo que miden o graban sale de la ROM y no va a
+git):
+- `prologo.py`: el inventario del prólogo, cada instrumento contra el SNES con sus variantes (la tabla y los audios
+  solos) y el prólogo grabado en el juego;
+- `probar.py sm.smc 0xSS/T`: la canción en `genrender` con variantes y claves cambiadas (`31=timbal_snes:pcm_cola=2`)
+  contra el SNES, con las muestras PCM de la pista y sus KB, sin compilar; `--golpes N`: cada nota de una muestra
+  (voz, altura, volumen, duración, eco) y cada cuánto entra; `--curva N`: esa muestra sola en el SNES, nivel y
+  derecha-izquierda; `--canales`: los canales FM y PSG ocupados;
+- `juego.py --comparar`: grabaciones del juego contra el SNES (sonoridad, armonía y envolvente por bloques, paneo,
+  silencios: los golpes PCM perdidos), con los audios a la misma sonoridad y SNES izquierda / Genesis derecha;
+  `--pistas`: en qué cuadro de la consola se pide cada pista (la traza); `--nivel`: si una nota se corta donde debe;
+  `--paneo`: la curva derecha-izquierda contra la del SNES (la de la nave);
+- `grabar_juego.sh CARPETA [intro|ceres]`: la ROM de prueba con el sonido de `res/gen`, jugada en Genesis Plus GX: el
+  WAV y la traza;
+- `variantes_juego.sh 0xSS N CARPETA ESCENA v1 v2...`: compila y graba cada variante de una línea de
+  `eleccion_b.txt` y la repone.
+
+Los archivos (no van a git): `out/entrega/prologo/` (el prólogo grabado en el juego, los instrumentos solos, las
+tablas, `LEEME.txt`), `Megametroid_<v>_PROLOGO.zip` y `Megametroid_<v>_MUSICA_B3_PROLOGO.zip` (la ROM). Las medidas
+están en `work/snd/prologo/`.
+
+### El timbal del prólogo, segundo repaso (2026-12-31)
+
+Edwin, escuchando `31_2_timbal_pcm` (el timbal solo): en 5,47 s y 14,40 s suena "tu tun ti zi zi" y debería ser
+"tuuun ti zi" (`31_0_snes`: un solo golpe claro); "ti zi zi" son los hi-hats, que en el SNES son dos (6,48 y 6,63 s;
+8,72 y 8,85 s...), secos, y en la Genesis tres; y nuestro timbal se oía de más.
+
+**Las causas** (las tres en la conversión, ninguna en la muestra):
+- **El eco falso del estilo**: `arreglos.txt` tiene `b 0x36 5 eco voz=4,5,6 cuadros=9 db=-10 clase=psg` (para las
+  voces del coro: una copia de cada nota 9 cuadros después). Las voces 5 y 6 son también las del golpe grande del
+  timbal (5,47, 14,40, 54,62, 63,56 s) y la 4 la del hi-hat. La copia del timbal era otro golpe PCM 0,15 s después
+  (-8 dB): con `pcm_cola`, como dejaba de ser un golpe "suelto", `pcm_largo=14` cortaba el primero a los 0,23 s y el
+  segundo sonaba entero hasta 0,67 s: "tu tun" y una cola más larga que la del SNES (0,52 s). La copia del hi-hat
+  de 6,63 s daba el tercero en 6,78 s. En el SNES esos golpes no llevan eco (EON apagado).
+  Arreglo (`mksnd.py`, para cualquier canción): una voz de mentira (eco o doblado) no dispara un golpe PCM
+  (`pcm_alto_plan`, el bucle de notas y las copias por nivel), y el eco falso (`_add_voice(..., eco=True)`) de un
+  instrumento de percusión (`perc=` o `tipo=bateria`) no suena: el eco del SNES es difuso, no un ataque nuevo. En las
+  demás pistas con estilo no cambia nada (sus ecos no caen en percusión): solo cambia `36/5`. El prólogo pasa de 96
+  copias PCM a 84 (247 KB).
+- **El hi-hat en el timbal solo**: al medir un instrumento solo (`convert_track(oir=)`) los demás quedan con
+  atenuación máxima, pero el ruido de percusión nunca baja de 14 (-28 dB: "un golpe del SNES se oye entero"), así que
+  el hi-hat se colaba en los audios `31_*`. Ahora callado de verdad (solo para medir).
+- **`timbal_b` sonaba de más**: sus 7 modos eran de libro (0,5, 1, 1,5, 1,98, 2,44, 2,9, 3,4), con la quinta 11 dB
+  sobre el SNES, nada entre 350 y 1000 Hz (el SNES tiene ahí los modos 3,05, 3,4-4,6) y la principal cayendo a 1/e en
+  0,54 s contra 0,2 s del SNES: la nota seguía sonando. Ahora los modos y sus caídas son los medidos en el golpe del
+  SNES de 14,40 s (picos de la FFT de los primeros 0,12 s y lo que bajan en 0,2 s: 1 / 1,51 / 3,05 / 3,38-4,62 / 7,15),
+  `tau=1,29` (la muestra suena 0x3E1/0x300 veces más rápida) y un final que se apaga más rápido (`fin`), como la
+  muestra del SNES.
+
+**El fundido del principio** (Edwin: "la intro hace un fade in que no estamos haciendo bien"; es el prólogo): el N-SPC
+sube su volumen maestro de 100 a ~200 entre los cuadros 6 y 300 (el volumen de las voces del piano grave, de 13 a 55
+y a 65 en 8 s); `mksnd` ya lo seguía (el TL de cada cuadro). Pero el YM2612 sale por un DAC de 9 bits y una nota FM
+suave no baja lo que pide el TL: medido con genrender (MAME y Nuked dan lo mismo), un operador solo baja 27 dB con TL
+36 (pide 27), 30 con TL 48 (pide 36) y desde TL 64 se queda en -34 dB. Las notas del principio del prólogo (TL 38-50)
+sonaban 3-6 dB de más y el fundido quedaba con la mitad de la subida. `DAC9`/`dac9_tl` en `mksnd.py` (solo con estilo;
+`MM_SND_DAC9=0` lo quita): el TL que hace sonar lo pedido, por la curva medida (lo que pide menos de -34 dB queda en
+TL 64, que suena igual). Vale para cualquier fundido o nota suave. El sonido por defecto no cambia (sin estilo no se
+aplica). Con estilo cambian las 8 pistas: lo suave baja; en genrender `03/5` croma 0,877 → 0,870, envolvente 0,686 →
+0,675; `24/5` 0,626 → 0,618 y 0,538 → 0,571; `24/7` 0,763 → 0,761 y 0,528 → 0,568; `2D/7` igual. En el prólogo la
+mezcla de cada instrumento bajó 0,3-1,1 dB y se volvió a poner al nivel del SNES (`24 piano vol=-2.9`, `27 piano
+vol=+2.5`, `36 coro vol=-2.3`, `11 eleccion nivel5=-2.4`).
+
+**Medido** (`prologo.py --medir`, el timbal solo contra el SNES; golpe a golpe con los scripts de la carpeta de
+trabajo):
+
+| | antes | ahora | SNES |
+|---|---|---|---|
+| golpes PCM en 5,47 s | 2 (5,47 y 5,62 s) | 1 | 1 (dos voces juntas) |
+| hi-hats en 6,5 s / 8,7 s / 15,4 s (VGM y audio solo) | 3 / 3 / 3 | 2 / 2 / 2 | 2 / 2 / 2 |
+| `timbal_pcm`: lo grave (0-500 Hz) 0,45 s después del golpe de 14,40 | -10 dB | -25 dB | -30 dB |
+| `timbal_pcm`: bandas 180-250 / 250-350 / 500-700 Hz contra la principal | -9 / -14 / -31 | -20 / -29 / -15 | -17 / -25 / -14 |
+| mezcla `timbal_pcm` / `timbal_snes` (SNES -4,1) | -3,9 / -4,0 | -4,2 / -4,1 | |
+| nota `timbal_pcm` / `timbal_snes` | 52 / 66 | 54 / 65 | |
+| redobles (299 golpes), nivel Genesis-SNES, mediana | +0,2 / +0,2 | -0,3 / +0,1 | |
+
+**En el juego** (Genesis Plus GX; la canción entera contra el SNES; `out/entrega/prologo/juego/`): `timbal_snes`
+sonoridad -3,1 → -3,5 dB, croma 0,799 → 0,790, envolvente 0,723 → 0,731; `timbal_pcm` 0,788 → 0,757 y 0,714 → 0,717;
+`timbal_fm` 0,791 → 0,790 y 0,744 → 0,747. El golpe de 5,47 s, lo grave (145-170 Hz) cada 25 ms: antes bajaba y
+volvía a subir en 5,70 s (114 → 125: el segundo golpe); ahora baja de corrido. El fundido de los primeros 5 s, en la
+mezcla con el tecleo del diario, apenas cambia (+2 dB al principio, como antes); con el piano solo, ahora empieza al
+nivel del SNES (el pico de la primera nota 56 dB contra 56; antes 59).
+
+Lo que queda: el PCM de 8 bits tiene su ruido (lo de arriba de 2,5 kHz, -28 dB contra -50 del SNES, en todos los
+golpes PCM), y lo que el SNES pide por debajo de -34 dB el FM no lo puede dar.
+
+**El "pownn" de los golpes grandes (2026-12-31, después).** Edwin: con `timbal_snes` y `timbal_pcm`, en 5,5 y 14,4 s
+el golpe suena "pownn", como una cuerda de bajo desafinada; los redobles suenan bien. No era el timbal: su altura es
+la del SNES (156,0-156,2 Hz contra 156,3) y en 90-108 s toca a casi la misma altura ($3E8/$3EE) sin el piano 25, y
+suena bien. Era el piano sostenido 25 (FM `piano`): la fundamental de 38,7 Hz bien, pero las impares (116 y 194 Hz)
+12-18 dB sobre el SNES y casi nada de 500-1400 Hz, con un modulador desafinado (DT 3) que batía. `piano2`: el mismo
+algoritmo 4 con las bandas del golpe ajustadas contra el SNES (un render del acorde de las voces 2/3/4 con el volumen
+del SNES cuadro a cuadro, tres ventanas: 0-0,4, 0,4-1,2 y 1,2-3 s), sin DT; elegido en `eleccion_b.txt`. En el juego,
+la mezcla del golpe (0,6 s, las cuatro veces), 100-140 Hz contra todo el golpe: SNES -22 dB, `piano` -7, `piano2` -15;
+250-500 Hz: -13,6 / -13 / -11. Los redobles no cambian (no llevan la 25); la canción entera: croma 0,790 → 0,784,
+envolvente 0,731 → 0,729.
+
+Después Edwin prefirió el timbal de `timbal_pcm` en el golpe grande: `eleccion_b.txt` pasa la 31 a `timbal_pcm` (con
+`piano2` en la 25). En el juego la canción entera da croma 0,760 y envolvente 0,722 (con `timbal_snes` 0,784 / 0,729);
+los redobles quedan al nivel del SNES (+0,5 y -0,2 dB), pero el timbal solo se parece algo menos en armonía (croma
+0,76 / 0,78 contra 0,84 / 0,85), porque es sintetizado; 84 copias PCM.
+
+### El título, repaso completo (2026-12-31)
+
+El título ($03/5) con las lecciones del prólogo: la familia de cada muestra, los ecos falsos, los operadores
+desafinados que baten, los fundidos y el nivel de cada instrumento, medido en `genrender` y en el juego.
+
+**En el juego** la canción suena 0-39 s por vuelta: la línea de tiempo del título dura 2704 cuadros, la música entra en
+el 363 y la secuencia vuelve a empezar (`title.c`). La pista se pide en el cuadro 407 de la consola (el título no pasa
+por `md_snd_ev`: `prologo.py --alinear` lo busca por la envolvente). El SNES de referencia, con los chillidos del bebé
+en los cuadros de la línea de tiempo (sfx de la biblioteca 3, de `title_data.c`): `prologo.py --snes-titulo`. Los
+chillidos pesan: suben 2-4 dB los tramos de 0-20 s del SNES.
+
+**Qué tiene el SNES** (`prologo.py --cancion 0x03/5 --inventario`; segundos desde que empieza la canción; 6421
+cuadros, 107,2 s, vuelve al 25,23 s):
+
+| muestra | qué es | cuándo suena | voces | eco | B3 |
+|---|---|---|---|---|---|
+| 30 | el "sonar": la nota $533 a la izquierda (voz 0) y 8 cuadros después a la derecha (voz 1), 0,7 s | cada 1,12 s, 0,07-20,3 s; crece (vol 15 → 31) hasta 11,2 s y se apaga a 3 en 17,9 s | 0, 1 | 100 % | `b_celesta` (media) |
+| 31 | la misma muestra, acordes con fundidos | 2,87-4,0, 6,78-7,9, 11,8-12,9, 20,7-23,8 | 0-2, 4 | 12 % | `b_coro` (fiel) |
+| 29 | la misma muestra, arpegio de 4 notas | 14,6-15,4 | 2, 4 | 0 % | `b_coro` (media) |
+| 24 | acorde sostenido (1,6 s) | desde 24,65 cada 2,05 s | 1-6 | 0 % | `b_catedral` (b_env) |
+| 25 / 26 | el lead: una nota corta (0,3 s) y 0,39 s después una larga (26) | desde 25,23 cada 2,05 s | 0, 1 | 100 % | `b_flauta` (media) |
+| 28 | plato suspendido (aprobado) | 8,43, 17,37; desde 25,2 cada 4,09 s | 0, 2-4, 6 | 2 % | `plato_pcm` |
+
+La muestra de 29/30/31 (6560 muestras, lazo en 3456; la gemela de 30/24 del Wrecked Ship) no tiene golpe: entra en
+~30 ms y su volumen ondula (74, 73, 71, 68, 66, 67, 69 dB cada 256 muestras); armónicas 0 / -13 / -22 / -27 / -35 /
+-45 dB: un tono oscuro y redondo, como un "uh" de voz. El clasificador la llama piano "a escuchar"; no es un piano (B3
+ya le daba voz y campana; no se agregó a `familias_confirmadas.txt`: falta el oído).
+
+**Los defectos** (de peor a mejor, `prologo.py --medir`):
+- **El piso del DAC de 9 bits** (el sonar y los acordes, 0-25 s). En el YM2612 de la Genesis (`YM2612_DISCRETE`, como
+  retrorun y MiSTer) cada portador se trunca a 9 bits y cada canal suma ±4 (en 9 bits) según el signo de su salida:
+  el escalón ("ladder effect"). Una nota suave queda debajo: un seno puro a la altura del sonar da 3ª -11 dB, 5ª -15
+  (una onda casi cuadrada; 25 dB más fuerte, -25 y -30). El sonar del SNES está a -26 dB de la canción y la entrada
+  entera 14 dB debajo del lazo: el sonar sale 6 dB más brillante en 2-4 kHz y 30 dB en 4-8 kHz, y lo que el SNES
+  baja en el decrescendo (15,7-18 s: -6,6 → -13,9 dB) en la Genesis queda parejo (-0,2 / -0,3). En el juego, la entrada
+  suena 2-3 dB más fuerte que el SNES contra el lazo y la canción entera tiene +11,5 dB de agudos (arriba de 4 kHz).
+  El escalón de un canal sale por los dos lados aunque esté paneado: el ping de la izquierda suena también a la
+  derecha (paneo 5,8 dB de diferencia).
+- **DAC9 lo empeoraba**: `dac9_tl` sube a TL 64 lo que pide menos de -34 dB, justo donde el sonido es solo el
+  escalón. Sin DAC9 el título vuelve a croma 0,877 y envolvente 0,686 (con DAC9 0,870 / 0,675; en 0-39 s 0,880 / 0,652
+  contra 0,861 / 0,633). Ahora `dac9=0` por instrumento (`mksnd.py`), en las variantes del título.
+- **Operadores desafinados que baten** (lo del "pownn"): 31 `fiel` (algoritmo 6: dos portadores MUL 2 con DT +2 y -2),
+  29/31 `b_env` (algoritmo 5: dos portadores MUL 1 con DT +3 y -3), 25 `media` (dos MUL 1 con DT 2 y 1). Sin DT, la
+  primera armónica de los acordes deja de latir (1,4 dB de ondulación contra 2,6-2,9) y las de arriba bajan 5-8 dB.
+- **El brillo**: los parches de B3 tenían las armónicas 5-12 a -19/-34 dB y el SNES a -32/-80; la celesta del sonar
+  (moduladores MUL 14-15) da la 3ª a -11 dB y la 2ª a -29 (el SNES -22 y -13): impares de más.
+- **El eco falso** (`arreglos.txt`, `b 0x03 5 eco voz=0` y `voz=1`, 10 cuadros, -9 dB, en el PSG): no da ataques de más.
+  En el sonar la copia queda en el PSG a atenuación 15 (callada: 64-69 dB debajo); en el lead, a -17 dB de la nota, y
+  los ataques contados (subidas de 6 dB cada 5 ms) son los del SNES. Se dejó; `eco=0` (`mksnd.py`, por instrumento)
+  lo quita si hace falta. En el plato ya no sonaba (el arreglo del prólogo).
+- **El balance**: el lead (25/26) estaba 0,6-1,4 dB debajo del SNES (-8,5 contra -7,4; -13,6 contra -12,1) con el
+  acorde (24) a su nivel: al revés de lo que Edwin prefirió en el prólogo.
+- `--notas b` y `--coherencia b` con la elección: las mismas 268 notas que el SNES, 0 golpes fuera de lugar.
+
+**Las variantes** (`variantes_b.txt`, líneas `0x03`): `_s` = el parche sin DT y con `dac9=0`; `_d` = el parche con
+`dac9=0`; `suave` = cuatro senos con las armónicas del SNES (en el piso suena 0 / -0 / -3 / -8: no sirve); `psg` = el
+sonar en el PSG; `b_env_d_bajo` = el acorde 0,5 dB más suave. También se probaron (y se quitaron) el sonar 3 y 6 dB
+más fuerte: `fiel` +6 dB llega a nota 28, pero 3,8 dB sobre el SNES.
+
+**Lo medido** (`prologo.py --cancion 0x03/5 --medir`; mezcla: el instrumento solo contra la canción, Genesis (SNES)):
+
+| muestra | B3 | nota | mezcla | elegida | nota | mezcla (SNES) | brillo B3 → elegida | espectro | otras |
+|---|---|---|---|---|---|---|---|---|---|
+| 30 sonar | `media` | 17 | -24,9 | **`media_d`** | 22 | -24,4 (-26,0) | +0,62 → +0,48 oct | 6,3 → 5,7 dB | fiel_s 20, fiel 19, psg 11, b_env 9, sega 6, suave 5, b 4 |
+| 31 acordes | `fiel` | 23 | -19,9 | **`b_env_s`** | 48 | -18,4 (-18,9) | +0,74 → +0,22 | 7,9 → 4,4 | b_env 46, media 36, suave 24 |
+| 25 lead corta | `media` | 46 | -8,5 | **`media_s`** | 44 | -7,5 (-7,4) | -0,18 → -0,19 | 6,0 → 6,2 | sega 44, b_env 42 |
+| 26 lead larga | `media` | 56 | -13,6 | **`media_s`** | 55 | -12,1 (-12,1) | -0,12 → -0,14 | 5,6 → 5,7 | sega 53, b_env 52 |
+| 28 plato | `plato_pcm` | 64 | -13,0 (-12,7) | (igual) | | | | | |
+| 29 arpegio | `media` | 68 | -30,6 | **`b_env_s`** | 81 | -29,2 (-29,1) | +0,34 → +0,02 | 4,9 → 1,7 | b_env 78, fiel 64, suave 47 |
+| 24 acorde | `b_env` | 75 | -2,0 | **`b_env_d`** | 75 | -1,8 (-1,7) | -0,12 | 4,2 | b_env_d_bajo 75, b 69, fiel 44, sega 36 |
+
+La canción sola (107 s, `genrender`): croma 0,870 → 0,883, envolvente 0,675 → 0,685, sonoridad -4,8 → -4,0 dB,
+agudos +14,0 → +11,9 dB; en los primeros 39 s 0,861 → 0,896 y 0,633 → 0,653.
+
+**En el juego** (Genesis Plus GX, 0-39 s con los chillidos, contra `--snes-titulo`; `out/entrega/titulo/juego/`):
+
+| | sonoridad | croma | envolvente | agudos | tramos 0-2,8 / 2,8-8,4 / 8,4-14,5 / 14,5-20,3 / 20,3-25,2 / 25,2-39 s |
+|---|---|---|---|---|---|
+| B3 | -4,8 dB | 0,845 | 0,634 | +11,5 dB | +3,0 / +1,9 / +1,9 / +2,7 / -0,2 / -0,2 |
+| **nueva** | -4,1 dB | 0,848 | 0,647 | +10,0 dB | +2,6 / +1,5 / +1,7 / +2,3 / -0,7 / -0,1 |
+| nueva, el acorde 0,5 dB más suave | -4,4 dB | 0,848 | 0,647 | +10,4 dB | +2,8 / +1,8 / +2,0 / +2,5 / -0,6 / -0,1 |
+
+En el juego mejora menos que en `genrender` porque los chillidos del bebé (efectos, iguales en las dos) pesan en la
+entrada. Los mismos 5 huecos en las dos (entre pings del sonar, donde el SNES tiene la cola del eco). Lo que queda: el
+sonar y los acordes en el piso del DAC (nada del FM lo arregla: haría falta tocarlos 6 dB o más sobre el SNES).
+
+**Comprobado**: `--notas b` y `--coherencia b` como antes; la ROM B3 usa 6 páginas, `.data` + 0x16e = 0x2FFAAE, arranca
+(el laboratorio en el cuadro 900); `res/gen` con el sonido por defecto idéntico byte a byte; sin las claves nuevas
+(`eco`, `dac9`) `mksnd.py` da lo de antes.
+
+```
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x03/5 --inventario
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x03/5 --medir [--solo 30,31] [--audio carpeta]
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x03/5 --snes-titulo snes_titulo.wav
+sh tools/snd/grabar_juego.sh work/snd/titulo/juego/nueva titulo          # la ROM normal, sin tocar el mando, 3400 cuadros
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x03/5 --juego snes_titulo.wav nueva=nueva/titulo.wav:407 \
+    --snes-desde 2 --dur 39 --audio carpeta
+sh tools/snd/variantes_juego.sh 0x03 24 work/snd/titulo/juego/v24 titulo b_env_d_bajo
+```
+
+Los archivos (no van a git): `out/entrega/titulo/` (`juego/`, `cancion_entera/`, `instrumentos/`, las medidas y
+`LEEME.txt`), `Megametroid_beta_097_dev_TITULO.zip` (los audios) y `Megametroid_beta_097_dev_MUSICA_B3_TITULO.zip` (la
+ROM). Las grabaciones en `work/snd/titulo/`.
+
+### Familias de instrumentos (2026-12-30)
+
+En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título
+(03 28, se tomaba como ruido), el piano del prólogo (36 24/25 como bajo de cuerdas y órgano, 36 27 como cuerdas), el
+timbal (36 31, un FM grave que sonaba a bajo) y el coro (36 36, como flauta). Para encontrar los demás sin escuchar
+las 125 muestras de las 37 canciones una por una:
+
+- `tools/snd/familias.py sm.smc --rasgos`: graba con el N-SPC tres notas de cada muestra en cada canción (la más
+  larga, la de altura mediana, la más fuerte; seca) y mide la muestra (lazo, ciclos del lazo, tramo antes del lazo,
+  armónicas, fundamental débil), cada nota (caída, aperiodicidad YIN, inarmonía de los parciales, planitud, brillo,
+  formantes, vibrato, el parcial partido de un ensemble) y el uso (la envolvente del DSP y la que se oye, ENVX por el
+  volumen: los fundidos de la secuencia; acordes, voces a la vez, redobles, alturas, registro). Las muestras con los
+  mismos datos BRR en otros conjuntos son "gemelas" y suman su timbre y su uso. ~5 min, en `work/snd/familias/`;
+- `--clasificar [--sin-confirmadas]`: las reglas, la primera opinión: puntos por familia (piano, cuerdas, voz, viento,
+  organo, bajo, pad, campana, timbal, bombo, caja, plato, hihat, ruido, otro) con sus razones legibles, más 0,6 del
+  promedio de las gemelas; la confianza sale de la ventaja sobre la segunda;
+- `--clap`: LAION CLAP (`laion/clap-htsat-unfused`, transformers en la CPU), la segunda opinión: zero-shot con dos
+  frases en inglés por familia sobre las notas y el fragmento de la canción con la muestra sola, y la similitud
+  audio-audio de cada variante Genesis (genrender) contra el SNES. Solo con los pesos en la caché de Hugging Face (no
+  baja nada; `MM_CLAP_BAJAR=1` deja ir a la red, `MM_CLAP_ALEATORIO=1` prueba la herramienta con pesos al azar);
+- la combinación: confirmada > "segura" (reglas y CLAP dicen lo mismo) > lo de las reglas solas cuando CLAP dice
+  otra cosa o no está ("probable" con 80 % o más, si no "a escuchar"). CLAP solo confirma, no decide: en los seis
+  casos de oído acertó 2 (las reglas, 6);
+- `tools/snd/familias_confirmadas.txt` (`CONJ SRCN familia  # nota`, etiquetas nuestras, van a git): manda sobre el
+  clasificador; sembrado con los seis casos de arriba;
+- `--coherencia [--todo] [--contra COMMIT]` y `estilos.py sm.smc --familias`: la familia de cada muestra contra la del
+  instrumento Genesis de B3 (`estilo_b.txt`: `usa=`, `capa=@`, `perc=`) y de la elección (`eleccion_b.txt`: las
+  variantes piano/coro/timbal/plato cambian de familia), pista por pista, de lo que más suena (la parte de la energía
+  de la canción: envolvente por volumen) a lo que menos. Las 29 pistas sin estilo solo se miran en lo grueso (una
+  percusión tocada como nota FM, una nota tocada como ruido). `--contra` usa el estilo de otra versión (git show);
+- `--aceptacion`: los seis casos sin `familias_confirmadas.txt`;
+- `--entrega out/entrega/familias`: cada muestra sola (`CONJ_SRCN_1_nota`, `_2_sola`, `_3_cancion`: 6 s de la
+  canción donde más suena, sola y entera), `planilla.csv`/`planilla.txt` con la columna vacía "familia según oído"
+  (primero las "a escuchar" y los desajustes), `LEEME.txt`, y `Megametroid_<v>_FAMILIAS.zip`.
+
+**Resultados** (2026-12-30):
+- prueba de aceptación, solo con las reglas: **6 de 6** (03 28 plato 99 %, 36 24/25/27 piano 100/99/100 %, 36 31 timbal
+  100 %, 36 36 voz 94 %); también 6 de 6 sin las gemelas;
+- contra el B3 de antes (`--coherencia --contra 224c550 --sin-confirmadas`), de los siete primeros desajustes, cinco son
+  los que oyó Edwin: 03 28 (plato como ruido, 42 % de la energía del título), 36 24, 36 36, 36 25 y 36 27 (los otros
+  dos, 39/5 muestra 38 y 24/5 muestra 28, siguen en la lista de hoy). El timbal 36 31 no
+  sale: B3 ya le daba un parche de timbal (`b_timbal`); lo que fallaba era el timbre, no la familia (eso lo mide
+  `timbres.py`);
+- las 125 muestras, con CLAP: 6 confirmadas, 37 segura, 38 probable y 44 a escuchar (sin CLAP: 69 probable y 56 a
+  escuchar). Reglas: piano 28, viento 18, voz 17, timbal 15, bajo
+  11, ruido 10, campana 6, hihat 5, bombo 4, pad 4, plato 3, órgano 1, cuerdas 1, otro 2;
+- gemelas que importan: el piano de los acordes del prólogo (36 27) es la misma muestra que las "cuerdas" de Ridley y
+  la huida (24 28) y que 3C 27 (créditos); el piano grave (36 24/25) es 3C 25; el coro (36 36) es 3C 31; el timbal
+  (36 31) está en 8 conjuntos (09, 0C, 12, 15, 21, 30, 36, 48);
+- los desajustes que quedan con la elección de hoy, de más a menos importante (todos "a escuchar" o "probable", ninguno
+  confirmado): 39/5 muestra 38 (plato tocado como nota FM, sin estilo, 34 % de la canción), 24/5 y 24/7 muestra 28
+  (piano: la gemela de 36 27, pero allí entra con un fundido de 1,8 s, B3 cuerdas), 36/5 muestra 11 (piano o pad; B3
+  pad), 03/5 muestras 29/30/31 (piano o voz; B3 coro y celesta), 2D/5 y 2D/7 muestra 12 (B3 celesta: sintética);
+- CLAP (2026-12-31, con `huggingface.co` y `us.aws.cdn.hf.co` permitidos; torch 2.16 y transformers 5.27 de PyPI,
+  `download.pytorch.org` sigue cerrado): coincide con las reglas en 39 de 125 muestras; en los seis casos de oído acierta
+  2 (36 25 piano, 36 31 timbal; al plato lo llama timbal, al piano grave bajo, a los acordes viento y al coro órgano).
+  En los acordes y los tonos sostenidos tiende a decir "órgano" con poca confianza (33-57 %). Por eso solo suma
+  confianza. Lo que sí sirve es la similitud de las variantes (`work/snd/familias/clap_variantes.txt`): en el
+  prólogo las de piano y coro le ganan a B3 en las cuatro muestras (36 24: `piano_fiel` 0,635, `piano` 0,601, B3
+  0,466; 36 27: `piano` 0,549, B3 0,189); el plato del título no sale (va por el PCM). La tabla de desajustes no
+  cambia; 39/5 muestra 38 (plato, 34 % de la canción) pasa a "segura".
+
+## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
+
+**Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando
+varios cuadros en las cargas de sala y eso suena. La rama vuelve a `JOY_update` y a `md_snd_frames` en 0 en la partida,
+como main. Lo que sigue queda como registro de lo que se probó y se midió.
+
+Idea tomada de otro port (ChronoTriggerGenesis: lee el mando dentro de la ventana en que el XGM2 no usa el bus; solo
+la idea, no el código). `md_main.c` llamaba a `JOY_update()` en cada cuadro y el SGDK del proyecto tiene
+`HALT_Z80_ON_IO 1` (`third_party/SGDK/inc/config.h`): `joy.c` le pide el bus al Z80 (`Z80_getAndRequestBus`) en cada
+lectura del mando. En SGDK esa opción solo la usa `joy.c` (las lecturas de los mandos, el ratón, las pistolas y el
+multitap); el resto de la E/S no para el Z80. Con el Z80 parado el XGM2 no toca muestras: el PCM (las voces, los
+efectos y el ambiente de Ceres) suena más lento y con un hueco en cada cuadro.
+
+### Cómo se mide (`tools/perf/z80.sh`, `tools/perf/z80.py`)
+
+- `z80.sh etiqueta intro|ceres`: la ROM de prueba de `regress.sh` con `EXPFL=-DMD_Z80MEAS` y
+  `LDFL="-Wl,--wrap=Z80_requestBus -Wl,--wrap=Z80_getAndRequestBus -Wl,--wrap=JOY_update"` (variable nueva del
+  Makefile: opciones de más para el enlace). `md_snd.c` cuenta en `md_z80_halts` las veces que el 68000 le pide el
+  bus al Z80 estando libre: todas, las que pasan dentro de `JOY_update` y las de `md_snd_protect`. La ROM normal no
+  tiene nada de esto.
+- retrorun tiene un comando nuevo, `ztrace archivo`: en cada cuadro guarda los 8 KB de la RAM del Z80 (Genesis Plus
+  GX no la da como memoria del núcleo; se saca del estado guardado, después de la cabecera de 16 bytes y la RAM del
+  68000). Hay que compilarlo de `tools/emu_harness/retrorun.c` (`tools/setup/setup_tools.sh`) y pasarlo en
+  `RETRORUN`. De ahí, las variables de depuración del XGM2: `PLAYED_SAMPLES` (0x159, muestras PCM tocadas en el último
+  cuadro del Z80) y `FRAME_COUNT` (0x15A).
+- `z80.py prefijo [desde-hasta ...]`: por tramos de cuadros del motor, paradas por cuadro, muestras por cuadro y
+  cuadros perdidos (cuadros de la consola que repiten el cuadro del motor que se ve).
+
+### Lo medido antes
+
+| | paradas del Z80 por cuadro | del mando | muestras PCM por cuadro |
+|---|---|---|---|
+| intro | 1,04 | 0,99 | 221,66 |
+| Ceres hasta 7000 / huida (7000-9900) / Zebes | 1,03 / 1,01 / 0,97 | 1,00 / 1,00 / 0,95 | 221,66 / 221,70 / 221,89 |
+
+Sin leer el mando (una prueba que solo saca `JOY_update`), la intro toca 222,16-222,33 muestras por cuadro en los
+mismos tramos en que con el mando toca 221,58-221,79: **la parada del mando le quita 0,55 muestras por cuadro, unas
+33 por segundo** (como las 31-40 medidas en el otro port), unos 41 µs de Z80 parado en cada cuadro. El PCM sonaba
+un 0,25 % más lento (0,04 semitonos) y con un hueco de media muestra en cada cuadro.
+
+**Hallazgo:** las paradas de `md_snd_protect` dan 0. `md_snd_frames` (la bandera "el XGM2 está cargado" que mira el
+vblank) está en la `.bss` de la partida y `reset_game_vars` la pone a cero al empezar cada partida: en el juego el
+vblank **no** avisaba al XGM2 de sus DMA (lo que dice "En la Genesis", arriba, no pasaba). Medido en la ROM de la
+intro: `md_snd_frames` = 0 en el cuadro 2000.
+
+### El arreglo
+
+- **`md_snd_frames` vuelve a 1** en `md_snd_reset` (al empezar la partida): el vblank vuelve a poner la bandera
+  `XGM2_IN_DMA` del XGM2 durante sus DMA. Sin ella, el Z80 lee la ROM en medio de la DMA (en el hardware, DMA y
+  muestras corruptas).
+- **La bandera, antes del vblank** (`md_snd_early`, `md_engine.c`). El XGM2 la mira una sola vez por cuadro, en su
+  interrupción del vblank (`waitDMA`), y antes de ese punto solo usa su RAM y el YM. Si el 68000 la pone ya empezado
+  el vblank, ese cuadro el Z80 no espera. Se pone al publicar el cuadro (`md_publish`) o al terminar `pipe_wait` con
+  el cuadro todavía publicado, solo entre la línea 160 (`SND_EARLY`) y la 0xDD: antes, el Z80 puede estar todavía en
+  el principio de su cuadro anterior, se queda esperando hasta el vblank y pierde una interrupción (medido: 31-57
+  vblanks sin cuadro del Z80 en la intro); en las dos últimas líneas o ya en el vblank, puede haber pasado su espera.
+  `md_snd_prot` recuerda cómo está la bandera (no se pone dos veces).
+- **El mando, al final del vblank** (`md_pad_read`, `md_engine.c`; `NT_LATE`, `Os`, las cuatro fases de TH en
+  ensamblador como `joy.c`: en C costaba 1,1 líneas de vblank y 2 cuadros perdidos más en la intro). Si el vblank
+  empezó con la bandera puesta y nadie la soltó (`md_pad_safe`; `md_snd_protect(0)` la borra), el Z80 está en su
+  espera de la DMA y no usa el bus: se lee sin pararlo. Si no (cuadro publicado con el vblank empezado, o una carga de
+  Zebes que soltó la bandera), se lee como SGDK, con el Z80 parado. Es el protocolo de `read6Btn`, que también sirve
+  para el de 3 botones, y deja en `md_pad` el formato de SGDK (tipo << 12 | botones). Una sola lectura por vblank (el
+  mando de 6 botones cuenta los pulsos de TH y vuelve a empezar 1,5 ms después del último).
+- **`md_main.c`**: `read_joy` usa `md_pad` y el bucle ya no llama a `JOY_update` (el título y el menú, fuera de la
+  partida, siguen con SGDK). Al empezar la partida `md_pad` toma lo último que leyó SGDK. La entrada de prueba
+  (`test_input.s`, el TAS, `test_poke_ip`) no cambia: va antes que el mando. **`EXPFL=-DMD_PAD_SGDK`** vuelve a
+  `JOY_update`.
+- **Lo que se pierde:** la lógica del cuadro siguiente casi siempre empieza antes del vblank (`pipe_wait` corta en la
+  línea 184), así que `md_pad` es el del vblank anterior (`z80.py`: "mando del vblank anterior", 99 % de los cuadros):
+  en el hardware, unas 200 líneas (13 ms) más viejo que lo que leía `JOY_update`. En el emulador no se nota (GPGX
+  cambia la entrada una vez por cuadro). Si se nota en la MiSTer, `MD_PAD_SGDK`.
+
+### Lo medido después (Genesis Plus GX)
+
+| | paradas del Z80 por cuadro | del mando | muestras PCM por cuadro | vblanks sin cuadro del Z80 | cuadros perdidos |
+|---|---|---|---|---|---|
+| intro, antes | 1,04 | 0,99 | 221,655 (13282 Hz) | 0 | 63 |
+| intro, después | 2,06 | 0,04 | 222,339 (13323 Hz) | 6 | 63 |
+| Ceres hasta 7000, antes / después | 1,03 / 2,49 | 1,00 / 0,47 | 221,66 / 222,36 | 2 / 2 | 37 / 36 |
+| huida (7000-9900), antes / después | 1,01 / 2,62 | 1,00 / 0,61 | 221,70 / 222,34 | 0 / 4 | 9 / 9 |
+| Zebes (9900-), antes / después | 0,97 / 2,00 | 0,95 / 0,09 | 221,89 / 222,42 | 1 / 1 | 21 / 22 |
+
+(Muestras: solo los cuadros del Z80 de un vblank; `PLAYED_SAMPLES` es de 8 bits. Sin `JOY_update` y sin nada más, la
+prueba de antes daba 222,21 / 222,28 / 222,30 / 222,40: lo de después está a la par.)
+
+- Las paradas suben porque ahora `md_snd_protect` sí avisa al XGM2 (pone y suelta la bandera: 2 por cuadro, unos
+  pocos µs cada una, el bus se pide solo para escribir un byte). Las del mando bajan de 1 a 0,04 en la intro y a
+  0,5-0,6 en Ceres (los cuadros que se publican ya empezado el vblank).
+- **El PCM ya no pierde muestras**: 222,3 por cuadro, como sin mando (13323 Hz contra 13282). Cuadros del Z80 de
+  menos de 215 muestras: 30 → 1 en la intro. Y el XGM2 espera la DMA en 4190 de 8300 vblanks de la intro y 7518 de
+  10200 en Ceres (antes, en ninguno: `DMA_WAIT_TIME`, 0x1FC).
+- Los "vblanks sin cuadro del Z80" (el Z80 se perdió la interrupción) pasan de 0-2 a 1-6 en todo el recorrido.
+- **Cuadros perdidos** (`regress.sh`, contados en las filas): intro 62 → 62; Ceres 37 / 8 / 21 → 36 / 8 / 21; Zebes
+  39 / 8 / 21 → 38 / 8 / 21. En el TAS entero (`gen_cmp.py run`, 240000 cuadros, cuadros de la consola en que el
+  motor no avanzó): 49252 → 49682 (+0,9 %). La lectura del mando no es: el arreglo de `md_snd_frames` solo, con
+  `JOY_update`, da 49647; la ROM nueva sin leer el mando, 48989. Lo que cuesta es que el vblank vuelva a proteger sus
+  DMA (que estaba roto): el Z80 ya no lee la ROM mientras el 68000 está parado por la DMA, sino después, cuando el
+  68000 hace la lógica.
+- **Mando** (ROM de prueba con `kTestInputLen` 1 y una secuencia de botones de retrorun, `RR_PAD` 6 y 3): los
+  botones que ve el motor, `samus_x_pos` y la pose, cuadro a cuadro, iguales a los de antes en los 2065 cuadros con
+  el de 6 botones; con el de 3, 2064 de 2065 (en uno, x 152 contra 154: la carrera arranca un cuadro distinto).
+  El TAS: 114 entradas distintas contra hl, como antes.
+- **`regress.sh`**: intro, 0 distintos. Ceres y Zebes, 51 distintos (antes 33): además de los de siempre (5297-5305,
+  9998-10074), 5059-5062 y 5071-5077 (la pelea con Ridley: los tiles de Samus a medio escribir en algún cuadro; la
+  referencia ya los tiene a medio escribir en 5073-5077, es una carrera del vblank que ya estaba y que el arreglo de
+  la protección corre de sitio), 5357 (diez filas del texto de la cuenta atrás, el cuadro siguiente igual) y 10308
+  (el último, el recorrido acaba un cuadro antes). Hay que mirarlos y, si se aceptan, rehacer la referencia.
+
+### Pendiente
+
+- Probarlo en la MiSTer y en una consola: el retraso de 13 ms del mando y que no haya ruidos con el Z80 sin parar.
+- El título y el menú siguen con `JOY_update` y `SYS_doVBlankProcess` de SGDK (el Z80 parado al leer el mando).
+- Ceres para el Z80 al leer el mando en la mitad de los cuadros (los publicados con el vblank empezado).
+- La carrera de los tiles de Samus en la pelea con Ridley (5059-5077), que ya estaba.
+
+## Los chasquidos de la MiSTer y la nota del final del diario (2026-12-29, rama `claude/mando-z80`)
+
+Lo que oyó Edwin en la MiSTer con la ROM de la rama (`5425385`): un chasquido al subir por el primer ascensor y antes
+de que el segundo ojo abra su haz, y la última nota del diario de la intro que seguía sonando suave.
+
+### Los chasquidos: la bandera de DMA (nuevos de la rama)
+
+Se grabó el TAS (`gen_cmp.py build`, 45000 cuadros, `RR_WAV` y `ztrace` de la RAM del Z80) con tres ROM: la rama, la
+rama con `MD_PAD_SGDK` (la bandera sí, el mando de SGDK) y la rama como main (`MD_PAD_SGDK` y `md_snd_frames` en 0).
+
+| | vblanks sin cuadro del Z80 | tramos de 3 o más | esperas de la DMA de 100 muestras o más |
+|---|---|---|---|
+| rama (`5425385`) | 645 | 115 (hasta 14 vblanks seguidos) | 173 |
+| rama con `MD_PAD_SGDK` | 666 | 117 (hasta 14) | 175 |
+| como main / ahora | 17 | 0 (ninguno de más de 1) | 0 |
+
+- Lo causa `md_snd_frames = 1`, no la lectura del mando (con `MD_PAD_SGDK` pasa igual). Con la bandera puesta el XGM2
+  espera en `waitDMA` (su interrupción del vblank), y las cargas de `md_zebes.c` la tienen puesta mientras
+  descomprimen y suben tiles: el Z80 no sale de la espera en varios cuadros (las puertas, el ascensor).
+- En `waitDMA` el XGM2 sigue sacando muestras de su búfer de 256 (4 segmentos de 64, unos 19 ms) pero no lo llena: el
+  lector da la vuelta, repite lo viejo y pasa por el segmento que la mezcla dejó a medias. La RAM del Z80 muestra ahí
+  40-64 bytes 0x00 (el DAC al mínimo): en la grabación, pulsos de -8000 de 2,5 ms, uno por vuelta. En el TAS, al
+  salir de la sala de la bola en el ascensor (cuadro 12641-12643 de la consola): dos pulsos; como main, ninguno. Las
+  otras esperas largas repiten 19 ms del sonido de antes (un zumbido corto). El caso del ojo no cae en el recorrido
+  del TAS (en la sala del ojo no hay esperas); es el mismo mecanismo en la puerta o la carga anterior.
+- **Arreglo:** se revierte `5425385` (la bandera vuelve a no ponerse en la partida y el mando se lee con `JOY_update`).
+  Lo que se ganaba con el mando (0,25 % de muestras PCM) no se oye.
+
+### La nota del diario: el PSG que no se calla (estaba en main)
+
+- El SNES (`CinematicFunction_Intro_Func15b` $8B:B207) pide la pista 0 al terminar la última página: el N-SPC suelta
+  todas las voces y queda el eco, unos 20 cuadros (grabado con `snesref.py`: 1509 → 750 → 12 de RMS en 9460-9480).
+- La Genesis pide lo mismo en el mismo cuadro (`music_play(0)` → `XGM2_stop`). La pista $36/5 (`mksnd.py`) no termina:
+  da la vuelta (lazo 1410-6498); en el cuadro del pedido va por el 1718, con tres voces FM y el **tono 0 del PSG a
+  atenuación 14 (suave)**. El XGM2 calla el FM (SL/RR al máximo y key off; el YM2612 está en el bus del Z80) y pide
+  callar el PSG, que escribe en su interrupción **después de `waitDMA`**: el PSG está en el VDP, en el bus del 68000.
+  Sin la bandera de DMA (main), esa escritura cae durante las DMA del vblank del 68000. Genesis Plus GX no lo
+  modela (con el núcleo MAME y con Nuked se calla en 1 cuadro), el hardware sí puede perderla.
+- Prueba en el emulador: con la ROM de la intro y `PSG_mute` del XGM2 anulado (un `RET` en la ROM, como si la
+  escritura se perdiera), después del pedido queda un tono de RMS 82 hasta el vuelo a Ceres (330 cuadros, 5,5 s): lo
+  que se oía. Con el arreglo, el mismo caso se calla en 3 cuadros (RMS 19 → 1 → 0, como la ROM normal).
+- **Arreglo** (`md_snd.c`): `music_silence` cuenta 3 cuadros (`psg_quiet`, un byte) y `md_snd_frame` calla los
+  cuatro canales del PSG desde el 68000 (`psg_off`, `NT_LATE`, `Os`): para entonces el Z80 ya tomó el pedido y no
+  toca más el PSG, y el 68000 escribe fuera de las DMA. Si antes empieza otra pista (`XGM2_play`) no se hace: la
+  pista nueva escribe su PSG. Vale para todos los silencios (pista 0, cambios de conjunto, al empezar la partida).
+- El resto de la música sigue escribiendo el PSG en la interrupción del Z80, durante las DMA del vblank: en el
+  hardware alguna nota del PSG puede perderse a media pista (se corrige con la nota siguiente). Para eso haría falta la
+  bandera de DMA solo durante la DMA de cada vblank, nunca varios cuadros (pendiente).
+
+### Regresión
+
+`regress.sh`: intro 0 distintos. Ceres y Zebes: con el revertido solo, 33 (los de main, idénticos fila a fila a la
+corrida de antes de la rama); con el PSG, 34: 5297 ya no difiere y difieren 5101 (la pelea con Ridley: los tiles de
+Samus a medio escribir, la carrera del vblank de 5059-5077) y 5357 (el texto de la cuenta atrás, ya visto en la
+rama): `md_snd_frame` corre tres cuadros más después de cada silencio y mueve unas líneas esas carreras que ya
+estaban. El cuadro siguiente a cada uno, igual.
+
+### Pendiente
+
+- En la MiSTer: que ya no haya chasquidos en el ascensor ni en el ojo, y que el diario termine sin la nota.
+- La bandera de DMA bien puesta (solo la DMA de cada vblank) para que el PSG de la música no pierda escrituras.
+
+**Prólogo aprobado (2026-12-31).** El usuario aprueba el prólogo como suena en `prologo_3_nueva_piano2` (entrega TIMBAL2): `0x36 31 timbal_snes` y `0x36 25 piano2`, con piano 24/27 y coro 36. `timbal_pcm` en toda la canción se probó y se descartó (redobles algo más lejos del SNES).
+
+**Título aprobado (2026-12-31).** El usuario aprueba `titulo_3_nueva_organo_bajo`: la elección del repaso con `0x03 24 b_env_d_bajo` (el acorde 0,5 dB más suave que `b_env_d`).

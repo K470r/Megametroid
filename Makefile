@@ -5,7 +5,11 @@
 #   make full       data + ROM (antes: sh native/md/build.sh)
 #   make host       el motor en el PC (host/check, host/mkinit...)
 #   make snd        rehace solo el sonido (tools/snd/mksnd.py, con tools/snd/instrumentos.txt) y la ROM: para ajustar
-#                   los instrumentos a oído (docs/55)
+#                   los instrumentos a oído (docs/55). Con MM_SND_ESTILO=a|b (make snd MM_SND_ESTILO=a), las pistas de
+#                   tools/snd/arreglos.txt suenan con ese estilo (docs/55, "Estilos"); sin él, como hoy. Un `make rom`
+#                   después usa el sonido que quedó: para volver al de hoy, `make snd` sin MM_SND_ESTILO.
+#                   Con MM_SND_VARIANTE=fiel|media|sega|eleccion, los instrumentos de B ajustados por
+#                   tools/snd/timbres.py (tools/snd/variantes_b.txt, eleccion_b.txt; docs/55, "Timbres")
 #   make fur        las canciones del juego como proyectos de Furnace en work/furnace/ (tools/snd/mkfur.py, docs/55)
 #   make clean      borra out/
 #
@@ -20,6 +24,8 @@
 # Variables (de la línea de comandos o del entorno, como antes):
 #   GDK (SGDK: third_party/SGDK)  CROSS (m68k-linux-gnu-)  OPT (optimización del motor)
 #   TEST=1 (entrada grabada)  TEST_INTRO=1  NOHAZE=1  LAGLOG=1 [LAG_BASE=n]  LATE_MAX=n  STOP_AT=n  EXPFL="..."
+#   MM_SND_ESTILO=a|b (make snd: el estilo de la música)  EXPFL=-DMD_SND_ROCOLA (rocola para medir la música, docs/55)
+#   LDFL="..." (opciones de más para el enlace, p. ej. -Wl,--wrap=... de las mediciones: docs/55)
 
 # semilla de Python fija: datos iguales en todo equipo (tools/conv/make_data.sh)
 export PYTHONHASHSEED := 0
@@ -131,7 +137,7 @@ all release rom: $(OUT)/rom.bin
 
 # --- las opciones con que se compiló: si cambian (TEST=1, OPT...), se recompila todo ---------------------------------
 FLAGS_STAMP := $(OBJ)/flags.txt
-FLAGS_NOW := $(FL) | $(FF) | $(I_CORE) | $(I_MD) | $(GDK)
+FLAGS_NOW := $(FL) | $(FF) | $(I_CORE) | $(I_MD) | $(GDK)$(if $(LDFL), | $(LDFL))
 $(shell mkdir -p $(OBJ); [ "$$(cat $(FLAGS_STAMP) 2>/dev/null)" = '$(FLAGS_NOW)' ] || printf '%s' '$(FLAGS_NOW)' > $(FLAGS_STAMP))
 
 DEPS := -MMD -MP
@@ -184,12 +190,12 @@ $(OBJ)/sega.o: $(HDR)/out/rom_header.bin $(GDK)/src/boot/sega.s
 
 $(OUT)/rom.out: $(OBJ)/sega.o $(OBJS) $(EXTRA_OBJ) $(SRC)/boot/md_ssf2.ld
 	$(CC) -m68000 -fno-use-linker-plugin -fno-lto -n -T $(SRC)/boot/md_ssf2.ld -nostdlib $(OBJ)/sega.o $$(ls $(OBJS)) $(EXTRA_OBJ) \
-	    $(GDK)/lib/libmd.a $(GDK)/lib/libgcc.a -o $@ -Wl,--build-id=none -Wl,-z,noexecstack -Wl,--gc-sections -Wl,-Map,$(OUT)/rom.map
+	    $(GDK)/lib/libmd.a $(GDK)/lib/libgcc.a -o $@ -Wl,--build-id=none -Wl,-z,noexecstack -Wl,--gc-sections -Wl,-Map,$(OUT)/rom.map $(LDFL)
 $(OUT)/rom.bin: $(OUT)/rom.out
 	$(OBJCOPY) -O binary $< $@
 	$(NM) -n $< > $(OUT)/symbol.txt
 	python3 $(ROOT)/tools/emu_harness/md_fix_rom.py $@
-ifeq ($(TEST)$(TEST_INTRO)$(EXPFL),)
+ifeq ($(TEST)$(TEST_INTRO)$(EXPFL)$(LDFL),)
 	@v=$$(sh $(ROOT)/tools/version.sh); cp $@ $(OUT)/Megametroid_$$v.bin; echo "ROM: out/Megametroid_$$v.bin"
 endif
 	ls -l $@

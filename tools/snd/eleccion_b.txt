@@ -31,12 +31,12 @@
 0x06 27 lluvia_snes   # Crateria, repaso (2026-12-31): las ráfagas de la lluvia con la muestra del SNES en el canal PCM 1, junto con la 26 (pcm_mezcla; 13 copias, 163 KB por pista, a 13300 Hz: a 6650 el Z80 toca la mitad de cada copia): nota 4 -> 75, espectro 15,5 -> 1,7 dB; en el juego 06/5 croma 0,733 -> 0,841, envolvente 0,879 -> 0,939. Antes: b (tipo=auto: una nota FM de 2 kHz)
 0x06 24 organo7   # Brinstar azul dormido, segundo intento (2026-12-31; solo la pista 7: pista=7, la 5 y la 6 aprobadas siguen con b): el acorde grave como un órgano (algoritmo 5, la 2ª/3ª/4ª fuertes y de la 6ª a la 10ª a -9..-16 dB; entra en 0,6 s como el SNES), la pista 5 dB más fuerte (nivel7=0: en el juego el piso del DAC de 9 bits arriba de 2 kHz pasa de -19..-29 a -28..-39 dB en 1-4 s; la canción +4,0 dB contra el SNES, antes -4,0), callado debajo de TL 56, techo TL 11. prologo.py nota 39 -> 60 (espectro 8,6 -> 4,4 dB, sube 133 -> 339 ms, SNES 350). Antes: b (tipo=auto: 1ª, 2ª, 3ª y 8ª)
 0x06 25 coro_snes   # Brinstar azul dormido, tercer intento (2027-01-01; solo la pista 7): el coro grabado del SNES por el canal PCM 1, la nota entera (página propia de la pista, docs/55 "Brinstar dormido, tercer intento: el coro"): espectro 2,2 -> 0,6 dB, la intensidad de cada armónica fluctúa como en el SNES (0,90/0,76; antes 0,10: un seno quieto). Antes: coro7 (rechazado: "sigue sonando como un piano sin efectos")
-0x09 24 golpe_snes   # Crateria despierta (2027-01-01); pcm_tapa=9 (docs/48: la cola debajo del coro no pide copia)
+0x09 24 timbal_banco   # (2027-01-01) el banco común de percusión (docs/55 "El banco de percusión"): las mismas copias en todas las canciones. Antes: golpe_snes
 0x09 27 conjunto_vivo   # Crateria despierta (2027-01-01)
-0x09 28 coro_snes   # Crateria despierta (2027-01-01)
-0x09 29 coro_snes   # Crateria despierta (2027-01-01)
-0x09 30 pad_vivo2   # el sonido B3 más chico (2027-01-01, docs/48): las voces en FM, cada armónica con el movimiento de la grabación: 246 KB menos que pad_snes (CLAP 0,908 -> 0,814; envolvente igual, 0,953). Antes: pad_snes
-0x09 31 viento_snes   # Crateria despierta (2027-01-01)
+0x09 28 coro_fm   # (2027-01-01) lo tonal en FM (docs/55 "El banco FM"): el coro vuelto a armar con cuatro senos que siguen la grabación; oído de la canción 4,0 -> 4,3, 75 KB menos. Antes: coro_snes
+0x09 29 coro_fm   # (2027-01-01) lo mismo. Antes: coro_snes
+0x09 30 pad_fm   # (2027-01-01) las voces graves, lo mismo: un canal por nota (oído solo 6,5 -> 5,7). Antes: pad_vivo2
+0x09 31 viento_banco   # (2027-01-01) el viento, un fondo del banco (el lazo de la muestra, a 6650 Hz). Antes: viento_snes
 0x0C 24 cornos   # Crateria despierta (2027-01-01)
 0x0C 25 conjunto_vivo   # Crateria despierta (2027-01-01)
-0x0C 26 timbal_snes   # Crateria despierta (2027-01-01)
+0x0C 26 timbal_banco   # (2027-01-01) el banco común de percusión. Antes: timbal_snes

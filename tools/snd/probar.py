@@ -42,6 +42,7 @@ mksnd.brr.SEGUIR = True                         # (como mksnd.py con un estilo)
 class Prueba:
     def __init__(self, rom, song, track):
         self.rom, self.song, self.track = rom, song, track
+        mksnd.banco.ROM = rom
         self.spc = mksnd.Spc(rom, WORK / "spc")
         self.c = T.Cancion(rom, song, track, self.spc)
         self.frames = self.c.end                     # (cuadros de 60 Hz, como mksnd)
@@ -101,14 +102,22 @@ class Prueba:
             r = real_mz(*a, **k)
             pcm.update(n=pcm.get("n", 0) + len(r[1]), kb=pcm.get("kb", 0) + sum(len(b) for b, _ in r[1].values()) // 1024)
             return r
+        real_bc = mksnd.banco.plan
+
+        def plan_bc(*a, **k):                         # (y las del banco común)
+            r = real_bc(*a, **k)
+            pcm.update(n=pcm.get("n", 0) + len(r[1]), kb=pcm.get("kb", 0) + sum(len(b) for b, _ in r[1].values()) // 1024)
+            return r
+        mksnd.banco.plan = plan_bc
         mksnd.pcm_alto_plan = plan
         mksnd.pcm_mezcla_plan = plan_mz
         try:
             vg = mksnd.convert_track(c.st[:self.frames], instrs, None, self.frames, mksnd.MIX, trace=trace,
-                                     rules=mksnd.Rules(reg[(self.song, self.track)], pat), drums=drums)
+                                     rules=mksnd.Rules(reg.get((self.song, self.track), [("estilo", {})]), pat), drums=drums)
         finally:
             mksnd.pcm_alto_plan = real
             mksnd.pcm_mezcla_plan = real_mz
+            mksnd.banco.plan = real_bc
         return vg, pcm
 
     def genesis(self, elec=None, extra=None):

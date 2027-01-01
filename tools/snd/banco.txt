@@ -1,0 +1,26 @@
+# El banco común de percusión (docs/48 y docs/55, "El banco de percusión"): un solo golpe grabado por tipo para todas las
+# canciones. Norma (2027-01-01): PCM solo para esto; lo tonal va en FM (resint=, vivo=).
+#
+#   TIPO snes CONJ MUESTRA clave=valor...     la muestra del SNES, sacada de tu ROM al compilar (nunca a git)
+#   TIPO propio NOMBRE clave=valor...         una de bateria.py, hecha para la altura altura= del DSP
+#
+#   hz=N       a cuántas muestras por segundo van las copias (6650 o 13300)
+#   afina=C    la rejilla de alturas: un semitono cada uno, corrida C cents desde $1000
+#   rejilla=S  cada cuántos semitonos (1)            paso=dB   cada cuánto un nivel (6)
+#   niveles=N  cuántos niveles (4)                   largo=S   lo que dura una copia, como mucho (segundos)
+#   fin=dB     la copia termina cuando queda a dB debajo de su pico (-30)
+#
+#   vuelta=S   un fondo (fondo=1 en la variante: viento, lluvia): los segundos que se repiten, cerrados en sí mismos
+#
+# En variantes_b.txt: CONJ MUESTRA nombre tipo=bateria banco=TIPO[:SEMITONOS] [pcm_db=dB] capa=0 perc=...
+#   SEMITONOS: cuánto más aguda que la nota suena la del banco (una muestra de otro golpe, afinada distinto)
+timbal snes 0x36 31 hz=6650 afina=40 rejilla=1 paso=6 niveles=3 largo=1.0 fin=-22
+tom snes 0x27 25 hz=6650 afina=0 rejilla=1 paso=4 niveles=5 largo=0.6 fin=-22          # el tom agudo de los jefes
+bombo snes 0x18 24 hz=6650 afina=0 rejilla=1 paso=4 niveles=5 largo=0.6 fin=-22        # el golpe grave de Norfair
+caja snes 0x0F 26 hz=6650 afina=0 rejilla=1 paso=4 niveles=5 largo=0.5 fin=-22         # el redoblante de Brinstar
+hihat snes 0x24 24 hz=13300 afina=0 rejilla=2 paso=4 niveles=4 largo=0.25 fin=-25      # el charles (cerrado, y abierto más grave)
+tic snes 0x12 30 hz=13300 afina=0 rejilla=2 paso=4 niveles=4 largo=0.1 fin=-25         # un charles cortísimo (9 ms)
+plato propio plato_b altura=0x1EE hz=13300 rejilla=2 paso=6 niveles=3 largo=2.2 fin=-25   # nuestro (el del título es una copia entera)
+viento snes 0x09 31 hz=6650 afina=16 rejilla=1 paso=4 niveles=8 vuelta=1.2                # un ruido oscuro con su lazo: viento de fondo
+rafaga snes 0x06 27 hz=6650 rejilla=1 paso=6 niveles=3 largo=1.6 fin=-22                # una ráfaga que baja
+sala snes 0x2D 24 hz=6650 rejilla=1 paso=4 niveles=5 vuelta=1.5                         # el ambiente de Ceres, un trozo que se repite

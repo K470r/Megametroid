@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import brr                                          # noqa: E402
+import banco                                           # noqa: E402
 import sfxlist                                      # noqa: E402
 
 RATE_IN = 32040                                     # 534 muestras por cuadro (RtlRenderAudio)
@@ -478,6 +479,13 @@ def make_instr(ram, song, srcn, table, patches=None):
     ins.suelta = {int(k[6:]): int(v) for k, v in kv.items() if k.startswith("suelta") and k[6:].isdigit()}
     ins.pansin = {int(k[6:]): [tuple(int(x) for x in r.split("-")) for r in v.split(",") if r]
                   for k, v in kv.items() if k.startswith("pansin") and k[6:].isdigit()}
+    # banco=TIPO[:SEMITONOS] (docs/55, "El banco de percusión"): los golpes, con la muestra de ese tipo del banco común
+    # (banco.txt), a la altura de cada uno (y SEMITONOS más aguda) y pcm_db más suave
+    # fondo=1: un ruido sostenido (viento, lluvia): una vuelta del banco detrás de otra mientras suena y sin otro golpe
+    ins.banco = kv.get("banco") if ins.kind == "bateria" else None
+    ins.fondo = kv.get("fondo", "0") == "1"
+    if ins.banco:
+        ins.pcm, ins.pcm_db, ins.pcm_min = None, float(kv.get("pcm_db", 0)), float(kv.get("pcm_min", -30))
     if ins.kind == "bateria" and "pcm" in kv:
         ins.pcm = kv["pcm"]
         ins.pcm_db = float(kv.get("pcm_db", 0))     # (el PCM más suave: dB que se restan a cada golpe)
@@ -577,7 +585,7 @@ def apply_track_level(instrs, track):
         d = getattr(ins, "nivel", {}).get(track)
         if d:
             ins.vol += d
-            if ins.kind == "bateria" and ins.pcm:
+            if ins.kind == "bateria" and (ins.pcm or ins.banco):
                 ins.pcm_db += d
     return instrs
 
@@ -663,8 +671,10 @@ def read_variants(estilo):
 def read_choice(estilo):
     """tools/snd/eleccion_<x>.txt: CONJ SRCN variante (fiel, media, sega o b) -> {(conj, srcn): variante}"""
     out = {}
-    f = HERE / f"eleccion_{estilo}.txt"
-    if f.exists():
+    # MM_SND_AHORRO=1: encima, las alternativas que ahorran de eleccion_<x>_fm.txt
+    for f in [HERE / f"eleccion_{estilo}.txt"] + [HERE / f"eleccion_{estilo}_fm.txt"] * (os.environ.get("MM_SND_AHORRO") == "1"):
+        if not f.exists():
+            continue
         for line in f.read_text().splitlines():
             p = line.split("#")[0].split()
             if len(p) >= 3:
@@ -1751,6 +1761,9 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
     pcm_last = -1                                     # (un golpe de batería por cuadro)
     alto_plan, alto_bank = pcm_alto_plan(V, instrs, n, drums, hit)
     mezcla_plan, mezcla_bank = pcm_mezcla_plan(V, instrs, n, hit, loop, oir)
+    banco_plan, banco_bank = banco.plan(V, instrs, n, hit, oir)
+    mezcla_plan.update(banco_plan)
+    mezcla_bank.update(banco_bank)
     mezcla_plan.update(nota_plan)                     # (pcm_nota: también en cualquier cuadro)
     mezcla_bank.update(nota_bank)
     alto_bank.update(mezcla_bank)
@@ -2569,6 +2582,7 @@ def main():
     tracks = {}                                        # (conjunto, pista) -> (tipo 1 XGM2 / 2 PCM, bytes)
     track_pcm = set()                                  # las pistas XGM2 con golpes en el canal PCM 1 (SndMusic.pcm:
                                                        # md_snd.c lleva ahí los efectos de la biblioteca 1 a otro canal)
+    banco.ROM = rom
     brr.SEGUIR = bool(ESTILO)                          # (el lazo de la muestra sigue como en el DSP: brr.py)
     con_muestras = {}                                  # de esas, las de las páginas: Xgc, con las muestras aparte
     for song, track, tipo, frames in read_music(HERE / "musica.txt", ESTILO):

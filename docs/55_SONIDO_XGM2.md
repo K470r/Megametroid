@@ -1981,6 +1981,73 @@ organo de iglesia ohhhhhh, proufundo, en geénsis sigue sonando como un piano si
 profundidad), el instrumento no es, hay que hacer uno que sea mas como coro de iglesia". El órgano 24 (`organo7`) no lo
 criticó: queda igual.
 
+### Brinstar dormido, tercer intento: el coro (2027-01-01)
+
+Solo cambia la muestra **25** de la 06/7 (la voz de 8,8 s). Elegida: `0x06 25 coro_snes` (`eleccion_b.txt`).
+
+**Por qué sonaba a piano.** En el SNES la 25 es un coro grabado: cada armónica es un racimo de líneas a 2,27 Hz una de
+otra (la 2ª ocupa ±25 Hz, la 4ª ±35), así que su intensidad sube y baja todo el tiempo. Un seno de la Genesis está
+quieto. La medida es el *contraste*: la desviación de la intensidad de la 2ª y la 4ª armónica, 0 = un seno, cerca de
+1 = un coro. Un vibrato, un LFO o un DT no lo suben; varias voces desafinadas sí. Todo sobre la frase real:
+
+| variante | | canales | contraste 2ª/4ª | CLAP con el SNES | nota | espectro | sube (SNES 2656 ms) |
+|---|---|---|---|---|---|---|---|
+| SNES | | | 0,90 / 0,75 | 1 | | | |
+| `coro7` (rechazada) | dos senos y sus armónicas | 1 FM | 0,10 / 0,11 | 0,00 | 85 | 2,2 dB | 2717 |
+| `coro_lento` | un canal con DT y LFO: sigue siendo piano | 1 FM | 0,09 | | 78 | 3,7 | |
+| `coro_doble` | la voz y dos copias a ±22 cents | 3 FM | 0,83 / 0,66 | 0,11 | 80 | 3,4 | |
+| `coro_profundo` | copias atrasadas y una más grave | 4 FM | 0,69 / 0,67 | 0,21 | 80 | 3,4 | 2989 |
+| `coro_ancho` | cuatro voces, dos a los lados | 4 FM | 0,76-0,84 / 0,77-0,80 | 0,19 | 83 | 2,6 | 2972 |
+| `coro_cuatro` | cuatro voces de cuatro senos (lo mejor en FM) | 4 FM | (lo mismo) | 0,32 | 80 | 2,4 | 2933 |
+| **`coro_snes`** | la grabación del SNES por el PCM | DAC | **0,90 / 0,76** | **0,77** | **98** | **0,6** | **2639** |
+
+**Por qué el PCM entra ahora** (el segundo intento lo había descartado):
+- **Corrido sobre el cero** (`CENTRO`). El escalón del DAC del YM2612 está en el cruce por cero. La muestra va
+  desplazada hacia arriba según su volumen (hasta 32 escalones): no lo cruza, y el piso casi desaparece.
+- **Página propia para la pista.** La página del conjunto 06 está llena. `mksnd.py` (`pista_aparte`) saca de ella la
+  pista más grande y la pone en otra página (28, 502 KB) con los efectos que se piden mientras suena (`sndmap.py`,
+  `per_track`: 8, 73 KB). En `kSndMusic` queda una fila `kind=3` con el número de página; `music_play` cambia la ventana 6
+  y vuelve a buscar. Sin RAM nueva. `snd_page_ok` guarda el número de la página, así `SfxMemo` no devuelve un efecto
+  de la otra. `snd_page_now` y `snd_map_page` van en `.late_text` sin `inline`: la ROM fija está al borde.
+- **Las puntas de cada nota a 6650 Hz** (`MEDIA`). La nota entera (5,2 s) a 13300 Hz son 614 KB; lo que está a más de
+  6 dB de su máximo va a media velocidad: 438 KB, 9 copias de 3 tramos, sin recortar. Los recortes sonaban a nota
+  cortada (sube 1739 ms).
+- **El largo a media velocidad en la música** (`xgc_medias`). El Z80 saca el largo de la dirección siguiente de la
+  tabla y a 6650 Hz toca solo la mitad. Cada muestra pasa a tener dos entradas (su dirección y la que da su largo). El
+  XGC lleva los comandos FM comprimidos: se abren, se cambian y se vuelven a comprimir (`xgc_abre`/`xgc_cierra`,
+  comprobados con las 39 pistas de la elección: abren y cierran igual, ±2 bytes contra `XGCPacker`).
+
+Claves nuevas de `variantes_b.txt`: `pcm_nota=PICO:CORTE:CRUCE[:JUNTA[:CENTRO[:MEDIA]]]`, y para FM
+`coro=C:DB[:N[:LADO]],...` (copias desafinadas C cents, DB dB, N cuadros después), `coro_parche=`, `vibrato=C:HZ`,
+`lfohz=N`.
+
+**En el juego** (TAS, la sala de la Morph Ball, música sola, 19 s):
+
+| | sonoridad | croma | envolvente | CLAP 8,9-19 s | con efectos (croma / env) |
+|---|---|---|---|---|---|
+| rechazada | +4,0 dB | 0,885 | 0,974 | 0,28 | 0,762 / 0,974 |
+| **`coro_snes`** | +4,1 | **0,897** | 0,967 | **0,61** | 0,738 / **0,984** |
+| `coro_cuatro` | +4,2 | 0,882 | 0,954 | 0,40 | 0,746 / 0,959 |
+| `coro_ancho` | +4,1 | 0,885 | 0,967 | 0,38 | 0,752 / 0,979 |
+
+(El SNES mismo, filtrado a 4-8 kHz, da 0,69-0,76 contra sí: 0,61 está cerca de lo que esta medida puede dar.) Mezcla de la
+25: -4,8 dB (SNES -4,3). El órgano 24 no se tocó. Los 12 efectos que pide el juego en esa sala tienen su sonido.
+
+**Lo que falta contra el SNES:** el coro sale por el centro (el SNES, en el juego, no es mono: correlación entre lados
+0,79; la Genesis 1,00); arriba de 5,5 kHz queda un soplo a -35 dB (SNES -65; la rechazada -38); el principio de la primera
+nota (8,8-9,5 s) es lo más suave y lo más cerca del piso. No probado en consola.
+
+**06/5 y 06/6 no cambian** (sha1 contra 37da23b): por contenido solo cambian `kSndMus06_7.vgm`/`.xgc` (y su copia en
+`kSndPcm`; los números de los `kSndPcm` siguientes se corren). Sin estilo, nada cambia (433 archivos).
+
+```
+python3 tools/snd/prologo.py sm/sm.smc --cancion 0x06/7 --medir --solo 25 --variantes coro_cuatro,coro_ancho,coro7 --audio carpeta
+make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion
+```
+
+Los archivos (no van a git): `out/entrega/brinstar_dormido_3/`, `Megametroid_<v>_BRINSTAR_DORMIDO_3.zip` y
+`Megametroid_<v>_MUSICA_B3_BRINSTAR_DORMIDO_3.zip`; las grabaciones en `work/snd/brinstar_dormido3/`.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

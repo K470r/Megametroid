@@ -17,19 +17,20 @@ def tables(path):
     for blk in re.split(r"\n    \.global ", s):
         name = blk.split("\n", 1)[0].strip()
         rows_sfx = re.findall(r"\.byte (\d+), (\d+), (\d+), (\d+), 0, 0", blk)
-        rows_mus = re.findall(r"\.byte (\d+), (\d+), ([12]), 0\n    \.long kSndPcm", blk)
+        rows_mus = re.findall(r"\.byte (\d+), (\d+), ([123]), (\d+)\n    \.long", blk)
         if name == "kSndSfx":
             fixed = {(int(a), int(b)) for a, b, c, d in rows_sfx}
         elif name == "kSndMusic":
-            music_fixed = {int(b) for a, b, c in rows_mus}
+            music_fixed = {int(b) for a, b, c, d in rows_mus}
         elif name == "kSndSetPage":
             set_page = [int(x) for x in re.search(r"\.byte ([\d, ]+)", blk).group(1).split(",")]
         else:
             m = re.match(r"kSndPage(\d+)(Music|Sfx)$", name)
             if m:
-                pg = pages.setdefault(int(m.group(1)), {"music": set(), "sfx": set()})
+                pg = pages.setdefault(int(m.group(1)), {"music": set(), "sfx": set(), "otra": {}})
                 if m.group(2) == "Music":
-                    pg["music"] = {(int(a), int(b)) for a, b, c in rows_mus}
+                    pg["music"] = {(int(a), int(b)) for a, b, c, d in rows_mus if c != "3"}
+                    pg["otra"] = {(int(a), int(b)): int(d) for a, b, c, d in rows_mus if c == "3"}   # (music_other)
                 else:
                     pg["sfx"] = {(int(a), int(b), int(c)) for a, b, c, d in rows_sfx}
     return fixed, music_fixed, pages, set_page
@@ -39,16 +40,21 @@ def main():
     fixed, music_fixed, pages, set_page = tables(sys.argv[1])
     cur = int(sys.argv[3], 16) if len(sys.argv) > 3 else None
     miss, ok = {}, 0
+    nada = {"music": set(), "sfx": set(), "otra": {}}
+    pag = set_page[cur] if cur is not None else 0
     for line in open(sys.argv[2]):
         p = line.split()
         if len(p) < 5:
             continue
         f, kind, a, b = int(p[0]), p[2], int(p[3]), int(p[4])
         if kind == "up":
-            cur = a
+            cur, pag = a, set_page[a]
             continue
-        pg = pages.get(set_page[cur], {"music": set(), "sfx": set()}) if cur is not None else {"music": set(), "sfx": set()}
+        pg = pages.get(pag, nada)
         if kind == "play":
+            if a > 4 and (cur, a) in pg["otra"]:      # (la pista está en su página: music_other)
+                pag = pg["otra"][(cur, a)]
+                pg = pages.get(pag, nada)
             if a == 0 or a in music_fixed or (cur, a) in pg["music"]:
                 ok += 1
             else:

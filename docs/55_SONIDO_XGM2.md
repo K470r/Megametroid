@@ -1975,6 +1975,12 @@ python3 tools/snd/juego.py --comparar snes_mus.wav:5344 nueva=n2m/tas.wav:11532 
 Los archivos (no van a git): `out/entrega/brinstar_dormido/`, `Megametroid_<v>_BRINSTAR_DORMIDO.zip` y
 `Megametroid_<v>_MUSICA_B3_BRINSTAR_DORMIDO.zip`; las grabaciones en `work/snd/brinstar_dormido/`.
 
+**Brinstar dormido, segundo intento: rechazado (2027-01-01)** por la muestra 25 (la voz que entra a 8,8 s; comparó
+`25_0_snes.mp3` con `25_2_nueva.mp3`): "No se aprueba la nueva por culpa de este instrumento, en snes suena mas como
+organo de iglesia ohhhhhh, proufundo, en geénsis sigue sonando como un piano sin efectos (solo tiene una leve
+profundidad), el instrumento no es, hay que hacer uno que sea mas como coro de iglesia". El órgano 24 (`organo7`) no lo
+criticó: queda igual.
+
 ### Familias de instrumentos (2026-12-30)
 
 En B3 había muestras del SNES con un instrumento Genesis de otra familia; Edwin confirmó de oído: el plato del título

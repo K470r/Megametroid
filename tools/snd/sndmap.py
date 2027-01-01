@@ -350,7 +350,7 @@ def build(rom_path, log=None):
                     if door in (0, 0xFFFF):
                         break
                     p += 16
-            info[(ra, st)] = {"set": rom.byte(s + 4), "sfx": sfx - glob, "code_sets": music_code, "doors": doors,
+            info[(ra, st)] = {"set": rom.byte(s + 4), "track": rom.byte(s + 5), "sfx": sfx - glob, "code_sets": music_code, "doors": doors,
                               "cond": cond}
     by_room = {}
     for (ra, st) in info:
@@ -375,6 +375,23 @@ def build(rom_path, log=None):
                     if not active[k2] <= active[k]:
                         active[k] |= active[k2]
                         changed = True
+    # y por pista (las páginas de una sola pista, mksnd.py): lo mismo, con la pista de la cabecera
+    act_t = {k: ({(i["set"], i["track"])} if i["set"] else set()) for k, i in info.items()}
+    changed = True
+    while changed:
+        changed = False
+        for k, i in info.items():
+            if i["set"]:
+                continue
+            for nb in i["doors"]:
+                for k2 in nb_states(nb, i["cond"]):
+                    if not act_t[k2] <= act_t[k]:
+                        act_t[k] |= act_t[k2]
+                        changed = True
+    per_track = {}
+    for k, i in info.items():
+        for st in act_t[k]:
+            per_track.setdefault(st, set()).update(i["sfx"])
     per_set = {}
     for k, i in info.items():
         for s in active[k]:
@@ -389,7 +406,7 @@ def build(rom_path, log=None):
     cine_sfx |= {k for (b, _), ks in dec.req_param.items() if b == 0x8B for k in ks}
     for s in cine_sets:
         per_set.setdefault(s, set()).update(cine_sfx - glob)
-    return {"global": glob, "per_set": per_set, "rooms": info, "active": active, "dec": dec, "cine_sets": cine_sets}
+    return {"global": glob, "per_set": per_set, "rooms": info, "active": active, "per_track": per_track, "dec": dec, "cine_sets": cine_sets}
 
 
 def main():

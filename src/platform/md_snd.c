@@ -19,8 +19,9 @@
 #include <genesis.h>
 
 typedef struct {                                   /* kSndMusic (md_snd_data.s) */
-  u8 song, track, kind, pcm;                       /* kind: 1 XGM2, 2 PCM (las voces); pcm: la pista XGM2 toca
-                                                      golpes en el canal PCM 1 (la batería de los estilos) */
+  u8 song, track, kind, pcm;                       /* kind: 1 XGM2, 2 PCM (las voces), 3 la pista está en otra página
+                                                      (pcm: cuál; music_other); pcm: la pista XGM2 toca golpes en el
+                                                      canal PCM 1 (la batería de los estilos) */
   const u8 *data;
   u32 len;
 } SndMusic;
@@ -221,6 +222,7 @@ void music_upload(u16 i) {                         /* $80:8F0C: APU_UploadBank (
   snd_map_page(kSndSetPage[snd_set]);
 }
 
+static const SndMusic *music_other(u8 pg);
 void music_play(u8 t) {                            /* Music_HandleCmdFromSnes: la misma pista sigue sonando */
 #ifdef MD_SND_MUTE
   return;
@@ -232,6 +234,7 @@ void music_play(u8 t) {                            /* Music_HandleCmdFromSnes: l
   if (snd_cd_play(snd_set, t)) return;
   snd_page_now();
   const SndMusic *m = t ? find_music(snd_set, t) : 0;
+  if (m && m->kind == 3) m = music_other(m->pcm);
   if (!m || m->kind == 2) XGM2_stopPCM(SOUND_PCM_CH1);
   if (!m || m->kind == 2) music_silence();
   snd_music_pcm = m && m->kind == 1 && m->pcm;
@@ -252,6 +255,17 @@ static const SndSfx *find_sfx(u8 lib, u8 id) {
   m->lib = lib; m->id = id; m->set = snd_set; m->ok = snd_page_ok; m->s = s;
   return s;
 }
+/* Una pista con página propia (docs/55, "Brinstar dormido, tercer intento: el coro"): las muestras de la música de un
+   conjunto que no caben en su página. mksnd.py deja en la página del conjunto una fila kind 3 con la página de la pista,
+   y en esa página las filas kind 3 de las demás. Se cambia como en music_upload (callado, 2 cuadros) y los efectos
+   buscados se olvidan: el conjunto es el mismo y la tabla de la página, otra. */
+__attribute__((section(".late_text"), noinline, optimize("Os"))) static const SndMusic *music_other(u8 pg) {
+  snd_map_page(pg);
+  snd_page_now();
+  for (u16 i = 0; i < 4; i++) sfx_memo[i].lib = 0;
+  return find_in(SND_PAGE->music, snd_set, snd_track);
+}
+
 static const SndSfx *find_sfx_slow(u8 lib, u8 id) {
   if (snd_page_ok) {                               /* la página del conjunto: la grabada con él, o la de cualquiera */
     const SndSfx *any = 0;

@@ -2306,7 +2306,7 @@ propia y la del banco que mejor encaja:
 | 12/5 30 (9 ms) | 34,4 | 7,4 | tic 9,7 |
 | no encajan: 0F/5 27, 2A/5 25, 30/6 27, los platos de 39/5 | 13,7; 10,1; 25,0; 10 y 17 | 4,6; 4,1; -; 6,4 | 12 o más: FM o muestra propia |
 
-Ocupa, con todas las canciones que tienen variante: timbal 228 KB (48 copias), tom 36, bombo 14, hihat 8, caja 4, tic 1: **290 KB**;
+Ocupa, con todas las canciones que tienen variante: timbal 209 KB (45 copias), tom 36, bombo 14, hihat 8, caja 4, tic 1: **272 KB**;
 cada página lleva solo lo de sus canciones. Más viento 33 y ráfaga 149 si se usan en la lluvia. La rejilla de dos
 semitonos baja el timbal a 149 KB pero lo desafina (croma 0,96 → 0,61). Solo están elegidos el timbal y el viento en 09 y 0C; las
 variantes de las canciones que faltan están escritas en `variantes_b.txt` sin elegir (las de 1B/5 26 y 3C/5 33, sin medir). Los platos siguen siendo los de cada canción: el del título

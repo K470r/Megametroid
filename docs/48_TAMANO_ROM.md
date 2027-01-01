@@ -308,7 +308,7 @@ por pista**; más, solo con una línea y su razón en `presupuesto.txt`.
 
 Faltan 19 pistas por repasar (30 min de música, sin contar las cuatro del motor, 06/1-4). Estimado, no medido: las notas hoy
 ocupan 220 KB y con `vivo=` o `resint=` crecen unas 2,7 veces: +380 KB. La percusión: el banco de todas las canciones, medido
-con las variantes ya escritas, son unos 290 KB una vez (timbal 228, lo demás 60), de los que una parte ya está puesta; repetido
+con las variantes ya escritas, son unos 270 KB una vez (timbal 209, lo demás 63), de los que una parte ya está puesta; repetido
 en las páginas, unos 250 KB más. Los efectos que faltan (arriba), otros 250. Son unos 880 KB: **13,5 a 14,0 MB** con la elección
 de hoy, **13,0 a 13,5** con las alternativas.
 

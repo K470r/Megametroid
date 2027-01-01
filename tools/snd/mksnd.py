@@ -1380,7 +1380,6 @@ def pcm_nota_plan(V, instrs, n, oir=None, hz=13300):
             y = y * pico / top
             if np.abs(y).max() > 122:                 # (PICO de más de 122: los picos de la nota fuerte, limitados
                 k = int(0.03 * r) | 1                 # en 30 ms; las demás notas, más fuertes contra el piso del DAC)
-                from scipy.ndimage import maximum_filter1d
                 w = np.hanning(k + 2)[1:-1]
                 g = np.minimum(1.0, 122.0 / np.maximum(maximum_filter1d(np.abs(y), 2 * k + 1), 1e-9))
                 y = y * np.convolve(np.pad(g, k // 2, mode="edge"), w / w.sum(), "valid")
@@ -1412,10 +1411,16 @@ def _imagen(y, hz):
     return 10 * np.log10(((img * pa(g[m])).sum() + alto) / max((Y * pa(f)).sum(), 1e-9) + 1e-9)
 
 
+def maximum_filter1d(y, size):
+    """el máximo de una ventana centrada de `size` (impar) muestras, reflejada en los bordes: igual que el de
+    scipy.ndimage, solo con numpy (scipy no está entre lo que pide el README)"""
+    h = size // 2
+    return np.lib.stride_tricks.sliding_window_view(np.pad(y, h, mode="symmetric"), size).max(axis=1)
+
+
 def _centra(y, centro, hz):
     """y corrida sobre el cero hasta `centro` escalones, siguiendo su volumen (como CENTRO en pcm_nota): lo suave no
     cruza el cero, donde el DAC del YM2612 tiene un escalón de más (una sinusoide suave sale cuadrada)"""
-    from scipy.ndimage import maximum_filter1d
     k = int(0.05 * hz) | 1
     w = np.hanning(k + 2)[1:-1]
     e = maximum_filter1d(np.abs(y), 2 * k + 1)

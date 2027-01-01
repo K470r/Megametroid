@@ -471,6 +471,14 @@ def make_instr(ram, song, srcn, table, patches=None):
             # imagen que agrega la media velocidad queda a más de dB debajo de ella (pesada como el oído: _imagen).
             # pcm_recorta=1: cada nota termina cuando queda más suave que pcm_min (un pad que se va en segundos)
             ins.pcm_recorta = kv.get("pcm_recorta", "0") == "1"
+            # pcm_tapa=dB (docs/48, "El sonido B3 más chico"): una nota que ya sonaba y queda a más de dB por debajo de las
+            # otras de la copia no va en ella (la cola de un timbal debajo del coro: la copia del coro es siempre la misma)
+            ins.pcm_tapa = float(kv.get("pcm_tapa", "0"))
+            # pcm_banco=1 (el banco común, docs/48): una nota sola se guarda entera (hasta que se apaga o pcm_largo
+            # cuadros), sin la envolvente si es pareja y con el nivel en pasos fijos de pcm_paso contra el tope del DAC,
+            # no contra la canción: la misma altura da la misma copia en cualquier canción, y las que están en una
+            # página la comparten
+            ins.pcm_banco = kv.get("pcm_banco", "0") == "1"
             # pcm_centro=N: las copias, corridas hasta N escalones sobre el cero (_centra)
             ins.pcm_medio = float(kv.get("pcm_medio", "0"))
             ins.pcm_centro = float(kv.get("pcm_centro", "0"))
@@ -1475,6 +1483,15 @@ def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
             partes.append((k, o, d0, L, cv * 10 ** (rel / 20)))
         if not partes:
             continue
+        tapa = min((mz[x["sk"]].pcm_tapa for x in notas if mz[x["sk"]].pcm_tapa), default=0.0)
+        if tapa and len(partes) > 1:                  # (pcm_tapa: la cola que queda tapada por las otras no pide copia)
+            def fuerza(q):
+                (sk, p, *_), o, d0, L, cv = q
+                y = una(dict(sk=sk, p=p))[int(round(o * fr)):][:int(L * fr)]
+                t = np.arange(len(y)) / fr
+                return np.sqrt(np.mean((y * np.interp(t, np.arange(len(cv)) + 0.5, cv)) ** 2)) if len(y) else 0.0
+            fz = [fuerza(q) for q in partes]
+            partes = [q for q, v in zip(partes, fz) if q[1] == 0 or v > max(fz) * 10 ** (-tapa / 20)]
         key = hashlib.md5(repr(sorted(k for k, *_ in partes)).encode()).hexdigest()[:10]
         if key not in segs:                           # (una copia que ya está, con las partes corridas 2 cuadros)
             ks = sorted(k for k, *_ in partes)
@@ -1511,7 +1528,25 @@ def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
     if pico_todo is not None:                         # (la ganancia de la mezcla entera)
         gain = _mezcla_gain[0]
     _mezcla_gain[0] = gain
-    bank = {}
+    bank, nombre = {}, {k: f"mezcla@{k}" for k in ys}
+    for k, partes in segs.items():
+        (sk, p, *_), o, d0, L, cv = partes[0]
+        ins = mz[sk]
+        if len(partes) > 1 or not ins.pcm_banco or o or d0:
+            continue
+        q = ins.pcm_paso or 3.0
+        med = float(np.median(cv))
+        forma = np.ones(2) if cv.max() < 1.3 * med and cv.min() > med / 1.3 else cv / med
+        nv = 10 ** (q * round(20 * np.log10(med * gain) / q) / 20)
+        y = una(dict(sk=sk, p=p))
+        y = y[:int((ins.pcm_largo if len(forma) == 2 and ins.pcm_largo else L) * fr)]
+        y = y * np.interp(np.arange(len(y)) / fr, np.arange(len(forma)) + 0.5, forma)
+        oye = np.nonzero(np.abs(y) > np.abs(y).max() * 0.01)[0]
+        y = y[:int(oye[-1]) + 1]
+        fade = min(len(y), int(0.02 * hz))
+        y[len(y) - fade:] *= np.linspace(1, 0, fade)
+        ys[k] = y * nv / gain
+        nombre[k] = "banco@" + hashlib.md5(ys[k].tobytes()).hexdigest()[:10]
     medio = min([m for m in (mz[x["sk"]].pcm_medio for x in notas) if m] or [0.0])   # (el de las muestras de la pista)
     for k, y in ys.items():
         y, r = y * gain, hz
@@ -1519,8 +1554,8 @@ def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
             y, r = _resample(y, 2.0), hz // 2
         if ref.pcm_centro:
             y = _centra(y, ref.pcm_centro, r)
-        bank[f"mezcla@{k}"] = (_a8(y, ref.pcm_forma), r)
-    return {f: f"mezcla@{k}" for f, k in plan.items()}, bank
+        bank[nombre[k]] = (_a8(y, ref.pcm_forma), r)
+    return {f: nombre[k] for f, k in plan.items()}, bank
 
 
 # el YM2612 sale por un DAC de 9 bits: una nota FM suave no baja como pide el TL (0,75 dB por paso) sino que se queda

@@ -241,29 +241,30 @@
 # la 7 +1,0; las demás canciones, -4 dB: todo 4 dB más suave (la 6, la lluvia sola, sale +0,8 en genrender: -5)
 0x06 24 eleccion nivel5=-4 nivel7=0
 0x06 25 eleccion nivel5=-4 nivel7=+1.5
-0x06 26 eleccion nivel5=-4 nivel6=-5
-0x06 27 eleccion nivel5=-4 nivel6=-5
+0x06 26 eleccion nivel5=-4 nivel6=-4
+0x06 27 eleccion nivel5=-4 nivel6=-4
 # ---- Crateria despierta (2027-01-01; docs/55 "Crateria despierta, repaso completo"): las cuevas con los piratas ($09/5),
 # la sala de las estatuas ($09/6) y la superficie ($0C/5). Hasta aquí, tipo=auto (cuatro senos quietos)
-0x09 24 golpe_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_centro=16 pcm_medio=17.5 capa=0 perc=timbal pcm_db=-3.6 pcm_min=-40   # el timbal grave (un latido): la muestra del SNES en el canal PCM 1, junto con las demás (pcm_mezcla)
-0x09 28 coro_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_centro=16 pcm_medio=17.5 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el coro corto (la misma grabación de 06 25), en las copias del timbal
-0x09 29 coro_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_centro=16 pcm_medio=17.5 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el coro que crece 1,8 s, lo mismo
+0x09 24 golpe_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_tapa=9 pcm_centro=16 pcm_medio=14 capa=0 perc=timbal pcm_db=-3.6 pcm_min=-40   # el timbal grave (un latido): la muestra del SNES en el canal PCM 1, junto con las demás (pcm_mezcla)
+0x09 28 coro_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=5 pcm_centro=16 pcm_medio=14 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el coro corto (la misma grabación de 06 25), en las copias del timbal
+0x09 29 coro_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=5 pcm_centro=16 pcm_medio=14 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el coro que crece 1,8 s, lo mismo
 0x09 27 conjunto tipo=fm f0=788.6 parche=5,5,0:3:48:0:31:0:0:0:15,0:2:14:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:33:0:31:0:0:0:15 coro=8.9:-2,-8.9:-13 dac9=0   # el conjunto de cuerdas grave: tres canales FM a las alturas de las tres líneas de la muestra (194, 195 y 193 vueltas por lazo): el mismo batido
 0x09 27 conjunto_vivo tipo=fm f0=788.6 parche=5,0,0:3:55:0:31:0:0:0:15,0:2:12:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:28:0:31:0:0:0:15 vivo=2   # un canal con cada armónica como en la muestra
 0x09 27 conjunto_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_centro=16 pcm_medio=12 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # la muestra del SNES por el PCM: 526 KB con las otras tres, no cabe en la página
 0x09 30 pad_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_centro=16 pcm_medio=16 pcm_recorta=1 capa=0 perc=nota pcm_db=-3.6 pcm_min=-26   # las voces graves de la sala de las estatuas
 0x09 30 pad_vivo tipo=fm f0=498.2 parche=7,0,0:1:13:0:31:0:0:0:15,0:3:19:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15,0:4:40:0:31:0:0:0:15 vivo=2   # las voces en FM, cada armónica con su movimiento
-0x09 31 viento_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_trozo=lazo pcm_paso=3 pcm_centro=16 pcm_medio=16 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el viento de fondo de la sala de las estatuas (tipo=auto: un tono a 540 Hz)
+0x09 30 pad_vivo2 tipo=fm f0=498.2 parche=7,0,0:1:13:0:31:0:0:0:15,0:3:15:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15,0:4:34:0:31:0:0:0:15 vivo=2   # pad_vivo con la 3ª y la 4ª más fuertes (la tercera banda como el SNES)
+0x09 31 viento_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_trozo=lazo pcm_paso=3 pcm_centro=16 pcm_medio=12 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el viento de fondo de la sala de las estatuas (tipo=auto: un tono a 540 Hz)
 0x0C 24 cornos tipo=fm f0=716 parche=5,5,0:3:54:0:31:0:0:0:15,0:2:8:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:22:0:31:0:0:0:15 vivo=2   # los cornos de la fanfarria: entran con la fundamental y se abren, y baten como en la muestra
 0x0C 24 cornos_quietos tipo=fm f0=716 parche=5,5,0:3:54:0:31:0:0:0:15,0:2:8:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:22:0:31:0:0:0:15   # el mismo parche sin vivo=
 0x0C 25 conjunto_vivo tipo=fm f0=788.6 parche=5,0,0:3:55:0:31:0:0:0:15,0:2:12:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:28:0:31:0:0:0:15 vivo=2   # las cuerdas graves (la muestra de 09 27)
-0x0C 26 timbal_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_centro=16 pcm_medio=12 capa=0 perc=timbal pcm_db=-3.6 pcm_min=-40   # el timbal, la muestra del SNES (la del prólogo)
+0x0C 26 timbal_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_banco=1 pcm_centro=16 pcm_medio=12 capa=0 perc=timbal pcm_db=-3.6 pcm_min=-40   # el timbal, la muestra del SNES (la del prólogo)
 # los niveles: cada muestra sola, 4 dB debajo de la del SNES (como las demás canciones)
-0x09 24 eleccion nivel6=+2
+0x09 24 eleccion nivel6=-2.5
 0x09 25 eleccion nivel5=+4
 0x09 27 eleccion nivel5=+1.5
-0x09 30 eleccion nivel6=+2
-0x09 31 eleccion nivel6=+2
+0x09 30 eleccion nivel6=-2.5
+0x09 31 eleccion nivel6=-2.5
 0x0C 24 eleccion nivel5=-3.6
 0x0C 25 eleccion nivel5=+2.5
 0x0C 26 eleccion nivel5=-5.2

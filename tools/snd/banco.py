@@ -66,7 +66,7 @@ def _ram(song):
     if not f.exists():
         import os
         w = WORK / f"spcb{os.getpid()}"
-        mksnd.Spc(ROM, w).run(f"ram {f}\nf 1\nup {song:#04x}\nf 2\n")
+        mksnd.Spc(ROM, w).run(f"f 1\nup {song}\nram {f}\nf 2\n")   # (como run_track: la RAM después de cargar)
         import shutil
         shutil.rmtree(w, ignore_errors=True)
     return f.read_bytes()

@@ -2457,7 +2457,7 @@ def informe(page_sets, cosas, tracks, con_muestras, cont):
         if v and v[0] == "pista":
             base = float(v[1])
         elif v:
-            tope[(int(v[0], 0), int(v[1]))] = float(v[2])
+            tope[(int(v[0], 16), int(v[1]))] = float(v[2])
     for k, x in sorted(con_muestras.items()):
         n, t = sum(map(len, x.muestras)) / 1024, tope.get(k, base)
         L.append(f"  muestras de {k[0]:02X}/{k[1]}: {len(x.muestras)}, {n:.0f} KB de {t:.0f}"

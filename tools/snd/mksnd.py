@@ -2209,55 +2209,8 @@ def render_many(rom, work, jobs):
     return out
 
 
-def pack_pages(sets, size_of):
-    """reparte los conjuntos en páginas: cada uno va a la página donde suma menos (lo que ya está no se repite)"""
-    pages = []                                        # [conjuntos, claves de lo que lleva]
-    for st in sorted(sets, key=lambda x: -size_of({x}, set())):
-        best = None
-        for pg in pages:
-            add = size_of(pg[0] | {st}, pg[1]) - size_of(pg[0], pg[1])
-            if size_of(pg[0] | {st}, pg[1]) <= PAGE_SIZE and (best is None or add < best[0]):
-                best = (add, pg)
-        if best is None:
-            pages.append([{st}, set()])
-        else:
-            best[1][0].add(st)
-    res = [pg[0] for pg in pages]
-    # (una página menos si se puede: órdenes al azar, cada conjunto donde suma menos; la ROM termina antes, docs/48)
-    import random
-    rnd = random.Random(1)
-    order = sorted(sets, key=lambda x: -size_of({x}, set()))
-    for _ in range(3000):
-        if len(res) <= 1:
-            break
-        o = list(order)
-        if _:
-            for i in range(len(o)):                   # (desordena un poco el orden por tamaño)
-                j = min(len(o) - 1, i + rnd.randrange(4))
-                o[i], o[j] = o[j], o[i]
-        pgs, ok = [], True
-        for st in o:
-            best = None
-            for pg in pgs:
-                tot = size_of(pg | {st}, set())
-                if tot <= PAGE_SIZE:
-                    add = tot - size_of(pg, set())
-                    if best is None or add < best[0]:
-                        best = (add, pg)
-            if best is None:
-                if len(pgs) >= len(res) - 1:
-                    ok = False
-                    break
-                pgs.append({st})
-            else:
-                best[1].add(st)
-        if ok:
-            return pgs
-    return res
-
-
 def empaca(items, maximo):
-    """el reparto en páginas del sonido con estilo (docs/48, "El sonido B3 más chico"): items {conjunto: {cosa: bytes}};
+    """el reparto en páginas del sonido (docs/48, "El sonido B3 más chico"): items {conjunto: {cosa: bytes}};
     lo que comparten los conjuntos de una página va una vez. Recocido: mueve o cambia de página un conjunto y acepta lo
     que baja los bytes repetidos (o lo que los sube poco, al principio). Devuelve el reparto con menos páginas y, de
     esos, el que menos ocupa"""
@@ -2650,7 +2603,7 @@ def main():
 
     # ---- efectos: quién los pide (tools/snd/sndmap.py) y los que agrega efectos.txt
     import sndmap
-    mp = sndmap.build(rom, justo=bool(con_muestras))   # (con estilo, sin lo que no se puede pedir: docs/48)
+    mp = sndmap.build(rom, justo=True)          # (sin lo que no se puede pedir: docs/48)
     glob = set(mp["global"])
     per_set = {k: set(v) for k, v in mp["per_set"].items()}
     for lib, i, song in read_list(HERE / "efectos.txt"):
@@ -2673,10 +2626,6 @@ def main():
     def blob(r):
         return r[0] + b"|" + r[1]
 
-    def item_size(b):
-        n = len(b) - 1
-        return n + (-n) % 256 + 512                    # (alineado a 256 y las dos alineaciones de 256 del lazo)
-
     # lo que va en cada "conjunto" de página: uno de verdad (sus pistas y sus efectos) o una pista con página propia,
     # 0x100 * pista + conjunto (pista_aparte; solo si el conjunto no cabe en una página)
     cont = {s: sorted(k for k in tracks if k[0] == s and k[1] >= 5) for s in sets}
@@ -2692,10 +2641,7 @@ def main():
                 o[m] = len(m)
         for lib, i in per_set.get(st, ()):
             r = rend[(lib, i, st)]
-            if con_muestras:                          # (lo que ocupa de verdad: cada parte una vez, a 256)
-                o.update({b: len(b) + (-len(b)) % 256 for b in r[:2] if b and b not in en_lo_fijo})
-            elif r[0] or r[1]:
-                o[blob(r)] = item_size(blob(r))
+            o.update({b: len(b) + (-len(b)) % 256 for b in r[:2] if b and b not in en_lo_fijo})
         return o
 
     def size_of(sts, _):
@@ -2704,7 +2650,6 @@ def main():
             o.update(cosas(st))
         return PAGE_MARGEN + sum(o.values())
     aparte = pista_aparte(sets, tracks, size_of, cont.get)
-    page_sets = [] if con_muestras else pack_pages(sets, size_of)
     for s, t in aparte:                               # (al final: las demás páginas quedan como sin ella)
         v = 0x100 * t + s
         cont[v] = [(s, t)]
@@ -2715,10 +2660,7 @@ def main():
         if size_of({v}, set()) > PAGE_SIZE:
             raise SystemExit(f"mksnd: la pista {s:#04x}/{t} no cabe en una página: {size_of({v}, set()) - PAGE_SIZE} "
                              f"bytes de más")
-        if not con_muestras:
-            page_sets.append({v})
-    if con_muestras:                                  # (con estilo; sin él, el reparto de siempre)
-        page_sets = empaca({s: cosas(s) for s in cont}, len(PAGES))
+    page_sets = empaca({s: cosas(s) for s in cont}, len(PAGES))
     page_of = {k: pg for pg, sts in zip(PAGES, page_sets) for v in sts for k in cont[v]}
     if len(page_sets) > len(PAGES):
         raise SystemExit(f"mksnd: hacen falta {len(page_sets)} páginas de sonido; hay {len(PAGES)}")
@@ -2746,7 +2688,7 @@ def main():
                 flags = sfx_flags(lib, i, conf) | (8 if (lib, i) in zeb else 0) | (16 if r[3] else 0)
                 for s in (ss if len(variants) > 1 else [ANY_SET]):
                     rows.append((lib, i, s if s == ANY_SET else s & 0xFF, r, flags))
-            if con_muestras and len(variants) > 1:    # (con otro conjunto, el de efectos_fuera.txt: la primera grabación)
+            if len(variants) > 1:                     # (con otro conjunto, el de efectos_fuera.txt: la primera grabación)
                 r = next(iter(variants.values()))[0]
                 rows.append((lib, i, ANY_SET, r, sfx_flags(lib, i, conf) | (8 if (lib, i) in zeb else 0) |
                              (16 if r[3] else 0)))
@@ -2777,9 +2719,8 @@ def main():
             out += [f"    .section {section}", "    .balign 256", f"    .global {name}", f"{name}:",
                     f'    .incbin "snd/{name}.pcm"']
 
-    if con_muestras:
-        for ln in informe(page_sets, cosas, tracks, con_muestras, cont):
-            log(ln)
+    for ln in informe(page_sets, cosas, tracks, con_muestras, cont):
+        log(ln)
 
     # lo fijo: los efectos globales, las pistas del motor (1-4) y qué página tiene cada conjunto
     fixed_rows = sfx_rows(glob, lambda lib, i: [0])

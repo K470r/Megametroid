@@ -406,7 +406,7 @@ def make_instr(ram, song, srcn, table, patches=None):
     # pico de la copia más fuerte (de 127; con más de 122, los picos que pasan se limitan). Las notas de la misma altura con el máximo a menos de JUNTA dB y el mismo
     # largo (un 25 %) comparten la copia. CENTRO: la muestra se corre hasta CENTRO escalones sobre el cero, siguiendo
     # su volumen (lo suave no cruza el cero, donde el DAC del YM2612 tiene un escalón de más). MEDIA: las puntas de la
-    # nota a más de MEDIA dB de su máximo van a 6650 Hz (la mitad de ROM; xgc_medias), en muestras aparte que
+    # nota a más de MEDIA dB de su máximo van a 6650 Hz (la mitad de ROM; Xgc), en muestras aparte que
     # se empalman con la del medio con un hueco de 10 ms (como los valles del coro). Con tipo=no, las puntas que no
     # entran quedan calladas
     if "pcm_nota" in kv:
@@ -467,7 +467,7 @@ def make_instr(ram, song, srcn, table, patches=None):
             ins.pcm_trozo = -1 if kv.get("pcm_trozo") == "lazo" else int(kv.get("pcm_trozo", "0"))   # (lazo: lo que dura el lazo)
             ins.pcm_paso = float(kv.get("pcm_paso", "0"))       # (pcm_mezcla: el nivel de cada nota en pasos de N dB)
             ins.pcm_calla = kv.get("pcm_calla", "0") == "1"      # (pcm_mezcla, un fondo: calla mientras suena otra nota)
-            # pcm_medio=dB (las copias de Crateria despierta): una copia va a 6650 Hz (la mitad de ROM; xgc_medias) si la
+            # pcm_medio=dB (las copias de Crateria despierta): una copia va a 6650 Hz (la mitad de ROM; Xgc) si la
             # imagen que agrega la media velocidad queda a más de dB debajo de ella (pesada como el oído: _imagen).
             # pcm_recorta=1: cada nota termina cuando queda más suave que pcm_min (un pad que se va en segundos)
             ins.pcm_recorta = kv.get("pcm_recorta", "0") == "1"
@@ -743,7 +743,7 @@ class Vgm:
         self.loop_off = None
         self.loop_samples = 0
         self.pcm_hits = 0                              # golpes en el DAC (la pista usa el canal PCM 1 del XGM2)
-        self.pcm_medias = False                        # toca alguna muestra a 6650 Hz (main: xgc_medias)
+        self.pcm_medias = False                        # toca alguna muestra a 6650 Hz (main: Xgc)
 
     def ym(self, port, reg, val):
         self.d += bytes([0x52 + port, reg & 0xFF, val & 0xFF])

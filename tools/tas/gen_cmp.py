@@ -3,7 +3,7 @@
 
   gen_cmp.py build  h.ram r.in r.pk r.tr S work  arma la ROM de prueba: estado inicial = la RAM de hl después de su paso
                                                S (h.ram: HL_DUMPFROM=S da h<S>.ram), entrada r.in desde el índice S,
-                                               pokes r.pk (cuadro - S); TEST=1 TEST_PAGE=25. Deja work/tas.bin y
+                                               pokes r.pk (cuadro - S); TEST=1 TEST_PAGE=13. Deja work/tas.bin y
                                                work/tas.sym; repone init_state.bin y test_input.s. Anclas
                                                (TEST_ANCHORS): el fin de cada puerta de hl (r.tr), la entrada sigue
                                                ahí aunque la puerta de la Genesis dure distinto (en hl depende del SPC).
@@ -71,7 +71,7 @@ def build(hram, rin, rpk, rtr, S, work):
             for f in range(S, len(H)):
                 if H[f][0] == 8 and H[f - 1][0] == 11:
                     o.write('%d %d\n' % (f - S, H[f][5]))   # (la entrada del primer cuadro del estado 8 y el RNG ahí)
-        r = subprocess.run('. work/inputs/env.sh; make TEST=1 TEST_PAGE=25 TEST_POKES=%s TEST_ANCHORS=%s rom' % (pk, an), shell=True,
+        r = subprocess.run('. work/inputs/env.sh; make TEST=1 TEST_PAGE=13 TEST_POKES=%s TEST_ANCHORS=%s rom' % (pk, an), shell=True,
                            cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             sys.stderr.write(r.stdout[-3000:] + r.stderr[-3000:])

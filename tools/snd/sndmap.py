@@ -291,13 +291,14 @@ def room_states(rom, ra, cond=False):
 
 
 def read_fuera(path):
-    """efectos_fuera.txt: {(biblioteca, efecto): {conjunto}} que no se pueden pedir (con el sonido con estilo)"""
+    """efectos_fuera.txt: {(biblioteca, efecto): {conjunto}} que no se pueden pedir (con el sonido con estilo); conjunto 0
+    ("salas" en el archivo): al revés, va con los de todas las salas; conjunto negativo ("+XX"): va con ese"""
     out = {}
     for ln in open(path):
         v = ln.split("#")[0].split()
         if v:
             lib, i = v[0].split("/")
-            out.setdefault((int(lib), int(i, 16)), set()).update(int(x, 16) for x in v[1:])
+            out.setdefault((int(lib), int(i, 16)), set()).update(0 if x == "salas" else -int(x[1:], 16) if x[0] == "+" else int(x, 16) for x in v[1:])
     return out
 
 
@@ -426,8 +427,15 @@ def build(rom_path, log=None, justo=False):
         per_set.setdefault(s, set()).update(cine_sfx - glob)
     if justo:
         for k, sets in read_fuera(HERE / "efectos_fuera.txt").items():
+            if 0 in sets:
+                for s in set().union(*active.values()):
+                    per_set.setdefault(s, set()).add(k)
+                continue
             for s in sets:
-                per_set.get(s, set()).discard(k)
+                if s < 0:
+                    per_set.setdefault(-s, set()).add(k)
+                else:
+                    per_set.get(s, set()).discard(k)
     return {"global": glob, "per_set": per_set, "rooms": info, "active": active, "per_track": per_track, "dec": dec, "cine_sets": cine_sets}
 
 

@@ -2182,6 +2182,37 @@ envolvente 0,89 las dos, 10,8 s) y los efectos siguen (46 pedidos; envolvente 0,
 
 Entrega (no va a git): `out/entrega/crateria_despierta/`. Por aprobar.
 
+## El sonido B3 más chico (2027-01-01)
+
+El detalle y el presupuesto están en docs/48, "El sonido B3 más chico". Aquí, lo del sonido.
+
+**Norma para las canciones que faltan**: FM por defecto, con `vivo=` si el instrumento se mueve; PCM solo para lo que
+el FM no hace, 30 KB por pista (`presupuesto.txt`; `mksnd.py` avisa). Antes de una muestra nueva, mirar si otra canción
+ya la tiene (las "gemelas" de `familias.py`) y usar los mismos ajustes: las copias iguales de una página se guardan una
+vez.
+
+Claves nuevas de `variantes_b.txt` (sin ellas los datos salen idénticos):
+- `pcm_tapa=dB` (`pcm_mezcla`): una nota que ya sonaba y queda a más de dB por debajo de las otras de la copia no va en
+  ella. En 09/5 la cola del timbal debajo del coro hacía distinta cada copia del coro: 39 → 25 copias con 9 dB.
+- `pcm_banco=1`: la copia de una nota sola se guarda entera, al nivel en pasos fijos contra el tope del DAC: no depende
+  de la canción. `pcm_largo=N` la corta a N cuadros.
+
+`xgc_medias` ya no existe: `Xgc` separa las muestras de la pista y `Deposito` las pone en la página.
+
+**Lo que cambia al oído** respecto de "Crateria despierta, repaso completo" (arriba; las canciones sin nombrar suenan
+igual, comprobado con `espacio.py`):
+
+| pista | cambio | en el PC, antes → ahora (croma, envolvente, CLAP) |
+|---|---|---|
+| 06/6 (aprobada) | 1 dB más fuerte, para usar las copias de la 06/5 | lo mismo |
+| 09/5 | 23 copias en vez de 39, más a 6650 Hz | 0,984/0,881/0,907 → 0,984/0,881/0,890 |
+| 09/6 | las voces en FM: `pad_vivo2` (`pad_vivo` con la 3ª y la 4ª armónica más fuertes); viento a 6650 Hz; niveles | 0,901/0,958/0,908 → 0,894/0,953/0,814 |
+| 0C/5 | el timbal con `pcm_banco` | 0,920/0,826 → 0,920/0,828 (CLAP 0,833) |
+
+@@JUEGO@@
+
+Entrega (no va a git): `out/entrega/espacio/`. Por aprobar.
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando

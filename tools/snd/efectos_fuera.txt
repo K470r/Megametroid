@@ -34,3 +34,15 @@
 2/54  15
 2/76  15
 3/22  15
+#
+# biblioteca/efecto  salas | +CONJUNTO ...   # al revés, lo que sndmap.py no da y el juego pide igual (medido en el TAS,
+# md_snd_ev); antes sonaba porque otro conjunto de la página lo tenía. salas: con los conjuntos de todas las salas (en lo
+# fijo no hay lugar). Estos suenan igual con cualquier conjunto
+2/09  salas     # un enemigo muere (con el 1B, 25 veces en el TAS)
+2/1C  salas
+2/57  salas
+2/5E  salas
+3/09  salas
+2/3F  +0C
+2/4B  +30
+2/66  +0C +12 +30

@@ -97,7 +97,7 @@ Samus muere más adelante en hl (estado 5 en hl 79737). `UNUSED_word_7E0E46` y l
     `md_main.c` (`test_rd`) la pone en la ventana 7 solo para leer.
   - `TEST_POKES=archivo`: tabla `kTestPokes` (cuadro, dirección, valor) aplicada con `nt_ram_set_w`
     (`MD_TEST_POKE_TABLE`).
-- **Falta compilarlo con `TEST=1 TEST_PAGE=25 TEST_POKES=...` y probarlo**:
+- **Falta compilarlo con `TEST=1 TEST_PAGE=13 TEST_POKES=...` y probarlo**:
   1. Estado inicial: la RAM de hl después del cuadro 7957 (el primer cuadro con estado 8 en Ceres: `HL_DUMPFROM=7958`
      da `h7958.ram`). Armar una grabación falsa: 0x30000 bytes de cabecera + 2 + RAM. Después
      `host/mkinit falsa.bin 0 res/gen/md` reemplaza `init_state.bin`; guardar el original.

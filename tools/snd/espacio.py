@@ -109,18 +109,22 @@ def main():
     print(f"música: {len(a.musica)} pistas; suenan distinto: {', '.join(dist) or 'ninguna'}")
     import sndmap
     m = sndmap.build(sys.argv[3], justo=True)
-    igual, otro, falta = 0, [], []
+    igual, otro, falta, nada, nuevo = 0, [], [], set(), []
     for st, ks in sorted(m["per_set"].items()):
         for k in sorted(set(ks) | set(m["global"])) if a.set_page[st] and b.set_page[st] else ():
             x, y = a.efecto(*k, st), b.efecto(*k, st)
-            if x and y is None:
+            if x is None and y is None:
+                nada.add(f"{k[0]}/{k[1]:02X}")
+            elif x and y is None:
                 falta.append(f"{k[0]}/{k[1]:02X}:{st:02X}")
+            elif x is None:
+                nuevo.append(f"{k[0]}/{k[1]:02X}:{st:02X}")
             elif x != y:
                 otro.append(f"{k[0]}/{k[1]:02X}:{st:02X}")
             else:
                 igual += 1
     print(f"efectos (cada uno con cada conjunto): {igual} iguales; distintos {len(otro)} {' '.join(otro)}; "
-          f"faltan {len(falta)} {' '.join(falta)}")
+          f"faltan {len(falta)} {' '.join(falta)}; nuevos {len(nuevo)}; sin sonido en las dos: {' '.join(sorted(nada)) or 'ninguno'}")
     return 1 if dist or otro or falta else 0
 
 

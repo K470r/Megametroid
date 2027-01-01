@@ -7,6 +7,7 @@
 #   lfo hz=0..7                    el LFO del YM2612 (0: 3,98 Hz ... 3: 6,37 Hz): el vibrato y el trémolo de los parches
 #   cola voces=eco|todas|0,1 psg=N al soltar la nota (KOF del SNES) la FM sigue con el RR del parche y el PSG baja N pasos
 #                                  por cuadro: la cola del eco del SNES (voces=eco: las que tienen el eco puesto, EON)
+#                                  (rr=N: los portadores FM de esas voces se sueltan con ese RR, no con el del parche)
 #   eco voz=V cuadros=N db=X [pan=opuesto|izq|der|centro] [clase=fm|psg] [usa=parche] [oct=N]
 #                                  eco falso: la voz V repetida N cuadros después, X dB más suave, en un canal libre
 #                                  (es "de mentira": nunca le quita el canal a una voz del SNES)
@@ -65,3 +66,9 @@ b   0x24 7 eco voz=3 cuadros=8 db=-9 clase=psg
 b   0x06 5 estilo
 b   0x06 6 estilo
 b   0x06 7 estilo
+
+# ---- Crateria despierta (2027-01-01; docs/55 "Crateria despierta"): las cuevas con los piratas ($09/5), la sala de las
+# estatuas ($09/6) y la superficie ($0C/5). Hasta aquí sin estilo (instrumentos.txt, tipo=auto)
+b   0x09 5 estilo
+b   0x09 6 estilo
+b   0x0C 5 cola voces=0 psg=1 rr=8

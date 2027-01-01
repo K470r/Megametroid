@@ -230,6 +230,7 @@ class Instr:
         self.coro_kv = None                         # coro_parche=: el parche de las copias (None: el mismo)
         self.vib = None                             # vibrato=: (cents, Hz) de la altura, cuadro a cuadro
         self.pcm_nota = None                        # pcm_nota=: las notas con la muestra del SNES en el canal PCM 1
+        self.vivo = None                            # vivo=: cada portador sigue su armónica de la muestra del SNES
         self.lfohz = None                           # lfohz=: el LFO del YM2612 si la pista no lo pone
 
     def pick(self, a):
@@ -269,6 +270,29 @@ def auto_instr(x, loopidx, f0=None):
     while len(ops) < 4:
         ops.append((0, 1, 127, 0, 31, 0, 0, 0, 15))   # apagado
     return Instr("fm", f0=f0, ops=ops)
+
+
+VIVO_H = 64                                         # armonicas_vivas: una intensidad cada 64 muestras (2 ms a $1000)
+
+
+def armonicas_vivas(x, loopidx, f0, muls):
+    """vivo=: {MUL: dB cada VIVO_H muestras contra la media de su lazo} y el bloque en que empieza el lazo. La envolvente
+    de la banda de cada armónica (f0 * MUL, hasta media separación) en la muestra, con su lazo repetido"""
+    x = np.asarray(x, dtype=np.float64)
+    lz = x[loopidx:] if loopidx is not None else x[len(x) // 2:]
+    vueltas = max(2, int(np.ceil(8192 / len(lz)))) if loopidx is not None else 0
+    y = np.concatenate([x] + [lz] * (vueltas + 1))
+    Y, f = np.fft.fft(y), np.fft.fftfreq(len(y), 1 / 32000.0)
+    out = {}
+    for m in muls:
+        d = np.abs(f - m * f0) / (0.5 * f0)           # (señal analítica: solo las frecuencias positivas de la banda)
+        e = np.abs(np.fft.ifft(Y * np.where(d < 1, np.cos(0.5 * np.pi * np.minimum(d, 1)) ** 2, 0) * 2)) ** 2
+        fin = len(x) + (len(lz) * vueltas if loopidx is not None else 0)
+        k = fin // VIVO_H
+        e = e[:k * VIVO_H].reshape(k, VIVO_H).mean(1)
+        ref = e[len(x) // VIVO_H:].mean() if loopidx is not None else e.max()
+        out[m] = 10 * np.log10(np.maximum(e / max(ref, 1e-9), 1e-5))
+    return out, (len(x) if loopidx is not None else None), (len(lz) * vueltas if loopidx is not None else 0)
 
 
 def read_instr_table(path):
@@ -368,6 +392,13 @@ def make_instr(ram, song, srcn, table, patches=None):
     ins.coro_kv = {"parche": kv["coro_parche"]} if "coro_parche" in kv else None
     ins.vib = tuple(float(v) for v in kv["vibrato"].split(":")) if "vibrato" in kv else None
     ins.lfohz = int(kv["lfohz"]) if "lfohz" in kv else None
+    # vivo=PASO (Crateria despierta, docs/55 "Crateria despierta"): la intensidad de cada portador FM sigue la de su
+    # armónica (MUL por f0) en la muestra del SNES, cuadro a cuadro y a la altura de la nota: el ataque (las armónicas de
+    # un metal entran después de la fundamental) y el batido de un conjunto grabado, sin gastar otro canal. PASO: los
+    # pasos de TL (0,75 dB) que tiene que cambiar para escribirlo (2: menos datos)
+    if "vivo" in kv:
+        ins.vivo = armonicas_vivas(x, loopidx, ins.f0, sorted({ins.ops[o][1] for o in ins.carriers()}))
+        ins.vivo_paso = int(kv["vivo"])
     # pcm_nota=PICO:CORTE:CRUCE[:JUNTA[:CENTRO[:MEDIA]]] (Brinstar azul dormido, docs/55 "Brinstar dormido, tercer intento: el
     # coro"): un instrumento FM cuyas notas suenan con la muestra del SNES en el canal PCM 1 (con su lazo, a su altura
     # y con su volumen cuadro a cuadro), solo la parte de cada nota a menos de CORTE dB de la nota más fuerte de la
@@ -436,6 +467,13 @@ def make_instr(ram, song, srcn, table, patches=None):
             ins.pcm_trozo = -1 if kv.get("pcm_trozo") == "lazo" else int(kv.get("pcm_trozo", "0"))   # (lazo: lo que dura el lazo)
             ins.pcm_paso = float(kv.get("pcm_paso", "0"))       # (pcm_mezcla: el nivel de cada nota en pasos de N dB)
             ins.pcm_calla = kv.get("pcm_calla", "0") == "1"      # (pcm_mezcla, un fondo: calla mientras suena otra nota)
+            # pcm_medio=dB (las copias de Crateria despierta): una copia va a 6650 Hz (la mitad de ROM; xgc_medias) si la
+            # imagen que agrega la media velocidad queda a más de dB debajo de ella (pesada como el oído: _imagen).
+            # pcm_recorta=1: cada nota termina cuando queda más suave que pcm_min (un pad que se va en segundos)
+            ins.pcm_recorta = kv.get("pcm_recorta", "0") == "1"
+            # pcm_centro=N: las copias, corridas hasta N escalones sobre el cero (_centra)
+            ins.pcm_medio = float(kv.get("pcm_medio", "0"))
+            ins.pcm_centro = float(kv.get("pcm_centro", "0"))
     # pista=N en una variante (variantes_<x>.txt; Brinstar azul dormido, docs/55 "Brinstar dormido, segundo intento"):
     # la variante vale solo en la pista N del conjunto (apply_variant la guarda en "@pistaN"): otro instrumento para esa
     # pista, con la línea de la tabla y la variante encima; apply_track_level lo pone en su lugar
@@ -697,6 +735,7 @@ class Vgm:
         self.loop_off = None
         self.loop_samples = 0
         self.pcm_hits = 0                              # golpes en el DAC (la pista usa el canal PCM 1 del XGM2)
+        self.pcm_medias = False                        # toca alguna muestra a 6650 Hz (main: xgc_medias)
 
     def ym(self, port, reg, val):
         self.d += bytes([0x52 + port, reg & 0xFF, val & 0xFF])
@@ -726,6 +765,7 @@ class Vgm:
             self.pcm_rate = rate
         self.d += b"\x93\x00" + at.to_bytes(4, "little") + b"\x01" + ln.to_bytes(4, "little")
         self.pcm_hits += 1
+        self.pcm_medias |= rate < RATE_OUT
 
     def mark_loop(self):
         self.loop_off = len(self.d)
@@ -844,6 +884,8 @@ def apply_rules(V, rules, instrs):
             glob["lfo"] = int(kv.get("hz", 3)) & 7
         elif name == "cola":
             glob["cola_psg"] = int(kv.get("psg", 1))
+            if "rr" in kv:                         # (al soltar, los portadores con ese RR: solo en esas voces)
+                glob["cola_rr"] = int(kv["rr"])
             sel = kv.get("voces", "eco")
             for vo in range(nreal):
                 if sel == "todas" or (sel == "eco" and V["eon"][:, vo].mean() > 0.5) or \
@@ -1275,6 +1317,35 @@ def pcm_nota_plan(V, instrs, n, oir=None, hz=13300):
 _mezcla_gain = [1.0]
 
 
+def _imagen(y, hz):
+    """lo que agrega tocar y (a hz) a media velocidad: cada muestra dos veces, una imagen de cada parcial en hz/2 - f. En
+    dB contra la copia, las dos con el peso A del oído (un grave de 60 Hz casi no se oye y su imagen a 6,6 kHz sí)"""
+    n = len(y)
+    Y = np.abs(np.fft.rfft(y * np.hanning(n))) ** 2
+    f = np.maximum(np.fft.rfftfreq(n, 1.0 / hz), 1.0)
+
+    def pa(f):
+        f2 = f ** 2
+        return (12194.0 ** 2 * f2 ** 2 / ((f2 + 20.6 ** 2) * np.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) *
+                                          (f2 + 12194.0 ** 2))) ** 2
+    m = f < hz / 4.0
+    g = np.maximum(hz / 2.0 - f, 1.0)
+    img = Y[m] * (np.sinc(g[m] * 2.0 / hz) / np.maximum(np.sinc(f[m] * 2.0 / hz), 1e-6)) ** 2
+    alto = (Y[~m] * pa(f[~m])).sum()                  # (y lo que se pierde: lo de arriba de hz/4)
+    return 10 * np.log10(((img * pa(g[m])).sum() + alto) / max((Y * pa(f)).sum(), 1e-9) + 1e-9)
+
+
+def _centra(y, centro, hz):
+    """y corrida sobre el cero hasta `centro` escalones, siguiendo su volumen (como CENTRO en pcm_nota): lo suave no
+    cruza el cero, donde el DAC del YM2612 tiene un escalón de más (una sinusoide suave sale cuadrada)"""
+    from scipy.ndimage import maximum_filter1d
+    k = int(0.05 * hz) | 1
+    w = np.hanning(k + 2)[1:-1]
+    e = maximum_filter1d(np.abs(y), 2 * k + 1)
+    e = np.convolve(np.pad(e, k // 2, mode="edge"), w / w.sum(), "valid")
+    return y + np.clip(np.minimum(e * 1.05, 126 - e), 0, centro)
+
+
 def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
     """pcm_mezcla (la lluvia de Crateria): {cuadro: nombre} y {nombre: (bytes s8, Hz)}. Las notas de las muestras
     con pcm_mezcla=1 (pcm=snes) se tocan juntas en el canal PCM 1: entre dos entradas (una nota nueva, la vuelta de un
@@ -1314,6 +1385,9 @@ def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
         for x in notas:
             if x["sk"] == sk:
                 x["ok"] = x["cv"].max() > top * 10 ** (ins.pcm_min / 20)
+                if ins.pcm_recorta and x["ok"]:       # (el final que no se oye: no pide copias)
+                    b0 = int(np.nonzero(x["cv"] > top * 10 ** (ins.pcm_min / 20))[0][-1]) + 1
+                    x["fin"], x["cv"] = x["on"] + b0, x["cv"][:b0]
                 if ins.pcm_paso and x["ok"]:      # (las notas que difieren menos que el paso, en la misma copia)
                     lv = 20 * np.log10(x["cv"].max() / top)
                     x["cv"] = x["cv"] * 10 ** ((ins.pcm_paso * round(lv / ins.pcm_paso) - lv) / 20)
@@ -1393,8 +1467,11 @@ def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
             db = 20 * np.log10(np.maximum(cv, 1e-6))
             rel = mz[x["sk"]].pcm_db - dbmax
             q = mz[x["sk"]].pcm_paso or 1.0           # (con pcm_paso, el nivel de cada parte en esos pasos)
+            db0 = float(db[0])
+            if mz[x["sk"]].pcm_recorta:               # (un pad que entra desde el silencio: su primer cuadro, 1 o 2 de
+                db0 = max(db0, float(np.median(db)) - 12.0)   # volumen, no hace otra copia)
             k = (x["sk"], x["p"], 2 * round(o / 2), 2 * round(d0 / 2), rel, q * round(float(np.median(db)) / q),
-                 q * round(float(db[0]) / q))
+                 q * round(db0 / q))
             partes.append((k, o, d0, L, cv * 10 ** (rel / 20)))
         if not partes:
             continue
@@ -1403,8 +1480,10 @@ def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
             ks = sorted(k for k, *_ in partes)
             for k2, p2 in segs.items():
                 ks2 = sorted(k for k, *_ in p2)
-                if len(ks2) == len(ks) and all(a[:2] == c[:2] and a[4:] == c[4:] and abs(a[2] - c[2]) <= 2 and
-                                               abs(a[3] - c[3]) <= 2 for a, c in zip(ks, ks2)):
+                if len(ks2) == len(ks) and all(
+                        a[:2] == c[:2] and a[4] == c[4] and abs(a[2] - c[2]) <= 2 and abs(a[3] - c[3]) <= 2 and
+                        (a[5:] == c[5:] or mz[a[0]].pcm_recorta and max(abs(a[5] - c[5]), abs(a[6] - c[6])) <=
+                         mz[a[0]].pcm_paso) for a, c in zip(ks, ks2)):
                     key = k2
                     break
         plan[b] = key
@@ -1432,7 +1511,15 @@ def pcm_mezcla_plan(V, instrs, n, hit, loop=None, oir=None):
     if pico_todo is not None:                         # (la ganancia de la mezcla entera)
         gain = _mezcla_gain[0]
     _mezcla_gain[0] = gain
-    bank = {f"mezcla@{k}": (_a8(y * gain, ref.pcm_forma), hz) for k, y in ys.items()}
+    bank = {}
+    medio = min([m for m in (mz[x["sk"]].pcm_medio for x in notas) if m] or [0.0])   # (el de las muestras de la pista)
+    for k, y in ys.items():
+        y, r = y * gain, hz
+        if medio and hz == RATE_OUT and _imagen(y, hz) < -medio:
+            y, r = _resample(y, 2.0), hz // 2
+        if ref.pcm_centro:
+            y = _centra(y, ref.pcm_centro, r)
+        bank[f"mezcla@{k}"] = (_a8(y, ref.pcm_forma), r)
     return {f: f"mezcla@{k}" for f, k in plan.items()}, bank
 
 
@@ -1547,6 +1634,10 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
         kind, i = c
         if kind == "fm":
             port, ch = (0, i) if i < 3 else (1, i - 3)
+            if keep and "cola_rr" in glob and patch[c] is not None:
+                for o in patch[c].carriers():
+                    vg.ym(port, 0x80 + 4 * o + ch, patch[c].ops[o][6] << 4 | glob["cola_rr"])
+                patch[c] = None                       # (la nota siguiente escribe su parche entero)
             vg.ym(0, 0x28, (port << 2) | ch)
         elif keep and kind != "ruido" and last[c].get("att") is not None:
             tail[c] = last[c]["att"]                  # PSG con cola: baja sola (abajo)
@@ -1811,7 +1902,22 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                     if dac9 and ins.dac9:             # (el DAC de 9 bits del YM2612: lo suave suena de más)
                         tl0 = min(ins.ops[o][2] for o in ins.carriers()) + att
                         att += dac9_tl(tl0) - tl0
-                if last[c].get("att") is None or abs(att - last[c]["att"]) >= 1:
+                if ins.vivo is not None:              # (vivo=: cada portador con su armónica del SNES)
+                    tab, t0, per = ins.vivo
+                    z = vpos[voice] + 0.5 * pitch[f, voice] * 32000.0 / 4096.0 / 60.0
+                    if t0 is not None and z >= t0:
+                        z = t0 + (z - t0) % per
+                    tls = last[c].setdefault("tls", {})
+                    for o in ins.carriers():
+                        e = tab[ins.ops[o][1]]
+                        tl = ins.ops[o][2] + att - e[min(int(z / VIVO_H), len(e) - 1)] / 0.75
+                        tl = 127 if att >= 127 else min(127, max(ins.techo or 0, int(round(tl))))
+                        if kon_now or last[c].get("att") is None or o not in tls or \
+                                abs(tl - tls[o]) >= ins.vivo_paso:
+                            vg.ym(port, 0x40 + 4 * o + ch, tl)
+                            tls[o] = tl
+                    last[c]["att"] = att
+                elif last[c].get("att") is None or abs(att - last[c]["att"]) >= 1:
                     for o in ins.carriers():
                         tl = min(127, max(0, ins.ops[o][2] + att))
                         vg.ym(port, 0x40 + 4 * o + ch, tl)
@@ -2036,10 +2142,6 @@ def pack_pages(sets, size_of):
     return res
 
 
-def nota_medias(instrs):
-    return any(getattr(x, "pcm_nota", None) and len(x.pcm_nota) >= 12 and x.pcm_nota[10] for x in instrs.values())
-
-
 def xgc_abre(z):
     """los datos FM de un .xgc, comprimidos por XGCPacker (third_party/SGDK/tools/xgm2tool): bloques de literales << 5 |
     largo de la copia, los literales y la distancia; 0: fin de tramo (el Z80 abre un tramo por vez); largo 1: fin de una
@@ -2248,7 +2350,7 @@ def main():
             raise SystemExit(f"xgm2tool: {r.stdout}\n{r.stderr}")
         if "cannot have more than" in r.stdout + r.stderr:   # (más de 123 muestras: el XGM2 pierde golpes, docs/55 "El prólogo")
             raise SystemExit(f"xgm2tool, {name}: demasiadas muestras PCM en la pista")
-        if nota_medias(instrs):
+        if vg.pcm_medias:
             xgc.write_bytes(xgc_medias(xgc.read_bytes()))
         tracks[(song, track)] = (1, xgc.read_bytes())
         if vg.pcm_hits:

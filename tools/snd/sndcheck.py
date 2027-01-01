@@ -30,7 +30,7 @@ def tables(path):
                 pg = pages.setdefault(int(m.group(1)), {"music": set(), "sfx": set(), "otra": {}})
                 if m.group(2) == "Music":
                     pg["music"] = {(int(a), int(b)) for a, b, c, d in rows_mus if c != "3"}
-                    pg["otra"] = {(int(a), int(b)): int(d) for a, b, c, d in rows_mus if c == "3"}   # (music_other)
+                    pg["otra"] = {(int(a), int(b)): int(d) for a, b, c, d in rows_mus if c == "3"}   # (music_play)
                 else:
                     pg["sfx"] = {(int(a), int(b), int(c)) for a, b, c, d in rows_sfx}
     return fixed, music_fixed, pages, set_page
@@ -52,7 +52,7 @@ def main():
             continue
         pg = pages.get(pag, nada)
         if kind == "play":
-            if a > 4 and (cur, a) in pg["otra"]:      # (la pista está en su página: music_other)
+            if a > 4 and (cur, a) in pg["otra"]:      # (la pista está en su página: music_play)
                 pag = pg["otra"][(cur, a)]
                 pg = pages.get(pag, nada)
             if a == 0 or a in music_fixed or (cur, a) in pg["music"]:

@@ -2036,39 +2036,118 @@ def nota_medias(instrs):
     return any(getattr(x, "pcm_nota", None) and len(x.pcm_nota) >= 12 and x.pcm_nota[10] for x in instrs.values())
 
 
+def xgc_abre(z):
+    """los datos FM de un .xgc, comprimidos por XGCPacker (third_party/SGDK/tools/xgm2tool): bloques de literales << 5 |
+    largo de la copia, los literales y la distancia; 0: fin de tramo (el Z80 abre un tramo por vez); largo 1: fin de una
+    página de 256 bytes. Devuelve los tramos abiertos y dónde empieza cada uno en z"""
+    buf, tramos, ini, p, desde = bytearray(), [], [0], 0, 0
+    while True:
+        h = z[p]
+        n, m = h >> 5, h & 31
+        buf += z[p + 1:p + 1 + n]
+        p += 1 + n
+        if m > 1:
+            d = 256 - z[p]                                # (0: 256)
+            p += 1
+            for _ in range(m):
+                buf.append(buf[-d])
+        elif h == 0:
+            tramos.append(bytes(buf[desde:]))
+            t, desde = tramos[-1], len(buf)
+            if len(t) >= 4 and t[-4] == 0xFF and not any(z[p:]):
+                return tramos, ini
+            ini.append(p)
+        if p >= len(z):
+            raise SystemExit("xgc_abre: los datos FM no terminan en el comando de lazo")
+
+
+def xgc_cierra(tramos, base):
+    """lo contrario de xgc_abre, para tramos seguidos que van desde base (sin copias de lo anterior: el lazo entra ahí)"""
+    out, buf = bytearray(), b""
+
+    def bloque(lit, m=0, d=0):
+        queda = 256 - (base + len(out)) % 256
+        if 1 + len(lit) + (m > 0) > queda:                # (el bloque no cruza la página)
+            n = queda - 1
+            out.extend(bytes([n << 5 | 1]) + lit[:n])
+            lit = lit[n:]
+        if m or lit:
+            out.extend(bytes([len(lit) << 5 | m]) + lit + (bytes([-d & 255]) if m else b""))
+
+    for t in tramos:
+        n0, buf = len(buf), buf + t
+        n = len(buf)
+        costo, elige = [0] * (len(t) + 1), [None] * len(t)
+        for i in range(n - 1, n0 - 1, -1):
+            costo[i - n0] = costo[i - n0 + 1] + 1
+            for d in range(1, min(256, i) + 1):
+                k = 0
+                while k < 31 and i + k < n and buf[i + k] == buf[i + k - d]:
+                    k += 1
+                if k > 1 and costo[i - n0 + k] + 2 <= costo[i - n0]:
+                    costo[i - n0], elige[i - n0] = costo[i - n0 + k] + 2, (k, d)
+        i, lit = 0, b""
+        while i < len(t):
+            if elige[i]:
+                bloque(lit, *elige[i])
+                i, lit = i + elige[i][0], b""
+            else:
+                if len(lit) == 7:
+                    bloque(lit)
+                    lit = b""
+                i, lit = i + 1, lit + t[i:i + 1]
+        if lit:
+            bloque(lit)
+        out.append(0)
+    return bytes(out)
+
+
 def xgc_medias(b):
     """una pista .xgc con muestras a 6650 Hz en su música: el Z80 del XGM2 saca el largo de una muestra de la dirección
     de la siguiente en la tabla y, a media velocidad, lo cuenta como si fuera a 13300 Hz: toca la primera mitad (docs/55,
     "Crateria antes de despertar"; para los efectos lo dobla el 68000). Aquí cada muestra pasa a tener dos entradas de la
     tabla, su dirección y la que da su largo (el doble si se toca a media velocidad), y los comandos de la pista piden la
-    entrada nueva. Ni las muestras ni el largo del archivo cambian. Sin muestras a media velocidad, no toca nada"""
-    d = bytearray(b)
-    slen, flen = (int.from_bytes(d[i:i + 2], "little") << 8 for i in (2, 4))
-    tab = [int.from_bytes(d[8 + 2 * i:10 + 2 * i], "little") for i in range(124)]
-    p, fin, cmds = 0x100 + slen, 0x100 + slen + flen, []
-    while p < fin:                                    # (los comandos FM: third_party/SGDK/bin/xgm2.txt)
+    entrada nueva. Los comandos van comprimidos: se abren, se cambian y se vuelven a comprimir"""
+    slen, flen = (int.from_bytes(b[i:i + 2], "little") << 8 for i in (2, 4))
+    tab = [int.from_bytes(b[8 + 2 * i:10 + 2 * i], "little") for i in range(124)]
+    fm = 0x100 + slen
+    tramos, ini = xgc_abre(b[fm:fm + flen])
+    d = bytearray(b"".join(tramos))
+    p, cmds = 0, []
+    while d[p] != 0xFF:                               # (los comandos FM: third_party/SGDK/bin/xgm2.txt)
         c, x = d[p] >> 4, d[p] & 15
-        if d[p] == 0xFF:
-            break
         if c == 1 and d[p + 1]:
             cmds.append((p, d[p + 1] - 1, bool(x & 4)))
         p += {0: 2 if x == 15 else 1, 1: 2, 2: 31, 3: 3, 4: 1, 5: 1, 6: 1, 7: 1, 8: 3, 9: 2, 10: 2, 11: 2, 12: 2, 13: 2,
               14: 1 + 2 * ((x & 7) + 1), 15: 2 if x in (8, 9) else 1}[c]
-    else:
-        raise SystemExit("xgc_medias: la pista no termina en un comando de fin")
+    if p != len(d) - 4:
+        raise SystemExit("xgc_medias: los comandos FM no se entienden")
     if not any(h for _, _, h in cmds):
-        return b
+        raise SystemExit("xgc_medias: la pista no tiene muestras a media velocidad")
     nuevas, tabla = {}, []
-    for p, i, h in cmds:
+    for q, i, h in cmds:
         if (i, h) not in nuevas:
             nuevas[(i, h)] = len(tabla) // 2
             tabla += [tab[i], tab[i] + (tab[i + 1] - tab[i]) * (2 if h else 1)]
-        d[p + 1] = 2 * nuevas[(i, h)] + 1
+        d[q + 1] = 2 * nuevas[(i, h)] + 1
     if len(tabla) > 123:
         raise SystemExit(f"xgc_medias: {len(tabla) // 2} muestras: no caben en la tabla del XGM2")
+    lazo = int.from_bytes(d[p + 1:p + 4], "little")
+    k = ini.index(lazo) if lazo != 0xFFFFFF else 0
+
+    def parte(a, z):
+        return [bytes(d[sum(map(len, tramos[:i])):sum(map(len, tramos[:i + 1]))]) for i in range(a, z)]
+
+    z = xgc_cierra(parte(0, k), 0)
+    if lazo != 0xFFFFFF:
+        d[p + 1:p + 4] = len(z).to_bytes(3, "little")
+    z += xgc_cierra(parte(k, len(tramos)), len(z))
+    if b"".join(xgc_abre(z)[0]) != bytes(d):
+        raise SystemExit("xgc_medias: la compresión no vuelve")
+    z += bytes(-len(z) % 256)
     tabla += [0xFFFF] * (124 - len(tabla))
-    d[8:8 + 248] = b"".join(v.to_bytes(2, "little") for v in tabla)
-    return bytes(d)
+    return (b[:4] + (len(z) >> 8).to_bytes(2, "little") + b[6:8] + b"".join(v.to_bytes(2, "little") for v in tabla)
+            + b[0x100:fm] + z + b[fm + flen:])
 
 
 def pista_aparte(sts, tracks, size_of, tracks_of):
@@ -2267,7 +2346,7 @@ def main():
         out += ["    .balign 4", f"    .global {name}", f"{name}:"]
         for (s, t) in keys:
             k, b = tracks[(s, t)]
-            if pg and page_of[(s, t)] != pg:          # (kind 3: está en otra página; md_snd.c, music_other)
+            if pg and page_of[(s, t)] != pg:          # (kind 3: está en otra página; md_snd.c, music_play)
                 out.append(f"    .byte {s}, {t}, 3, {page_of[(s, t)]}\n    .long 0, 0")
                 continue
             out.append(f"    .byte {s if t >= 5 else 0}, {t}, {k}, {int((s, t) in track_pcm)}\n"

@@ -606,9 +606,11 @@ def set_patch(ins, kv):
 # ---------------------------------------------------------------- estilos (docs/55, "Estilos")
 # MM_SND_ESTILO=a|b (make snd MM_SND_ESTILO=a): las pistas que tools/snd/arreglos.txt nombra para ese estilo se
 # convierten con su paleta (tools/snd/estilo_<x>.txt, encima de instrumentos.txt), sus reglas de arreglo y su
-# batería (tools/snd/bateria.py). Las demás pistas, y todo sin MM_SND_ESTILO, salen como hoy.
+# batería (tools/snd/bateria.py); las demás pistas, literales. Sin la variable, main() toma el sonido del juego:
+# estilo b con la variante "eleccion" (lo que aprobó el usuario: eleccion_b.txt). MM_SND_ESTILO=anterior: el sonido de
+# antes del 2027-01-01, la conversión literal con instrumentos.txt.
 ESTILO = os.environ.get("MM_SND_ESTILO", "").strip().lower()
-if ESTILO in ("", "hoy", "0"):
+if ESTILO in ("anterior", "hoy", "0"):
     ESTILO = ""
 
 
@@ -2510,6 +2512,9 @@ def pista_aparte(sts, tracks, size_of, tracks_of):
 
 
 def main():
+    global ESTILO, VARIANTE
+    if not os.environ.get("MM_SND_ESTILO", "").strip():   # (el sonido del juego: docs/55, "El sonido por defecto")
+        ESTILO, VARIANTE = "b", VARIANTE or "eleccion"
     rom, gen = sys.argv[1], Path(sys.argv[2])
     work = Path(sys.argv[3] if len(sys.argv) > 3 else ROOT / "work" / "snd")
     analizar = "--analizar" in sys.argv

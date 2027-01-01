@@ -1,6 +1,6 @@
 # MegaMetroid — efectos que no se pueden pedir con un conjunto de música cargado (docs/48, "El sonido B3 más chico").
 # sndmap.py los agrega de más (sigue todo lo que el decomp nombra) y cada conjunto lleva su propia grabación del efecto
-# (con sus instrumentos). Solo cuenta con el sonido con estilo (mksnd.py, MM_SND_ESTILO). Si alguno se pidiera igual y la
+# (con sus instrumentos). Si alguno se pidiera igual y la
 # página tiene el efecto grabado con otro conjunto, suena ese (mksnd.py, la fila 0xFF).
 #
 # biblioteca/efecto (hex)  conjuntos (hex)   # quién lo pide y por qué no puede ser

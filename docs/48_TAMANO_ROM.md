@@ -289,9 +289,11 @@ Comprobado con los 634 pares efecto/conjunto que pide el TAS entero (12 284 pedi
 sonaban siguen sonando igual, 15 suenan de nuevo y 65 faltan en los dos (abajo). Para eso el mismo archivo agrega ocho que `sndmap.py` no da (2/09, 2/1C...) y que antes sonaban solo porque otro conjunto de
 la página los tenía. Lo que el TAS no pide está comprobado solo leyendo el decomp.
 
-**Efectos que faltan desde antes** (en todos los sonidos, también el por defecto; no se tocó): el TAS pide 19 efectos que no están en los
-datos, 786 veces, y quedan mudos: 2/0A (344), 2/06 (137), 2/23, 2/18, 2/5D, 2/22, 2/5F, 2/21... Con el N-SPC todos menos 2/15 suenan. `sndmap.py` no ve
-quién los pide (listas de PLM que se crean al jugar y datos de los enemigos). Son unos 100 KB una vez; en lo fijo no entran.
+**Los efectos que faltaban desde antes, hechos (2027-01-01)**: eran 20 (825 pedidos del TAS; la cuenta de antes, 19 y 786, no
+miraba los pedidos del mismo cuadro). `sndmap.py` los encuentra todos; la lista y las causas, en docs/55 "Los efectos mudos". Con
+ellos, y con 06/7 ya sin su página propia, el B3 queda en **12,5 MB**: 5 páginas de sonido, 2022 KB distintos y 455 repetidos,
+63 KB libres en ellas. El sonido anterior pasa de 5 páginas a 4 (usa ahora la misma lista ajustada y el mismo reparto), con 485 KB
+libres; su ROM sigue en 12,5 MB. En lo fijo quedan 2386 bytes debajo de 0x300000 con el B3.
 
 **Comprobar**: `tools/snd/espacio.py ANTES DESPUES sm.smc` compara dos compilaciones por lo que suena (los comandos, los
 bytes y la velocidad de cada muestra, cada efecto con cada conjunto). Hasta los 13,5 MB: las 41 pistas iguales; en la versión

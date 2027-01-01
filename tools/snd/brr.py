@@ -1,6 +1,12 @@
 """MegaMetroid — muestras BRR del SPC (la RAM que vuelca spcrun): decodificar y medir (docs/55)."""
 import numpy as np
 
+# Con SEGUIR, decode sigue desempaquetando el lazo desde los dos últimos valores del final, como el DSP, hasta que una
+# vuelta empieza igual que otra (idea de ChronoTriggerGenesis, docs/55): en un ruido de un lazo muy corto cada vuelta
+# sale distinta y una sola, repetida, es un pito. El sonido por defecto queda como estaba (mksnd.py lo enciende con un
+# estilo). Solo cambia una muestra cuya segunda vuelta difiere más que SEGUIR_DB
+SEGUIR = False
+SEGUIR_DB = -26.0
 DIR = 0x6D00                                   # DIR = 0x6D (Vector_Reset_Spc, spc_player.c)
 
 
@@ -9,6 +15,7 @@ def decode(ram, srcn, maxblocks=4000):
     start = ram[DIR + 4 * srcn] | ram[DIR + 4 * srcn + 1] << 8
     loop = ram[DIR + 4 * srcn + 2] | ram[DIR + 4 * srcn + 3] << 8
     out, p1, p2, a, loopidx = [], 0, 0, start, None
+    vueltas, fin = {}, None                       # {(p1, p2) al empezar una vuelta: dónde empieza}
     for _ in range(maxblocks):
         if a == loop and loopidx is None:
             loopidx = len(out)
@@ -32,7 +39,19 @@ def decode(ram, srcn, maxblocks=4000):
             p2, p1 = p1, s
         a = (a + 9) & 0xFFFF
         if h & 1:
-            break
+            if not SEGUIR or not h & 2 or loopidx is None:
+                break
+            fin = fin or len(out)
+            if (p1, p2) in vueltas:                 # (desde aquí se repite de verdad)
+                loopidx, otra = vueltas[(p1, p2)], loopidx
+                v = np.array(out, dtype=np.float64)
+                L = fin - otra
+                d = v[fin:fin + L] - v[otra:fin] if len(v) >= fin + L else np.zeros(1)
+                if np.sqrt(np.mean(d ** 2)) <= 10 ** (SEGUIR_DB / 20) * (np.sqrt(np.mean(v[otra:fin] ** 2)) + 1):
+                    out, loopidx = out[:fin], otra  # (igual al oído: la vuelta sola, como siempre)
+                break
+            vueltas[(p1, p2)] = len(out)
+            a = loop
     looped = bool(h & 1 and h & 2)
     return np.array(out, dtype=np.float64), (loopidx if looped else None)
 

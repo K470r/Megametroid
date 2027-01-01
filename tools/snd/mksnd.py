@@ -295,6 +295,37 @@ def armonicas_vivas(x, loopidx, f0, muls):
     return out, (len(x) if loopidx is not None else None), (len(lz) * vueltas if loopidx is not None else 0)
 
 
+def canal_vivo(x, loopidx, f0, muls, guia, cents):
+    """resint=: (parche, tabla de armonicas_vivas, cents cada VIVO_H muestras) de un canal FM con las armónicas `muls`
+    (hasta cuatro portadores). Los cents son la altura instantánea de la armónica `guia` en la muestra (la derivada de la
+    fase de su banda, pesada con su intensidad), hasta ±`cents`: con la intensidad y la altura de una banda angosta
+    cuadro a cuadro, un seno es esa banda (un racimo de voces de un coro, no un seno quieto)"""
+    tab, t0, per = armonicas_vivas(x, loopidx, f0, muls)
+    x = np.asarray(x, dtype=np.float64)
+    fin = len(next(iter(tab.values()))) * VIVO_H
+    lz = x[loopidx:] if loopidx is not None else np.zeros(8192)
+    y = np.concatenate([x] + [lz] * (2 + (fin - len(x)) // len(lz)))
+    Y, f = np.fft.fft(y), np.fft.fftfreq(len(y), 1 / 32000.0)
+    d = np.abs(f - guia * f0) / (0.5 * f0)
+    z = np.fft.ifft(Y * np.where(d < 1, np.cos(0.5 * np.pi * np.minimum(d, 1)) ** 2, 0) * 2)
+    c = z[1:] * np.conj(z[:-1])                       # (el producto: la altura, pesada con la intensidad)
+    c = np.concatenate([c, c[-1:]])
+    w = np.hanning(9 * VIVO_H)
+    c = np.convolve(c.real, w, "same") + 1j * np.convolve(c.imag, w, "same")
+    hz = np.angle(c[VIVO_H // 2:fin:VIVO_H]) * 32000.0 / (2 * np.pi)
+    ct = np.clip(1200 * np.log2(np.maximum(hz, 1.0) / (guia * f0)), -cents, cents)
+    return tab, t0, per, ct
+
+
+def nivel_armonica(x, loopidx, f0, m):
+    """la intensidad media (dB) de la armónica m en el lazo de la muestra"""
+    x = np.asarray(x, dtype=np.float64)
+    lz = x[loopidx:] if loopidx is not None else x
+    y = np.tile(lz, max(1, int(np.ceil(32768 / len(lz)))))
+    P, f = np.abs(np.fft.rfft(y)) ** 2, np.fft.rfftfreq(len(y), 1 / 32000.0)
+    return 10 * np.log10(P[np.abs(f - m * f0) < 0.5 * f0].sum() / len(y) ** 2 + 1e-9)
+
+
 def read_instr_table(path):
     """tools/snd/instrumentos.txt: CONJ SRCN clave=valor..."""
     tab = {}
@@ -399,6 +430,27 @@ def make_instr(ram, song, srcn, table, patches=None):
     if "vivo" in kv:
         ins.vivo = armonicas_vivas(x, loopidx, ins.f0, sorted({ins.ops[o][1] for o in ins.carriers()}))
         ins.vivo_paso = int(kv["vivo"])
+    # resint=M+M+..,M+M+..[:CENTS] (docs/48, "Lo tonal en FM"): un canal FM por grupo, cada uno con hasta cuatro armónicas
+    # de la muestra del SNES (MUL 1-15) en portadores sueltos: los niveles salen de la muestra, y la intensidad de cada
+    # una (como vivo=) y la altura del canal (la de la primera del grupo, hasta ±CENTS) la siguen cuadro a cuadro. Es un
+    # coro o un conjunto grabado vuelto a armar con senos. Los canales de más son voces de mentira (coro=): si no hay
+    # lugar, no suenan; el grupo principal va primero. vivo=PASO: los pasos de TL (1)
+    if "resint" in kv:
+        gs, _, ct = kv["resint"].partition(":")
+        grupos = [[int(m) for m in g.split("+")] for g in gs.split(",")]
+        db = {m: nivel_armonica(x, loopidx, ins.f0, m) for g in grupos for m in g}
+        top = max(db.values())
+        inc = float(kv.get("brillo", 0))              # (brillo=dB: cuánto más fuerte cada octava de armónicas)
+        ins.resint = []
+        for g in grupos:
+            ops = [(0, m, min(127, max(0, int(round(8 + (top - db[m] - inc * np.log2(m)) / 0.75)))), 0, 31, 0, 0, 0, 15) for m in g]
+            ops += [(0, 1, 127, 0, 31, 0, 0, 0, 15)] * (4 - len(ops))
+            ins.resint.append((ops, canal_vivo(x, loopidx, ins.f0, g, g[0], float(ct or 100))))
+        ins.alg, ins.fb, ins.kind = 7, 0, "fm"
+        ins.ops, ins.vivo = ins.resint[0]
+        ins.vivo_paso = int(kv.get("vivo", 1))
+        ins.vol += 6.0                                # (los 8 pasos de TL de lugar para las subidas)
+        ins.coro = [("0", "0")] * (len(grupos) - 1)
     # pcm_nota=PICO:CORTE:CRUCE[:JUNTA[:CENTRO[:MEDIA]]] (Brinstar azul dormido, docs/55 "Brinstar dormido, tercer intento: el
     # coro"): un instrumento FM cuyas notas suenan con la muestra del SNES en el canal PCM 1 (con su lazo, a su altura
     # y con su volumen cuadro a cuadro), solo la parte de cada nota a menos de CORTE dB de la nota más fuerte de la
@@ -869,7 +921,12 @@ def _coro(V, instrs, glob):
                 for key in ("env", "envmax"):
                     V[key][otra, nv] = 0
                 V["kon"][otra, nv] = False
-                if instrs[s].coro_kv:                 # (coro_parche=: las copias, con su parche)
+                if getattr(instrs[s], "resint", None):   # (resint=: cada canal, su grupo de armónicas)
+                    ins = copy.copy(instrs[s])
+                    ins.ops, ins.vivo = instrs[s].resint[k]
+                    instrs[1000 * nv + s] = ins
+                    V["srcn"][~otra, nv] = 1000 * nv + s
+                elif instrs[s].coro_kv:               # (coro_parche=: las copias, con su parche)
                     ins = copy.copy(instrs[s])
                     set_patch(ins, instrs[s].coro_kv)
                     instrs[1000 * nv + s] = ins
@@ -1888,6 +1945,8 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 continue
             a = amp(voice, f)
             cola = meta[voice]["cola"] and kof[f, voice] and not kon[f, voice]
+            if a <= 0 and env[f, voice] > 0 and getattr(ins, "resint", None) and not cola:
+                a = 1e-5                              # (resint=: una nota que entra desde volumen 0 guarda su canal)
             if (env[f, voice] == 0 and not kon[f, voice]) or a <= 0 or cola:
                 vchan[voice] = None
                 release(c, keep=cola)
@@ -1905,6 +1964,11 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                 hz *= 2.0 ** (ins.caida[0] * (1.0 - (f - kon_at[voice]) / ins.caida[1]) / 12.0)
             if meta[voice].get("cents"):              # (coro=: la copia desafinada)
                 hz *= 2.0 ** (meta[voice]["cents"] / 1200.0)
+            if ins.vivo is not None and len(ins.vivo) > 3:   # (resint=: la altura del racimo en la muestra)
+                z, t0, per = vpos[voice] + 0.5 * pitch[f, voice] * 32000.0 / 4096.0 / 60.0, ins.vivo[1], ins.vivo[2]
+                if t0 is not None and z >= t0:
+                    z = t0 + (z - t0) % per
+                hz *= 2.0 ** (ins.vivo[3][min(int(z / VIVO_H), len(ins.vivo[3]) - 1)] / 1200.0)
             if getattr(ins, "vib", None):              # (vibrato=: cada copia del coro a otra velocidad y fase)
                 k = meta[voice].get("coro", 0)
                 t = (f - kon_at[voice]) / 60.0
@@ -1938,12 +2002,14 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                         tl0 = min(ins.ops[o][2] for o in ins.carriers()) + att
                         att += dac9_tl(tl0) - tl0
                 if ins.vivo is not None:              # (vivo=: cada portador con su armónica del SNES)
-                    tab, t0, per = ins.vivo
+                    tab, t0, per = ins.vivo[:3]
                     z = vpos[voice] + 0.5 * pitch[f, voice] * 32000.0 / 4096.0 / 60.0
                     if t0 is not None and z >= t0:
                         z = t0 + (z - t0) % per
                     tls = last[c].setdefault("tls", {})
                     for o in ins.carriers():
+                        if ins.ops[o][2] >= 127:      # (resint=: un operador sin armónica)
+                            continue
                         e = tab[ins.ops[o][1]]
                         tl = ins.ops[o][2] + att - e[min(int(z / VIVO_H), len(e) - 1)] / 0.75
                         tl = 127 if att >= 127 else min(127, max(ins.techo or 0, int(round(tl))))
@@ -2503,6 +2569,7 @@ def main():
     tracks = {}                                        # (conjunto, pista) -> (tipo 1 XGM2 / 2 PCM, bytes)
     track_pcm = set()                                  # las pistas XGM2 con golpes en el canal PCM 1 (SndMusic.pcm:
                                                        # md_snd.c lleva ahí los efectos de la biblioteca 1 a otro canal)
+    brr.SEGUIR = bool(ESTILO)                          # (el lazo de la muestra sigue como en el DSP: brr.py)
     con_muestras = {}                                  # de esas, las de las páginas: Xgc, con las muestras aparte
     for song, track, tipo, frames in read_music(HERE / "musica.txt", ESTILO):
         a, st = run_track(spc, song, track, frames, work / f"ram{song:02X}.bin")

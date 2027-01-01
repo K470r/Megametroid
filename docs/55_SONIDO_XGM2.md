@@ -2215,6 +2215,69 @@ cada 0,25 s queda a 1 dB de la de antes), superficie 0,904/0,863 → 0,911/0,856
 
 Entrega (no va a git): `out/entrega/espacio/`. Por aprobar.
 
+## El comparador de oído (2027-01-01)
+
+El croma, la envolvente y las medias por banda daban buena nota a cosas que el usuario rechazó: una media esconde un pito
+y un coro quieto. `tools/snd/oido.py` es un comparador nuevo. Idea tomada de **ChronoTriggerGenesis** (MIT, versiones 1.0.5 a
+1.0.9: `testes/juiz_ouvido.py`, `carater` y `ouvido` de `efeitos_md.py`, `senos.py`, `amostras.py`); el código es nuestro.
+
+De ellos: bandas de 1/3 de octava cada 10 ms, el piso a -45 dB del máximo, cada banda pesa por lo que suena, los dos sonidos
+alineados, y en cada banda cuánto es tono o soplo (el pico contra la media geométrica), con notas separadas: **tono** (pita
+donde el SNES sopla), **soplo** (sisea donde el SNES canta), **agudo** y **grave** con signo, y la nota segundo por segundo
+(`--seg`). Lo nuestro: dos ventanas (64 ms debajo de 400 Hz), **quieto** y **movido** (cuánto ondula cada banda fuera de los
+ataques), **caida** (se queda, se apaga antes), **octava** y **golpes** de más. `general` las suma; 0 es igual.
+
+    oido.py SNES.mp3 GENESIS.mp3... [--seg]            archivos
+    oido.py --canciones sm.smc res/gen/snd [06/7...]   todas las canciones, en el PC
+    oido.py --validar                                  contra los veredictos del usuario (out/entrega, no está en git)
+    probar.py sm.smc 0x06/7 --solo 25 25=coro_snes -- 25=coro_fm      un instrumento solo
+
+### Contra los veredictos del usuario
+
+`general` (menos es mejor) de lo rechazado o de lo que había y de lo que lo reemplazó:
+
+| Qué | Lo que dijo | Peor | Mejor | Lo que marca el comparador en el peor |
+|---|---|---|---|---|
+| 06/7 coro, 1ª | "pito de carro" | 14,7 | 2,3 | graves de menos, quieto, pita |
+| 06/7 coro, 2ª | "piano sin efectos" | 10,5 | 2,3 | quieto (3,9 dB) |
+| 06/7 en el juego, 1ª y 2ª | lo mismo | 13,8 y 8,1 | 7,0 | quieto; agudos de más en la 1ª |
+| 06/7 órgano 24 | distorsionado | 11,4 | 7,0 | quieto |
+| 36 piano 25, 5 s y 14 s | "pownn" | 12,7 y 12,9 | 11,2 y 12,1 | graves y agudos de más |
+| 36 timbal 31, la muestra propia | golpes dobles | 7,5 | 5,0 | agudos de más |
+| 36 timbal 31, B3 | suena como un bajo | 9,3 | 5,0 | graves de más |
+| 36 piano 24 | es un piano | 8,1 | 7,1 | nada que sobresalga |
+| 36 acordes 27 | es un piano | 12,5 | 10,1 | graves de más (12,6 dB) |
+| 36 coro 36 | es un coro | 13,3 | 11,4 | pita, quieto |
+| 36 prólogo en el juego | aprobada | 10,9 | 9,5 | agudos y golpes de más |
+| 03 título en el juego | aprobada | 7,6 | 7,3 | agudos de más |
+| 09/5, 0C/5 y 09/6 en el juego | "suenan genial" | 7,0, 9,3 y 13,9 | 4,5, 5,0 y 5,8 | quieto; nada; pita y quieto |
+
+17 de 17 en el orden del usuario. Con dos salvedades: la primera corrida dio 16 (el piano 24 quedaba al revés: contaba como
+golpe de más cada nota que en el SNES entra más blanda; ahora un golpe de más es uno donde el SNES no sube nada), y los
+"golpes dobles" del timbal los separa por la fuerza y los agudos, no por la nota `golpes`, que en los dos da 0,01. La nota
+`octava` tampoco marcó el "pito de carro": el coro del SNES tiene la segunda armónica casi tan fuerte como la primera, y lo
+que lo delata es `grave` (-9,7 dB); con el mismo coro corrido una octava entera sí lo marca (0,47). Las diferencias chicas
+(título, 7,6 contra 7,3) no alcanzan para elegir: entre dos notas a menos de 0,5 decide el oído.
+
+### Todas las canciones
+
+Las que ya se repasaron dan la mejor nota (09/5 4,0, 0C/5 4,6, 06/7 5,5, 09/6 5,8, 06/6 6,5, 03/5 7,0, 36/5 7,3) y las que
+faltan, la peor (media de las 41: 9,7): 1E/5 18,3, 33/5 16,9, 39/5 16,4, 30/6 14,7, 0F/5 13,4. Sirve para decidir el orden.
+
+### El lazo de las muestras, el punto de lazo y el volumen
+
+- **El lazo de una muestra** (`brr.py`, `SEGUIR`): el DSP sigue desempaquetando el lazo con los dos últimos valores del
+  final; nosotros lo abríamos una vez y repetíamos esa vuelta. Medido en las 49 muestras con lazo: 48 se repiten igual o casi
+  (la que más, -17 dB contra la muestra). Solo la de las entradas 17 y 18 de todos los conjuntos (un ruido, 64 muestras)
+  sale distinta 92 vueltas seguidas, y es de los efectos, que se graban del DSP emulado y salían bien. **El viento 09 31, la
+  lluvia 06 26/27 y el ambiente 2D 24 no tienen ese problema.** Con un estilo ahora se abre hasta que se repite de verdad;
+  cambian dos canciones, 03/6 (menú de partidas) y 06/3; ninguna aprobada, y el sonido por defecto queda idéntico.
+- **Notas en el punto de lazo** (`lazocheck.py CARPETA`): en 30 pistas con lazo, todas las notas y golpes del `.vgm` desde
+  el punto de lazo están en lo que el `.xgc` repite, y el lazo mide lo mismo. Hay de 1 a 5 notas o golpes justo ahí en casi
+  todas. No nos pasa.
+- **El volumen del XGM2** sumado al SL: el juego no usa el volumen de la música ni los fundidos del XGM2 (solo `play`,
+  `stop` y los PCM), así que no nos afecta. Si algún día se usa, hay que corregir antes esa suma en el driver.
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando

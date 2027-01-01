@@ -28,11 +28,15 @@ sys.path.insert(0, str(HERE))
 import bateria                                         # noqa: E402
 import juego                                           # noqa: E402
 import mksnd                                           # noqa: E402
+import oido                                            # noqa: E402
 import timbres as T                                    # noqa: E402
 
 FS = T.FS
 FPS = 60.0
 WORK = T.ROOT / "work" / "snd" / "probar"
+
+
+mksnd.brr.SEGUIR = True                         # (como mksnd.py con un estilo)
 
 
 class Prueba:
@@ -151,22 +155,30 @@ def canales(p, a=0, b=None):
             f"máx. {fm.max()}; tono del PSG máx. {ps.max()}; cuadros con 2 FM libres o más {np.mean(fm <= 4) * 100:.0f} %")
 
 
-def prueba(p, args, guardar=None):
+def prueba(p, args, guardar=None, solo=None):
     elec, extra = {}, {}
     for x in args:
         k, v = x.split("=", 1)
         var, _, op = v.partition(":")
         elec[int(k)] = var
         if op:
-            extra[int(k)] = dict(o.split("=", 1) for o in op.split(","))
-    with contextlib.redirect_stderr(io.StringIO()):
-        g, pcm = p.genesis(elec, extra)
+            extra[int(k)] = dict(o.replace("|", ",").split("=", 1) for o in op.split(","))
+    conv = mksnd.convert_track
+    if solo:                                         # (solo esos instrumentos, en los dos)
+        mksnd.convert_track = lambda *a, **k: conv(*a, **dict(k, oir=set(solo)))
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            g, pcm = p.genesis(elec, extra)
+    finally:
+        mksnd.convert_track = conv
     if guardar:
         np.save(guardar, g)
-    s = p.snes()
+    s = p.snes(solo=",".join(map(str, solo)) if solo else None)
+    r = oido.compara(oido.a_fs(s), oido.a_fs(g))[0]
     cr, ev = juego.comparar_croma(s, g), juego.comparar_env(s, g)
     return (f"{' '.join(args):50s} croma {np.mean(cr):.3f} env {np.mean(ev):.3f}  PCM {pcm.get('n', 0)} muestras "
-            f"{pcm.get('kb', 0)} KB\n{'':50s} croma " + " ".join(f"{x:.2f}" for x in cr)
+            f"{pcm.get('kb', 0)} KB\n{'':50s} oído  " + " ".join(f"{c} {r[c]:.1f}" for c in oido.COLS)
+            + f" | {oido.dice(r)}\n{'':50s} croma " + " ".join(f"{x:.2f}" for x in cr)
             + f"\n{'':50s} env   " + " ".join(f"{x:.2f}" for x in ev))
 
 
@@ -190,16 +202,17 @@ def main():
         print(canales(p, *(int(x) for x in a[3:5])))
     else:
         guardar = a.pop(a.index("--guardar") + 1) if "--guardar" in a else None
+        solo = [int(x) for x in a.pop(a.index("--solo") + 1).split(",")] if "--solo" in a else None
         grupos, cur = [], []
         for x in a[2:] + ["--"]:
             if x == "--":
                 if cur:
                     grupos.append(cur)
                 cur = []
-            elif x != "--guardar":
+            elif x not in ("--guardar", "--solo"):
                 cur.append(x)
         for gr in grupos:
-            print(prueba(p, gr, guardar), flush=True)
+            print(prueba(p, gr, guardar, solo), flush=True)
     return 0
 
 

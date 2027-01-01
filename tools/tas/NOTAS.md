@@ -99,7 +99,7 @@ python3 tools/tas/cmp.py r.tr s11.bin nfull5.bin
 
 ## La Genesis contra el decomp, cuadro a cuadro (Dec 16, noche)
 `tools/tas/gen_cmp.py` (ver su ayuda). La ROM de prueba arranca con la RAM de hl en el primer estado 8 de Ceres
-(paso 7941), lee la entrada de hl desde ahí (TEST_PAGE: 13 MB, la entrada en la página 25), aplica los pokes de hl
+(paso 7941), lee la entrada de hl desde ahí (TEST_PAGE: 13 MB, la entrada en la página 13), aplica los pokes de hl
 (TEST_POKES) y en el fin de cada puerta de hl salta a la entrada que sigue (TEST_ANCHORS: la puerta de la Genesis
 puede durar un cuadro distinto, la de hl depende del SPC). Al terminar la lógica de cada cuadro copia el estado a
 `md_test_snap`/`md_test_done` (la foto del emulador cae a mitad del cuadro siguiente).

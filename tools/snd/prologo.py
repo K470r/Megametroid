@@ -26,7 +26,10 @@ Las del título (--cancion 0x03/5; en el juego suena 0-39 s por vuelta: la líne
 
 Uso (--cancion 0x03/5 antes de lo demás para el título; sin él, el prólogo):
   prologo.py sm.smc --inventario                       las voces del SNES: muestra, tiempos, volumen, paneo, eco
-  prologo.py sm.smc --medir [--solo 24,31] [--audio carpeta]   la tabla (y los instrumentos solos en la carpeta)
+  prologo.py sm.smc --medir [--solo 24,31] [--variantes b,piano] [--audio carpeta]   la tabla (y los instrumentos
+                                                       solos en la carpeta); --variantes: solo esas y la de hoy
+  prologo.py sm.smc --cancion 0x24/7 --inventario      cualquier otra canción (Ceres: 2D/5-8, 24/5, 24/7): las muestras
+                                                       con la variante de eleccion_b.txt y las de variantes_b.txt
   prologo.py sm.smc --cancion 0x03/5 --snes-titulo snes.wav      el título en el SNES como en el juego (con los
                                                                       chillidos del bebé), la pista en el cuadro 2
   prologo.py sm.smc --alinear snes.wav genesis.wav     el cuadro de la consola en que empieza la pista en la Genesis
@@ -53,6 +56,7 @@ WORK = T.ROOT / "work" / "snd" / "prologo"
 NOMBRE, PREFIJO, CUADRO = "El prólogo ($36/5)", "prologo", 703
 PCM_SRCN = 31                                          # (la muestra que va por el PCM: sus KB en la tabla)
 FS = T.FS
+ROM_ACTUAL = None
 FPS = 32000.0 / 534                                    # (un cuadro del SPC: 534 muestras a 32 kHz)
 
 # muestra: (qué es, la variante de B3 antes del 2026-12-30, las variantes para elegir)
@@ -94,7 +98,48 @@ def usar(cancion):
         WORK = T.ROOT / "work" / "snd" / "titulo"
         INSTR, NOMBRE_B3, TRAMOS = INSTR_TITULO, NOMBRE_B3_TITULO, TRAMOS_TITULO
     elif (song, track) != (0x36, 5):
-        raise SystemExit("--cancion: 0x36/5 (el prólogo) o 0x03/5 (el título)")
+        SONG, TRACK, CUADRO = song, track, 0
+        NOMBRE = CANCIONES.get((song, track), (f"${song:02X}/{track}", None))[0]
+        PREFIJO = f"{song:02x}_{track}"
+        WORK = T.ROOT / "work" / "snd" / "ceres" / PREFIJO
+        INSTR, NOMBRE_B3 = instr_generico(song, track)
+        TRAMOS = CANCIONES.get((song, track), (None, None))[1] or [(t, t + 10.0, f"{t:.0f}-{t + 10:.0f} s")
+                                                                    for t in range(0, 120, 10)]
+        PCM_SRCN = -1
+
+
+# las demás canciones (Ceres; docs/55, "Ceres, repaso completo"): el nombre y los tramos para --juego
+CANCIONES = {
+    (0x2D, 5): ("El vuelo a Ceres ($2D/5)", None),
+    (0x2D, 6): ("Ceres, la estación ($2D/6)", None),
+    (0x2D, 7): ("Ceres explota y el viaje a Zebes ($2D/7)", None),
+    (0x2D, 8): ("Ceres explota con Samus dentro ($2D/8)", None),
+    (0x24, 5): ("La pelea con Ridley ($24/5)", None),
+    (0x24, 7): ("La huida de Ceres ($24/7)", None),
+}
+
+
+def instr_generico(song, track):
+    """las muestras de la canción en el SNES, cada una con la variante de hoy (eleccion_b.txt; b si no está) y las
+    demás de variantes_b.txt; qué es: el instrumento del estilo B (estilo_b.txt)"""
+    tab, _ = mksnd.read_style("b")
+    choice = mksnd.read_choice("b")
+    var = mksnd.read_variants("b")
+    c = T.Cancion(ROM_ACTUAL, song, track, mksnd.Spc(ROM_ACTUAL, WORK / "spc"))
+    V = c.V
+    instr, nombre = {}, {}
+    for s in sorted(set(V["srcn"][V["kon"]].tolist())):
+        if not c.notas(s):
+            continue
+        line = tab.get((song, s), {})
+        b = line.get("usa") or line.get("pcm") or line.get("tipo") or "?"
+        hoy = choice.get((song, s), "b")
+        vs = sorted({n for (cj, sr, n) in var if cj == song and sr == s and n not in ("eleccion", hoy)})
+        if hoy != "b":
+            vs = ["b"] + vs
+        instr[s] = (f"{b}", hoy, vs)
+        nombre[s] = b
+    return instr, nombre
 
 
 def _contexto(srcn):
@@ -154,11 +199,13 @@ def paneo(x, h=None):
     return d, tot > tot.max() - 40
 
 
-def medir(rom, solo=None, audio=None):
+def medir(rom, solo=None, audio=None, solo_var=None):
     filas_todas, textos = [], []
     for s, (que, b3, vs) in INSTR.items():
         if solo and s not in solo:
             continue
+        if solo_var is not None:                       # (--variantes: solo esas, además de la de hoy)
+            vs = [v for v in vs if v in solo_var]
         _contexto(s)
         guard = {}
         real = plato.escribir_audios
@@ -367,8 +414,9 @@ def alinear_juego(snes_wav, gen_wav, snes_desde=2, buscar=(0, 40)):
 
 
 def main():
+    global ROM_ACTUAL
     a = sys.argv[1:]
-    rom = a[0]
+    rom = ROM_ACTUAL = a[0]
 
     def opt(k, d=None):
         return a[a.index(k) + 1] if k in a else d
@@ -384,7 +432,8 @@ def main():
     if "--medir" in a:
         solo = [int(x) for x in opt("--solo").split(",")] if opt("--solo") else None
         carpeta = opt("--audio")
-        txt = tabla(medir(rom, solo, carpeta))
+        sv = opt("--variantes").split(",") if opt("--variantes") else None
+        txt = tabla(medir(rom, solo, carpeta, sv))
         print(txt)
         if carpeta:
             (Path(carpeta) / "medidas_instrumentos.txt").write_text(txt)

@@ -71,7 +71,8 @@ GEN_RATE = 44100
 PILOTO = [(0x03, 5), (0x36, 5), (0x2D, 5), (0x2D, 6), (0x24, 5), (0x24, 7), (0x2D, 7), (0x2D, 8)]
 NOMBRES = {(0x03, 5): "titulo", (0x36, 5): "prologo", (0x2D, 5): "ceres_vuelo", (0x2D, 6): "ceres_sala",
            (0x24, 5): "ceres_ridley", (0x24, 7): "ceres_huida", (0x2D, 7): "ceres_explosion_viaje",
-           (0x2D, 8): "ceres_explosion_samus"}
+           (0x2D, 8): "ceres_explosion_samus", (0x06, 5): "crateria", (0x06, 6): "crateria_lluvia",
+           (0x06, 7): "crateria_brinstar"}
 NOTAS_POR_INSTR = 6
 TAIL_S = 0.8                                           # lo que se graba después de que la nota termina (la cola)
 

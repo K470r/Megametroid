@@ -69,7 +69,7 @@
 0x24 24 sega nivel5=+7.0
 0x24 25 b_env parche=4,3,0:1:33:0:31:5:2:2:15,0:2:16:1:31:10:5:4:15,0:1:0:0:25:2:2:7:9,3:1:8:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-0.5   # B3: b_env_brillante con el S1 a TL 33 (menos modulación del primer portador), a mano: nota 28 (B 15) sin bajar la envolvente de la huida (0,52; B 0,53); b_bajo; ceres_huida, ceres_ridley
 0x24 25 b_env_brillante parche=4,3,0:1:27:0:31:5:2:2:15,0:2:16:1:31:10:5:4:15,0:1:0:0:25:2:2:7:9,3:1:8:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-0.5   # nota 26 (B 13); b_bajo; ceres_huida, ceres_ridley; croma 0.68 (B 0.65), 0.77 (B 0.76); la de la búsqueda: más brillo, pero la envolvente de la huida baja de 0,53 a 0,45
-0x24 25 eleccion nivel7=+6.5 nivel5=+8.0
+0x24 25 eleccion nivel7=+5.9 nivel5=+7.2   # Ceres (2026-12-31): con bajo_b; antes nivel7=+6.5 nivel5=+8.0
 0x24 25 fiel parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+5.5 nivel7=+4.0   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
 0x24 25 fiel_croma parche=4,1,0:6:40:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:2:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=-0.5   # nota 24 (B 13); b_bajo; ceres_huida, ceres_ridley; croma 0.66 (B 0.65), 0.76 (B 0.76)
 0x24 25 media parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+5.5 nivel7=+4.0   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
@@ -77,17 +77,17 @@
 0x24 25 sega parche=4,3,0:1:30:0:31:5:2:2:15,0:2:40:1:31:10:5:4:15,0:1:0:0:31:2:1:1:9,3:1:8:0:31:5:3:2:9 lfo=0:0 am=0,0,0,0 vol=+0.0 nivel5=+6.0 nivel7=+4.5   # nota 27 (B 28); b_bajo; ceres_huida, ceres_ridley
 0x24 25 sega_croma parche=4,2,0:1:28:0:31:1:3:0:15,0:2:41:1:28:12:8:6:15,0:1:0:0:31:1:2:2:10,3:2:12:0:30:5:5:0:12 lfo=0:0 am=0,0,0,0 vol=-2.0   # nota 15 (B 12); b_bajo; ceres_huida, ceres_ridley; croma 0.69 (B 0.65), 0.77 (B 0.76)
 0x24 26 b_env parche=4,2,0:1:32:0:20:3:2:1:15,0:1:53:0:18:3:2:1:15,3:1:0:0:18:1:4:7:12,7:1:4:0:14:2:3:1:13 lfo=2:0 am=0,0,0,0 vol=-2.0 f0=1340.520   # nota 36 (B 7); b_trompas; ceres_huida, ceres_ridley; croma 0.61 (B 0.61), 0.77 (B 0.77)
-0x24 26 eleccion nivel5=+3.5
+0x24 26 eleccion nivel5=+2.3 nivel7=-0.9   # Ceres (2026-12-31): con b_env_s; antes nivel5=+3.5
 0x24 26 fiel parche=4,0,0:2:45:1:9:5:2:1:14,1:1:33:1:17:13:5:2:15,3:2:17:1:24:1:4:4:11,7:1:4:1:16:3:2:3:11 lfo=5:0 am=0,0,0,0 vol=+1.0 f0=1340.520 nivel5=+2.5 nivel7=-0.5   # nota 63 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 26 media parche=4,0,0:2:45:1:9:5:2:1:14,1:1:33:1:17:13:5:2:15,3:2:17:1:24:1:4:4:11,7:1:4:1:16:3:2:3:11 lfo=5:0 am=0,0,0,0 vol=+1.0 f0=1340.520 nivel5=+2.5 nivel7=-0.5   # nota 63 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 26 sega parche=4,5,1:0:41:1:16:2:2:2:13,4:1:39:0:14:0:6:7:13,1:2:10:0:20:6:7:2:11,7:1:5:0:19:3:5:3:12 lfo=3:1 am=0,0,0,0 vol=-0.5 f0=1340.520 nivel5=+3.5   # nota 62 (B 13); b_trompas; ceres_huida, ceres_ridley
 0x24 27 b_env parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,3:1:0:0:15:6:1:6:15,7:1:4:0:25:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0   # nota 67 (B 10); b_trompas; ceres_huida, ceres_ridley; croma 0.77 (B 0.76), 0.80 (B 0.79)
-0x24 27 eleccion nivel7=+4.0 nivel5=+5.5
+0x24 27 eleccion nivel7=+4.1 nivel5=+6.9   # Ceres (2026-12-31): con media_s (la huida al nivel del SNES); antes nivel7=+4.0 nivel5=+5.5
 0x24 27 fiel parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 nivel5=+5.0 nivel7=+3.5   # nota 80 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 27 media parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 nivel5=+5.0 nivel7=+3.5   # nota 80 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 27 sega parche=4,1,1:2:53:1:27:0:5:3:15,1:2:46:1:25:8:6:2:11,2:2:3:1:24:2:2:9:11,5:1:7:0:24:3:6:6:14 lfo=4:1 am=0,0,0,0 vol=-2.0 nivel5=+4.5 nivel7=+3.0   # nota 65 (B 17); b_trompas; ceres_huida, ceres_ridley
 0x24 28 b_env parche=5,5,0:1:42:0:20:2:1:1:15,2:1:4:0:14:2:4:6:13,6:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5   # nota 42 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
-0x24 28 eleccion nivel5=+3.0
+0x24 28 eleccion nivel5=+2.2 nivel7=-0.4   # Ceres (2026-12-31): con b_env_c; antes nivel5=+3.0
 0x24 28 fiel parche=4,6,1:3:46:0:21:3:7:7:15,0:1:7:0:23:2:4:10:1,6:1:7:2:15:2:6:8:9,0:1:37:1:8:6:3:6:8 lfo=5:1 am=0,0,0,0 vol=+2.5 nivel5=+4.5 nivel7=-0.5   # nota 52 (B 9); b_cuerdas; ceres_huida, ceres_ridley
 0x24 28 fiel_croma parche=5,4,0:1:38:0:20:2:1:1:12,2:1:4:0:16:3:3:5:11,6:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0 am=0,0,0,0 vol=-2.5   # nota 38 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
 0x24 28 media parche=5,5,1:3:35:1:26:16:2:11:13,3:1:14:1:28:4:1:3:13,7:1:19:3:13:7:2:3:11,3:2:6:3:16:6:2:10:7 lfo=1:0 am=0,0,0,0 vol=+1.0 nivel5=+4.5 nivel7=-0.5   # nota 48 (B 9); b_cuerdas; ceres_huida, ceres_ridley
@@ -95,11 +95,11 @@
 0x24 28 sega parche=5,3,1:1:21:1:31:14:4:8:15,0:3:18:1:11:2:3:0:7,5:1:9:1:16:6:1:6:7,1:1:4:1:26:4:2:2:8 lfo=3:0 am=0,0,0,0 vol=+1.0 nivel5=+0.5 nivel7=-4.0   # nota 22 (B 9); b_cuerdas; ceres_huida, ceres_ridley
 0x24 28 sega_croma parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,6:1:2:0:14:0:5:4:15,2:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5   # nota 39 (B 6); b_cuerdas; ceres_huida, ceres_ridley; croma 0.66 (B 0.66), 0.79 (B 0.78)
 0x24 29 b_env parche=4,3,0:1:23:0:24:4:2:2:15,0:3:25:0:26:6:3:2:15,0:1:0:0:16:3:1:6:9,0:1:6:0:28:6:4:2:12 lfo=2:0 am=0,0,0,0 vol=-2.5   # nota 46 (B 31); b_trompeta; ceres_huida, ceres_ridley; croma 0.83 (B 0.82), 0.77 (B 0.76)
-0x24 29 eleccion nivel7=+3.0 nivel5=+5.0
+0x24 29 eleccion nivel7=+3.1 nivel5=+5.0   # Ceres (2026-12-31): en la huida +1 dB contra el resto (con el bajo nuevo quedaba 1,1 dB bajo el SNES) y la huida entera -0,9 dB; antes nivel7=+3.0
 0x24 29 fiel parche=4,0,1:3:34:0:20:12:1:3:13,2:1:58:1:25:0:5:1:14,1:1:2:1:31:7:4:2:8,1:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 nivel5=+5.0 nivel7=+2.5   # nota 60 (B 43); b_trompeta; ceres_huida, ceres_ridley
 0x24 29 media parche=4,0,1:3:34:0:20:12:1:3:13,2:1:58:1:25:0:5:1:14,1:1:2:1:31:7:4:2:8,1:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 nivel5=+5.0 nivel7=+2.5   # nota 60 (B 43); b_trompeta; ceres_huida, ceres_ridley
 0x24 29 sega parche=4,3,0:1:26:0:24:4:2:2:15,0:3:42:0:26:6:3:2:15,0:1:0:0:29:1:1:1:8,0:1:6:0:29:1:1:1:8 lfo=2:0 am=0,0,0,0 vol=+0.0 nivel5=+4.0 nivel7=+2.0   # nota 42 (B 43); b_trompeta; ceres_huida, ceres_ridley
-0x24 30 eleccion nivel7=+13.5
+0x24 30 eleccion nivel7=+13.2   # Ceres (2026-12-31): antes +13.5 (la huida entera 0,9 dB más suave: quedaba -3,0 dB contra el SNES y las demás -4)
 0x24 30 fiel nivel7=+13.5
 0x24 30 media nivel7=+13.5
 0x24 30 sega nivel7=+13.5
@@ -134,6 +134,7 @@
 0x36 11 media parche=6,4,1:5:53:1:15:1:9:1:13,3:2:27:2:14:2:4:17:11,1:1:5:1:16:11:4:1:12,4:3:18:0:14:8:6:2:10 lfo=5:1 am=0,1,0,1 vol=+8.0 nivel5=-0.5   # nota 19 (B 4); b_pad; prologo
 0x36 11 sega parche=6,1,0:2:48:1:14:6:1:4:15,3:3:8:1:20:9:2:1:10,1:1:11:0:17:4:3:13:11,6:1:3:0:19:2:0:0:11 lfo=3:2 am=0,1,0,1 vol=+2.0 nivel5=-2.5   # nota 7 (B 4); b_pad; prologo
 0x36 24 piano parche=4,3,0:1:18:2:31:10:3:5:8,3:7:21:2:31:18:15:0:15,0:1:0:2:27:9:2:19:10,0:2:10:2:23:10:14:5:14 lfo=0:0 am=0,0,0,0 vol=-2.9 f0=284.207   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 36 (B 10); b_piano; prologo; croma 0.81 (B 0.81)
+0x36 24 piano_suave parche=5,6,0:8:41:0:12:0:0:0:8,0:1:12:0:27:0:0:0:8,0:2:11:0:27:0:0:0:8,0:4:18:0:19:0:0:0:8 lfo=0:0 am=0,0,0,0 vivo=2 f0=285.714 vol=+2.5   # (2027-01-01) alternativa NO elegida (la aprobada es piano): el ostinato con el piano atmosférico de la 25, sin el ataque brillante (docs/55)
 0x36 24 b_env parche=4,2,0:1:23:1:31:10:5:5:15,0:3:21:1:31:14:7:6:15,0:1:0:1:30:9:8:6:11,0:2:10:1:30:0:9:3:11 lfo=0:0 am=0,0,0,0 vol=-3.5   # nota 48 (B 4); b_pizz; prologo; croma 0.81 (B 0.80)
 0x36 24 eleccion nivel5=+0.5
 0x36 24 fiel parche=4,2,0:5:36:3:22:5:9:13:13,1:3:33:2:22:11:14:7:15,5:2:1:1:17:2:5:14:13,6:1:17:2:27:12:15:12:10 lfo=1:1 am=0,0,0,0 vol=-3.5 nivel5=+1.0   # nota 59 (B 6); b_pizz; prologo
@@ -142,6 +143,9 @@
 0x36 24 sega parche=4,2,1:1:34:1:31:9:4:11:15,1:3:54:1:31:15:7:15:15,0:2:6:1:31:8:7:11:10,0:0:17:0:28:9:10:6:10 lfo=1:1 am=0,0,0,0 vol=+0.0 nivel5=+2.5   # nota 48 (B 6); b_pizz; prologo
 0x36 25 piano parche=4,3,0:1:12:2:31:10:3:5:8,3:7:34:2:31:18:15:0:15,0:1:0:2:28:9:1:2:15,0:2:10:2:21:25:1:9:12 lfo=0:0 am=0,0,0,0 vol=-1.4   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 57 (B 16); b_piano; prologo; croma 0.91 (B 0.84)
 0x36 25 piano2 parche=4,3,0:2:19:2:31:10:3:5:8,0:4:18:2:31:18:15:0:15,0:4:9:2:26:17:2:0:15,0:1:15:2:22:14:2:0:15 lfo=0:0 am=0,0,0,0 vol=+6.0   # prólogo, segundo repaso (2026-12-31): el piano sostenido de los golpes grandes sin el "pownn": "piano" daba las armónicas impares de 38,7 Hz (116 y 194 Hz) 12-18 dB sobre el SNES al golpe (sonaba a cuerda de bajo, con DT3 que batía); bandas ajustadas contra el SNES (error 10 -> 6 dB), sin DT; nota 62, espectro 4,8
+0x36 25 piano_velado parche=5,4,0:8:43:0:16:0:0:0:8,0:1:19:0:25:0:0:0:8,0:2:15:0:21:0:0:0:8,0:3:27:0:21:0:0:0:8 lfo=0:0 am=0,0,0,0 vivo=2 vol=+3.3   # (2027-01-01) el piano atmosférico (docs/55): tres senos (77 Hz manda) que siguen la intensidad de su armónica en el SNES cuadro a cuadro (vivo=: la entrada que crece, la cola) y un modulador suave que da el velo de 270-470 Hz; lo agudo entra en 80 ms, sin golpe de cuerda. oído 7,2 (piano2 10,1)
+0x36 25 piano_senos parche=7,0,0:1:25:0:31:0:0:0:8,0:2:16:0:31:0:0:0:8,0:3:29:0:31:0:0:0:8,0:9:24:0:31:0:0:0:8 lfo=0:0 am=0,0,0,0 vivo=1 vol=+5.0   # (2027-01-01) alternativa: cuatro senos puros (1, 2, 3 y 9) que siguen al SNES: la más limpia y redonda. oído 9,6
+0x36 25 piano_hondo parche=7,0,0:1:16:0:20:0:0:4:8,0:2:12:0:10:0:0:6:8,0:4:22:0:16:0:2:6:8,0:6:24:0:15:0:2:6:8 lfo=0:0 am=0,0,0,0 vol=+4.0   # (2027-01-01) alternativa: cuatro senos quietos con ataque lento, casi nada sobre 600 Hz (15 dB menos que el SNES): la más oscura, sin nada de tecla. oído 10,8
 0x36 25 b_env parche=7,0,0:1:0:0:27:29:6:10:10,0:2:10:0:23:7:7:1:14,0:3:18:0:21:6:3:13:15,3:4:20:0:20:5:0:1:10 lfo=2:0 am=0,0,0,0 vol=+5.5   # (prólogo 2026-12-30: vol al nivel del SNES) nota 29 (B 12); b_catedral; prologo; croma 0.92 (B 0.90)
 0x36 25 eleccion nivel5=+3.5
 0x36 25 fiel parche=5,3,3:3:48:1:13:2:1:9:7,1:2:18:0:22:1:1:13:11,1:1:58:1:20:4:4:2:7,3:3:15:1:26:6:2:2:10 lfo=2:1 am=0,0,0,0 vol=+5.0 nivel5=+3.5   # nota 45 (B 15); b_catedral; prologo
@@ -149,6 +153,7 @@
 0x36 25 media parche=5,3,3:3:48:1:13:2:1:9:7,1:2:18:0:22:1:1:13:11,1:1:58:1:20:4:4:2:7,3:3:15:1:26:6:2:2:10 lfo=2:1 am=0,0,0,0 vol=+5.0 nivel5=+2.5   # nota 45 (B 15); b_catedral; prologo
 0x36 25 sega parche=7,0,2:2:0:1:14:3:5:2:5,0:4:13:0:14:3:3:1:3,2:1:5:1:14:3:6:4:5,3:3:4:0:27:12:1:3:3 lfo=2:1 am=0,0,0,0 vol=-2.5 nivel5=-1.0   # nota 23 (B 15); b_catedral; prologo
 0x36 27 piano parche=4,3,0:1:35:2:31:10:3:5:8,3:7:74:2:31:18:15:0:15,0:1:0:2:19:4:3:4:8,0:2:10:2:11:5:4:2:12 lfo=0:0 am=0,0,0,0 vol=+2.5   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 52 (B 42); b_piano; prologo; croma 0.82 (B 0.79)
+0x36 27 piano_suave parche=7,0,0:1:8:0:17:0:0:0:8,0:2:13:0:15:0:0:0:8,0:3:19:0:17:0:0:0:8,0:4:24:0:19:0:0:0:8 lfo=0:0 am=0,0,0,0 vivo=2 vol=+2.5   # (2027-01-01) alternativa NO elegida (la aprobada es piano): los acordes con cuatro senos que entran como en el SNES, sin el golpe del principio (docs/55)
 0x36 27 b_env parche=5,5,0:1:37:0:20:2:1:1:15,2:1:4:0:21:5:5:7:13,6:1:4:0:14:11:2:5:10,0:2:14:0:8:1:8:14:9 lfo=3:0 am=0,0,0,0 vol=+2.0   # nota 47 (B 8); b_cuerdas; prologo; croma 0.82 (B 0.80)
 0x36 27 eleccion nivel5=+0.5
 0x36 27 fiel parche=4,4,1:1:39:2:15:5:5:2:14,0:2:16:2:6:5:1:7:4,7:1:4:3:17:0:7:6:7,5:5:22:3:15:0:2:0:10 lfo=0:1 am=0,0,0,0 vol=+1.5 nivel5=+1.0   # nota 63 (B 12); b_cuerdas; prologo
@@ -173,3 +178,131 @@
 0x36 36 coro_fiel parche=5,4,0:2:55:2:22:8:1:2:11,2:1:10:0:20:2:5:2:7,1:2:15:1:20:13:2:6:7,7:2:14:1:7:3:7:1:6 lfo=6:0 am=0,0,0,0 vol=+5.1   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 35 (B 14); b_coro; prologo; croma 0.86 (B 0.83)
 0x36 36 media parche=4,0,3:1:60:0:20:1:6:7:15,4:0:63:0:28:5:6:12:15,1:1:8:1:25:4:2:2:10,1:2:25:0:26:2:3:1:11 lfo=5:0 am=0,0,0,0 vol=+5.0 nivel5=+3.5   # nota 63 (B 49); b_flauta; prologo
 0x36 36 sega parche=4,0,0:1:51:0:16:1:0:2:15,2:7:69:0:26:16:3:3:11,1:1:3:0:24:4:2:7:13,2:2:13:0:23:7:4:5:13 lfo=4:0 am=0,0,0,0 vol=+2.0 nivel5=+3.5   # nota 71 (B 49); b_flauta; prologo
+0x2D 24 ambiente_snes tipo=bateria pcm=snes pcm_vol=1 doblar=0 capa=0 pcm_db=-7 pcm_min=-40 perc=ambiente   # (2026-12-31) Ceres: la muestra del SNES en el canal PCM 1, a la altura de cada nota, con el volumen de la voz cuadro a cuadro y el lazo (de tu ROM al compilar; sin el doblado de b_brisa)
+0x24 26 sega_s parche=4,5,0:0:41:1:16:2:2:2:13,0:1:39:0:14:0:6:7:13,0:2:10:0:20:6:7:2:11,0:1:5:0:19:3:5:3:12 lfo=3:1 am=0,0,0,0 vol=-0.5 f0=1340.520 dac9=0   # (2026-12-31) Ceres: sega sin DT (operadores desafinados que baten) y dac9=0
+0x24 26 sega_d parche=4,5,1:0:41:1:16:2:2:2:13,4:1:39:0:14:0:6:7:13,1:2:10:0:20:6:7:2:11,7:1:5:0:19:3:5:3:12 lfo=3:1 am=0,0,0,0 vol=-0.5 f0=1340.520 dac9=0   # (2026-12-31) Ceres: sega con dac9=0
+0x24 26 b_env_s parche=4,2,0:1:32:0:20:3:2:1:15,0:1:53:0:18:3:2:1:15,0:1:0:0:18:1:4:7:12,0:1:4:0:14:2:3:1:13 lfo=2:0 am=0,0,0,0 vol=-2.0 f0=1340.520 dac9=0   # (2026-12-31) Ceres: b_env sin DT (operadores desafinados que baten) y dac9=0
+0x24 26 b_env_d parche=4,2,0:1:32:0:20:3:2:1:15,0:1:53:0:18:3:2:1:15,3:1:0:0:18:1:4:7:12,7:1:4:0:14:2:3:1:13 lfo=2:0 am=0,0,0,0 vol=-2.0 f0=1340.520 dac9=0   # (2026-12-31) Ceres: b_env con dac9=0
+0x24 27 media_s parche=4,1,0:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,0:2:17:1:30:1:3:4:10,0:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 dac9=0   # (2026-12-31) Ceres: media sin DT (operadores desafinados que baten) y dac9=0
+0x24 27 media_d parche=4,1,2:1:22:1:15:5:4:5:14,0:1:41:0:20:2:3:3:14,1:2:17:1:30:1:3:4:10,6:1:6:1:26:7:0:3:13 lfo=2:1 am=0,0,0,0 vol=+2.0 dac9=0   # (2026-12-31) Ceres: media con dac9=0
+0x24 27 b_env_s parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,0:1:0:0:15:6:1:6:15,0:1:4:0:25:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0 dac9=0   # (2026-12-31) Ceres: b_env sin DT (operadores desafinados que baten) y dac9=0
+0x24 27 b_env_d parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,3:1:0:0:15:6:1:6:15,7:1:4:0:25:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0 dac9=0   # (2026-12-31) Ceres: b_env con dac9=0
+0x24 28 b_env_s parche=5,5,0:1:42:0:20:2:1:1:15,0:1:4:0:14:2:4:6:13,0:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5 dac9=0   # (2026-12-31) Ceres: b_env sin DT (operadores desafinados que baten) y dac9=0
+0x24 28 b_env_d parche=5,5,0:1:42:0:20:2:1:1:15,2:1:4:0:14:2:4:6:13,6:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5 dac9=0   # (2026-12-31) Ceres: b_env con dac9=0
+0x24 28 fiel_croma_s parche=5,4,0:1:38:0:20:2:1:1:12,0:1:4:0:16:3:3:5:11,0:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: fiel_croma sin DT (operadores desafinados que baten) y dac9=0
+0x24 28 fiel_croma_d parche=5,4,0:1:38:0:20:2:1:1:12,2:1:4:0:16:3:3:5:11,6:1:4:0:16:3:3:5:11,0:2:14:0:16:3:3:5:11 lfo=3:0 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: fiel_croma con dac9=0
+0x24 28 sega_croma_s parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,0:1:2:0:14:0:5:4:15,0:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: sega_croma sin DT (operadores desafinados que baten) y dac9=0
+0x24 28 sega_croma_d parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,6:1:2:0:14:0:5:4:15,2:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: sega_croma con dac9=0
+0x24 29 media_s parche=4,0,0:3:34:0:20:12:1:3:13,0:1:58:1:25:0:5:1:14,0:1:2:1:31:7:4:2:8,0:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 dac9=0   # (2026-12-31) Ceres: media sin DT (operadores desafinados que baten) y dac9=0
+0x24 29 media_d parche=4,0,1:3:34:0:20:12:1:3:13,2:1:58:1:25:0:5:1:14,1:1:2:1:31:7:4:2:8,1:3:15:0:28:4:2:1:11 lfo=1:1 am=0,0,0,0 vol=+1.5 dac9=0   # (2026-12-31) Ceres: media con dac9=0
+0x24 29 b_env_s parche=4,3,0:1:23:0:24:4:2:2:15,0:3:25:0:26:6:3:2:15,0:1:0:0:16:3:1:6:9,0:1:6:0:28:6:4:2:12 lfo=2:0 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: b_env sin DT (operadores desafinados que baten) y dac9=0
+0x24 29 b_env_d parche=4,3,0:1:23:0:24:4:2:2:15,0:3:25:0:26:6:3:2:15,0:1:0:0:16:3:1:6:9,0:1:6:0:28:6:4:2:12 lfo=2:0 am=0,0,0,0 vol=-2.5 dac9=0   # (2026-12-31) Ceres: b_env con dac9=0
+0x24 25 bajo parche=4,0,0:8:50:0:31:5:2:2:15,0:10:52:0:31:10:5:4:15,0:1:0:0:25:2:2:7:9,0:2:7:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-2.0   # (2026-12-31) Ceres: un bajo con la fundamental y la 2ª (-5 dB) como el SNES (b_env: la 2ª 9 dB sobre la fundamental, la 9ª a -4: sonaba una octava arriba y metálico) y la 7ª/9ª/8ª/12ª suaves (moduladores MUL 8 y 10); sin DT
+0x24 25 bajo_d parche=4,0,0:8:50:0:31:5:2:2:15,0:10:52:0:31:10:5:4:15,0:1:0:0:25:2:2:7:9,0:2:7:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-2.0 dac9=0   # (2026-12-31) Ceres: bajo con dac9=0
+0x24 30 ruido_snes tipo=bateria pcm=snes capa=0 pcm_db=-22 pcm_min=-40 perc=ambiente   # (2026-12-31) Ceres: el ruido sostenido de la huida (400-1600 Hz) con la muestra del SNES en el canal PCM 1 (de tu ROM al compilar); el ruido del PSG es blanco: +8..+10 dB en 80-315 Hz y +26 a 6 kHz
+0x24 28 piano parche=4,3,0:1:35:2:31:10:3:5:8,0:7:74:2:31:18:15:0:15,0:1:0:2:19:4:3:4:8,0:2:10:2:11:5:4:2:12 lfo=0:0 am=0,0,0,0 vol=+1.5   # (2026-12-31) Ceres: la misma muestra que los acordes de piano del prólogo (36 27): su parche "piano" (sin el DT del modulador)
+0x24 25 bajo_b parche=4,0,0:8:46:0:31:5:2:2:15,0:10:48:0:31:10:5:4:15,0:1:0:0:25:2:2:7:9,0:2:7:0:31:1:7:9:13 lfo=0:0 am=0,0,0,0 vol=-2.0   # (2026-12-31) Ceres: bajo con los moduladores 4 pasos más fuertes (7ª/9ª a -12 dB): más brillo
+0x24 27 trompa parche=4,2,0:1:59:0:20:3:2:1:15,0:1:32:0:18:3:2:1:15,0:1:0:0:12:6:1:6:15,0:1:4:0:15:4:1:13:14 lfo=2:0 am=0,0,0,0 vol=-3.0 dac9=0   # (2026-12-31) Ceres: b_env sin DT (portadores MUL 1 con DT +3/-3 que baten), dac9=0 y los portadores con AR 12/15: entra como el SNES (-6 dB y sube en 150 ms; b_env y media entran de golpe)
+0x24 28 b_env_c parche=5,5,0:1:42:0:20:2:1:1:15,0:1:4:0:14:2:4:6:13,0:1:4:0:6:21:2:10:8,0:2:14:0:22:9:5:9:14 lfo=3:0 am=0,0,0,0 vol=+1.5 dac9=0 suelta7=15   # (2026-12-31) Ceres: b_env_s que en la huida (seca en el SNES, sin eco) se suelta enseguida (RR 15); en Ridley la cola de b_env, como el eco del SNES
+0x24 28 sega_croma_c parche=5,3,0:2:42:0:18:1:0:1:15,0:2:3:1:14:0:9:1:11,0:1:2:0:14:0:5:4:15,0:3:23:1:19:2:1:4:11 lfo=4:1 am=0,0,0,0 vol=-2.5 dac9=0 suelta7=15   # (2026-12-31) Ceres: sega_croma_s (entra como el SNES: -12 dB y sube en 100 ms) con la suelta corta en la huida
+# ---- Crateria antes de despertar (2026-12-31; docs/55 "Crateria antes de despertar"): $06/5 (la llegada), 6 y 7
+0x06 24 fiel parche=5,4,1:1:34:0:21:1:5:2:7,4:2:11:0:31:4:3:3:15,1:1:32:0:29:10:14:8:13,5:6:21:0:21:2:6:6:15 lfo=2:2 am=0,0,0,0 vol=+9.0 f0=427.956   # (2026-12-31) Crateria: timbres.py --ajustar fiel (nota 62 (B 37); fm; 06_5)
+0x06 24 fiel_s parche=5,4,0:1:34:0:21:1:5:2:7,0:2:11:0:31:4:3:3:15,0:1:32:0:29:10:14:8:13,0:6:21:0:21:2:6:6:15 lfo=2:2 am=0,0,0,0 vol=+9.0 f0=427.956 dac9=0   # (2026-12-31) Crateria: fiel sin DT (operadores desafinados que baten) y dac9=0
+0x06 24 media parche=7,1,0:2:28:1:26:9:2:7:14,1:2:13:1:31:1:0:2:11,3:3:12:1:29:3:0:0:13,2:8:16:0:24:2:5:7:15 lfo=0:1 am=0,0,0,0 vol=+7.0 f0=427.956   # (2026-12-31) Crateria: timbres.py --ajustar media (nota 48 (B 37); fm; 06_5)
+0x06 24 media_s parche=7,1,0:2:28:1:26:9:2:7:14,0:2:13:1:31:1:0:2:11,0:3:12:1:29:3:0:0:13,0:8:16:0:24:2:5:7:15 lfo=0:1 am=0,0,0,0 vol=+7.0 f0=427.956 dac9=0   # (2026-12-31) Crateria: media sin DT (operadores desafinados que baten) y dac9=0
+0x06 24 sega parche=7,0,0:3:9:1:26:5:4:8:14,1:2:2:0:27:7:3:1:14,0:1:2:1:31:0:0:2:15,0:8:21:0:30:1:5:9:14 lfo=1:0 am=0,0,0,0 vol=+1.5 f0=427.956   # (2026-12-31) Crateria: timbres.py --ajustar sega (nota 41 (B 37); fm; 06_5)
+0x06 24 sega_s parche=7,0,0:3:9:1:26:5:4:8:14,0:2:2:0:27:7:3:1:14,0:1:2:1:31:0:0:2:15,0:8:21:0:30:1:5:9:14 lfo=1:0 am=0,0,0,0 vol=+1.5 f0=427.956 dac9=0   # (2026-12-31) Crateria: sega sin DT (operadores desafinados que baten) y dac9=0
+0x06 24 b_d dac9=0   # (2026-12-31) Crateria: el de B3 (tipo=auto: las 4 armónicas más fuertes, algoritmo 7) con dac9=0
+0x06 25 b_d dac9=0   # (2026-12-31) Crateria: el de B3 (tipo=auto: dos senos, MUL 1 y 2) con dac9=0
+0x06 25 coro_s tipo=fm parche=5,0,0:3:77:0:18:2:1:0:15,0:1:2:0:29:0:2:10:13,0:2:10:0:24:0:4:6:13,0:1:4:0:14:3:4:9:13 lfo=3:0 am=0,0,0,0 vol=-2.3 dac9=0   # (2026-12-31) Crateria: el coro del prólogo (36 36 coro, una muestra de la misma familia: voces) sin DT y dac9=0
+0x06 25 coro tipo=fm parche=5,0,0:3:77:0:18:2:1:0:15,3:1:2:0:29:0:2:10:13,0:2:10:0:24:0:4:6:13,7:1:4:0:14:3:4:9:13 lfo=3:0 am=0,0,0,0 vol=-2.3   # (2026-12-31) Crateria: el coro del prólogo (36 36 coro) tal cual
+0x06 26 lluvia_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_trozo=lazo pcm_paso=6 pcm_calla=1 capa=0 perc=ambiente pcm_db=-6.2 pcm_min=-40   # (2026-12-31) Crateria: la lluvia de fondo (un ruido oscuro de hasta 1,2 kHz con un lazo de 1,6 s; B3: el ruido blanco del PSG, +37..+44 dB arriba de 2,5 kHz) con la muestra del SNES en el canal PCM 1, junto con la 27 (pcm_mezcla): cada vuelta del lazo, la misma copia
+0x06 27 lluvia_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=6 capa=0 perc=ambiente pcm_db=-2 pcm_min=-40   # (2026-12-31) Crateria: las ráfagas de la lluvia (un ruido grave que baja, voces 3 y 4; B3: tipo=auto lo tomaba como una nota FM de 2 kHz, sin nada abajo de 250 Hz: -30 dB) con la muestra del SNES en el canal PCM 1, junto con la 26 (pcm_mezcla)
+# ---- Brinstar azul dormido ($06/7, la sala de la Morph Ball), segundo intento (2026-12-31; docs/55 "Brinstar dormido,
+# segundo intento"): variantes solo para la pista 7 (pista=7: las pistas 5 y 6, aprobadas, no cambian). La canción es
+# 20 dB más suave que las demás en el chip (TL mediano 45 contra 24): el DAC de 9 bits del YM2612 deja un piso fijo por
+# canal (la onda cuadrada de un escalón, arriba de 2 kHz) que en el juego tapaba la nota (-10..-25 dB contra -26..-60)
+0x06 24 organo7 pista=7 tipo=fm parche=5,0,0:4:38:0:31:0:0:0:15,0:2:0:0:11:0:0:0:15,0:3:2:0:11:0:0:0:15,0:4:2:0:11:0:0:0:15 vol=+1.5 calla=56 techo=11   # (2026-12-31) Brinstar dormido: el acorde grave (un órgano: la 2ª, 3ª y 4ª fuertes, la 6ª/8ª/10ª a -9..-16 dB; B3, tipo=auto, solo la 1ª, 2ª, 3ª y 8ª: 250-1600 Hz vacío) con tres portadores MUL 2, 3 y 4 y un modulador MUL 4 (algoritmo 5) que entran despacio (AR 11: la muestra crece 0,7 s): 1ª-8ª a -12 0 -6 -7 -22 -12 -11 -11 (SNES -13 0 -6 -3 -21 -9 -18 -13); callado debajo de TL 56, techo TL 11 (la suma de los tres portadores llega a 2,6)
+0x06 24 b7 pista=7 calla=56 techo=6   # (2026-12-31) Brinstar dormido: el de B3 (tipo=auto) callado debajo de TL 56 (solo el nivel y el piso)
+0x06 25 coro7 pista=7 f0=421.0526 calla=56 techo=8   # (2026-12-31) Brinstar dormido: el coro grave con su altura (la muestra tiene la 1ª a -21 dB, la 2ª y la 4ª fuertes y la 3ª a -13: tipo=auto la tomaba como 842 Hz y sonaba una octava arriba, dos senos: el "pito"); tipo=auto con f0 421 Hz: 1ª, 2ª, 3ª y 4ª como el SNES; callado debajo de TL 56
+# Brinstar dormido, tercer intento (2027-01-01; docs/55 "Brinstar dormido, tercer intento: el coro"): coro7 rechazado
+# ("en genesis sigue sonando como un piano sin efectos"). La 25 del SNES es un coro grabado: cada armónica es un racimo
+# de parciales de ±10 Hz (el ancho de la 2ª, 35 cents; sube y baja 3,7 dB cada pocos centésimos) y de la 5ª a la 12ª
+# a -25..-33 dB; coro7 eran cuatro senos quietos (ancho 3 cents, 0,7 dB) sin nada de la 5ª para arriba. El parche
+# (algoritmo 6, buscado en el chip: genrender) lleva dos portadores MUL 2 y uno MUL 4 (la "o/u": 350 y 700 Hz con
+# f0 174) y un modulador MUL 1 con realimentación 2 sobre uno de los MUL 2 (la 1ª, 3ª y de la 5ª a la 12ª)
+0x06 25 coro_lento pista=7 tipo=fm f0=421.0526 parche=6,2,0:1:12:0:31:0:0:0:15,0:4:4:0:31:0:0:0:15,3:2:18:0:31:0:0:0:15,7:2:0:0:31:0:0:0:15 lfo=3:0 lfohz=2 vol=+1.4 calla=56 techo=8   # (2027-01-01) Brinstar dormido: el coro en un canal: el parche nuevo, los dos MUL 2 desafinados con DT (+3 y -3: baten una vez por segundo) y el vibrato del LFO (±10 cents a 6 Hz, como el coro aprobado del prólogo, 36 36 coro)
+0x06 25 coro_doble pista=7 tipo=fm f0=421.0526 parche=6,2,0:1:12:0:31:0:0:0:15,0:4:4:0:31:0:0:0:15,0:2:18:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15 coro=22:-6,-22:-6 vibrato=10:4.5 vol=+0.2 calla=56 techo=8   # (2027-01-01) Brinstar dormido: el coro en tres canales: la voz del SNES y dos copias 22 cents más aguda y más grave, 6 dB más suaves, cada una con su vibrato (±10 cents a 4,5 Hz, cada copia a otra velocidad): baten entre ellas como las voces de un coro
+0x06 25 coro_profundo pista=7 tipo=fm f0=421.0526 parche=6,2,0:1:12:0:31:0:0:0:15,0:4:4:0:31:0:0:0:15,0:2:18:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15 coro=25:-5:4,-25:-6:10,-60:-11:7 vibrato=12:3.5 vol=-0.3 calla=56 techo=8   # (2027-01-01) Brinstar dormido: el coro en cuatro canales: dos copias a ±25 cents que entran 4 y 10 cuadros después (la sala: la profundidad) y una tercera muy suave (-11 dB) 60 cents más grave que llena entre las armónicas, como el eco y el ancho de la muestra; vibrato ±12 cents a 3,5 Hz
+0x06 25 organo_coro pista=7 tipo=fm f0=421.0526 parche=6,3,0:1:14:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15,0:1:18:0:31:0:0:0:15,0:4:5:0:31:0:0:0:15 coro=12:-6,-12:-6 lfo=3:0 lfohz=2 vol=-0.2 calla=56 techo=8   # (2027-01-01) Brinstar dormido: más órgano que coro: la 2ª y la 4ª en dos portadores sin modular (los tubos) y un MUL 1 modulado (realimentación 3) para lo demás; dos copias a ±12 cents, 6 dB más suaves, y el vibrato del LFO
+0x06 25 coro_cuatro pista=7 tipo=fm f0=421.0526 parche=7,0,0:1:24:0:31:0:0:0:15,0:3:18:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15,0:4:0:0:31:0:0:0:15 coro=-34:0:5,20:0:9,44:-3:14 vol=-4.9 calla=56 techo=8   # (2027-01-01) Brinstar dormido: el mejor en FM: cuatro voces iguales (cuatro canales), cada una con los cuatro senos de la muestra (1ª-4ª), a 0, -34, +20 y +44 cents y 0, 5, 9 y 14 cuadros: baten sin orden, como el racimo de la muestra (contraste 0,83/0,80; SNES 0,90/0,75; coro7 0,10)
+0x06 25 coro_ancho pista=7 tipo=fm f0=422.0 parche=7,0,0:1:24:0:31:0:0:0:15,0:3:18:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15,0:4:0:0:31:0:0:0:15 coro=-46:-3.8:14:der,-19:-3.4:8,23:-2.9:5:izq vol=-2.4 calla=56 techo=8   # (2027-01-01) Brinstar dormido: cuatro voces en las alturas que mejor cubren el racimo de la muestra (+4, -42, -15, +27 cents), una a la izquierda y otra a la derecha
+0x06 25 coro_snes pista=7 tipo=no pcm_nota=150:40:0:1.5:32:6   # (2027-01-01) Brinstar dormido: la muestra del SNES (el coro grabado) en el canal PCM 1, con su lazo, su altura y su volumen cuadro a cuadro: la nota entera, 9 copias; las puntas de cada nota (a más de 6 dB de su máximo) a 6650 Hz, el medio a 13300; corrida hasta 32 escalones sobre el cero (sin el escalón del DAC). 438 KB: la pista 7 lleva página propia (docs/55)
+# Brinstar dormido, el nivel (2026-12-31): la pista 7, 5 dB más fuerte (nivel7 -5 -> 0; el coro +1,5: en la mezcla de la
+# canción -4,9 dB, SNES -4,3): en el juego +4,0 dB contra el SNES (antes -4,0), el piso del DAC arriba de 2 kHz de
+# -19..-29 a -28..-39 dB en 1-4 s. Con nivel7=+3 (+6,7 dB) el
+# piso baja 3 dB más pero con los efectos queda peor (croma 0,736 contra 0,757: la música tapa los efectos)
+# Crateria, los niveles (2026-12-31): en el juego la pista 5 quedaba +0,4 dB contra el SNES (B3) y -0,2 (la nueva) y
+# la 7 +1,0; las demás canciones, -4 dB: todo 4 dB más suave (la 6, la lluvia sola, sale +0,8 en genrender: -5)
+0x06 24 eleccion nivel5=-4 nivel7=0
+0x06 25 eleccion nivel5=-4 nivel7=+1.5
+0x06 26 eleccion nivel5=-4 nivel6=-4
+0x06 27 eleccion nivel5=-4 nivel6=-4
+# ---- Crateria despierta (2027-01-01; docs/55 "Crateria despierta, repaso completo"): las cuevas con los piratas ($09/5),
+# la sala de las estatuas ($09/6) y la superficie ($0C/5). Hasta aquí, tipo=auto (cuatro senos quietos)
+0x09 24 golpe_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_tapa=9 pcm_centro=16 pcm_medio=14 capa=0 perc=timbal pcm_db=-3.6 pcm_min=-40   # el timbal grave (un latido): la muestra del SNES en el canal PCM 1, junto con las demás (pcm_mezcla)
+0x09 28 coro_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=5 pcm_centro=16 pcm_medio=14 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el coro corto (la misma grabación de 06 25), en las copias del timbal
+0x09 29 coro_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=5 pcm_centro=16 pcm_medio=14 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el coro que crece 1,8 s, lo mismo
+0x09 27 conjunto tipo=fm f0=788.6 parche=5,5,0:3:48:0:31:0:0:0:15,0:2:14:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:33:0:31:0:0:0:15 coro=8.9:-2,-8.9:-13 dac9=0   # el conjunto de cuerdas grave: tres canales FM a las alturas de las tres líneas de la muestra (194, 195 y 193 vueltas por lazo): el mismo batido
+0x09 27 conjunto_vivo tipo=fm f0=788.6 parche=5,0,0:3:55:0:31:0:0:0:15,0:2:12:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:28:0:31:0:0:0:15 vivo=2   # un canal con cada armónica como en la muestra
+0x09 27 conjunto_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_centro=16 pcm_medio=12 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # la muestra del SNES por el PCM: 526 KB con las otras tres, no cabe en la página
+0x09 30 pad_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_centro=16 pcm_medio=16 pcm_recorta=1 capa=0 perc=nota pcm_db=-3.6 pcm_min=-26   # las voces graves de la sala de las estatuas
+0x09 30 pad_vivo tipo=fm f0=498.2 parche=7,0,0:1:13:0:31:0:0:0:15,0:3:19:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15,0:4:40:0:31:0:0:0:15 vivo=2   # las voces en FM, cada armónica con su movimiento
+0x09 30 pad_vivo2 tipo=fm f0=498.2 parche=7,0,0:1:13:0:31:0:0:0:15,0:3:15:0:31:0:0:0:15,0:2:0:0:31:0:0:0:15,0:4:34:0:31:0:0:0:15 vivo=2   # pad_vivo con la 3ª y la 4ª más fuertes (la tercera banda como el SNES)
+0x09 31 viento_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_trozo=lazo pcm_paso=3 pcm_centro=16 pcm_medio=12 capa=0 perc=nota pcm_db=-3.6 pcm_min=-40   # el viento de fondo de la sala de las estatuas (tipo=auto: un tono a 540 Hz)
+0x0C 24 cornos tipo=fm f0=716 parche=5,5,0:3:54:0:31:0:0:0:15,0:2:8:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:22:0:31:0:0:0:15 vivo=2   # los cornos de la fanfarria: entran con la fundamental y se abren, y baten como en la muestra
+0x0C 24 cornos_quietos tipo=fm f0=716 parche=5,5,0:3:54:0:31:0:0:0:15,0:2:8:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:22:0:31:0:0:0:15   # el mismo parche sin vivo=
+0x0C 25 conjunto_vivo tipo=fm f0=788.6 parche=5,0,0:3:55:0:31:0:0:0:15,0:2:12:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:28:0:31:0:0:0:15 vivo=2   # las cuerdas graves (la muestra de 09 27)
+0x0C 26 timbal_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_banco=1 pcm_centro=16 pcm_medio=12 capa=0 perc=timbal pcm_db=-3.6 pcm_min=-40   # el timbal, la muestra del SNES (la del prólogo)
+# los niveles: cada muestra sola, 4 dB debajo de la del SNES (como las demás canciones)
+0x09 24 eleccion nivel6=+0
+0x09 25 eleccion nivel5=+4
+0x09 27 eleccion nivel5=+1.5
+0x09 30 eleccion nivel6=-3
+0x0C 24 eleccion nivel5=-3.6
+0x0C 25 eleccion nivel5=+2.5
+0x0C 26 eleccion nivel5=-5.2
+# ---- lo tonal en FM (2027-01-01; docs/48 "Lo tonal en FM"): resint=, la muestra vuelta a armar con senos que la siguen
+0x06 25 coro_fm pista=7 tipo=fm f0=421.0526 resint=2+4+3+1,6+10+12+5 brillo=0.5 calla=60   # el coro grabado, en dos canales FM: ocho armónicas, cada una con la intensidad y la altura de la grabación
+0x09 28 coro_fm tipo=fm f0=421.0526 resint=2+4+3+1 calla=56   # el coro corto, en un canal (con dos da lo mismo en la canción)
+0x09 29 coro_fm tipo=fm f0=421.0526 resint=2+4+3+1 calla=56   # el coro que crece, lo mismo
+0x09 30 pad_fm tipo=fm f0=498.2 resint=2+15+3+13   # las voces graves de las estatuas: un canal por nota (acordes de cinco)
+# ---- el banco común de percusión (2027-01-01; docs/55 "El banco de percusión"; tools/snd/banco.txt)
+0x09 24 timbal_banco tipo=bateria banco=timbal pcm_db=-6 capa=0 perc=timbal
+0x0C 26 timbal_banco tipo=bateria banco=timbal pcm_db=-3.8 capa=0 perc=timbal
+0x36 31 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
+0x36 31 timbal_banco2 tipo=bateria banco=timbal2 pcm_db=-8.2 capa=0 perc=timbal   # (2027-01-01) los redobles afinados (+-5 cents; timbal_banco, 7-29 graves) y a su nivel; los golpes de 5,47 y 14,40 s al de timbal_banco. PENDIENTE: no elegida
+# (las que faltan repasar: el tipo y los semitonos que mejor encajan, oido.py del golpe solo: hoy -> banco (la muestra propia))
+0x0F 26 caja_banco tipo=bateria banco=caja pcm_db=-11 capa=0 perc=caja        # 29,4 -> 4,5 (4,0)
+0x0F 28 timbal_banco tipo=bateria banco=timbal:12 pcm_db=-8 capa=0 perc=timbal   # 11,9 -> 7,3 (4,1)
+0x0F 31 hihat_banco tipo=bateria banco=hihat pcm_db=-24 capa=0 perc=hihat     # 23,1 -> 8,7 (14,4)
+0x12 24 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
+0x12 30 tic_banco tipo=bateria banco=tic pcm_db=-12 capa=0 perc=hihat         # 34,4 -> 9,7 (7,4)
+0x15 30 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
+0x18 24 bombo_banco tipo=bateria banco=bombo pcm_db=-5 capa=0 perc=bombo      # 17,6 -> 4,7 (3,4)
+0x1B 26 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
+0x21 26 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
+0x24 24 hihat_banco tipo=bateria banco=hihat pcm_db=-13 capa=0 perc=hihat     # 7,3 -> 6,8 (4,4)
+0x27 25 tom_banco tipo=bateria banco=tom pcm_db=-4 capa=0 perc=timbal         # 13,3 -> 6,7 (5,5)
+0x2D 8 timbal_banco tipo=bateria banco=timbal:-5 pcm_db=-8 capa=0 perc=bombo   # 7,9 -> 7,6 (5,4)
+0x30 26 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
+0x36 34 hihat_banco tipo=bateria banco=hihat pcm_db=-17 capa=0 perc=hihat     # 7,5 -> 6,0 (4,8)
+0x3C 30 timbal_banco tipo=bateria banco=timbal:3 pcm_db=-3 capa=0 perc=timbal # 9,8 -> 7,0 (7,0)
+0x3C 33 hihat_banco tipo=bateria banco=hihat pcm_db=-17 capa=0 perc=hihat
+0x45 25 tom_banco tipo=bateria banco=tom pcm_db=-4 capa=0 perc=timbal
+0x48 26 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
+# ruidos: alternativas con el banco (la lluvia aprobada, 06 26/27 lluvia_snes, no cambia)
+0x09 31 viento_banco tipo=bateria banco=viento fondo=1 pcm_db=-20 capa=0 perc=ambiente
+0x06 26 lluvia_banco tipo=bateria banco=viento fondo=1 pcm_db=-15 capa=0 perc=ambiente
+0x06 27 lluvia_banco tipo=bateria banco=rafaga pcm_db=-4 capa=0 perc=ambiente
+0x2D 24 ambiente_banco tipo=bateria banco=sala fondo=1 doblar=0 pcm_db=-7 capa=0 perc=ambiente

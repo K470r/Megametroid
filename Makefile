@@ -5,11 +5,12 @@
 #   make full       data + ROM (antes: sh native/md/build.sh)
 #   make host       el motor en el PC (host/check, host/mkinit...)
 #   make snd        rehace solo el sonido (tools/snd/mksnd.py, con tools/snd/instrumentos.txt) y la ROM: para ajustar
-#                   los instrumentos a oído (docs/55). Con MM_SND_ESTILO=a|b (make snd MM_SND_ESTILO=a), las pistas de
-#                   tools/snd/arreglos.txt suenan con ese estilo (docs/55, "Estilos"); sin él, como hoy. Un `make rom`
-#                   después usa el sonido que quedó: para volver al de hoy, `make snd` sin MM_SND_ESTILO.
-#                   Con MM_SND_VARIANTE=fiel|media|sega|eleccion, los instrumentos de B ajustados por
-#                   tools/snd/timbres.py (tools/snd/variantes_b.txt, eleccion_b.txt; docs/55, "Timbres")
+#                   los instrumentos a oído (docs/55). Sin variables (y en `make data`, `make full`) sale el sonido
+#                   del juego, el B3 con lo que aprobó el usuario (tools/snd/eleccion_b.txt): lo mismo que
+#                   MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion. El de antes (literal): make snd MM_SND_ESTILO=anterior.
+#                   Con MM_SND_ESTILO=a|b, las pistas de tools/snd/arreglos.txt suenan con ese estilo (docs/55,
+#                   "Estilos"), y con MM_SND_VARIANTE=fiel|media|sega|eleccion, los instrumentos de B ajustados por
+#                   tools/snd/timbres.py (docs/55, "Timbres"). Un `make rom` después usa el sonido que quedó
 #   make fur        las canciones del juego como proyectos de Furnace en work/furnace/ (tools/snd/mkfur.py, docs/55)
 #   make clean      borra out/
 #
@@ -24,7 +25,7 @@
 # Variables (de la línea de comandos o del entorno, como antes):
 #   GDK (SGDK: third_party/SGDK)  CROSS (m68k-linux-gnu-)  OPT (optimización del motor)
 #   TEST=1 (entrada grabada)  TEST_INTRO=1  NOHAZE=1  LAGLOG=1 [LAG_BASE=n]  LATE_MAX=n  STOP_AT=n  EXPFL="..."
-#   MM_SND_ESTILO=a|b (make snd: el estilo de la música)  EXPFL=-DMD_SND_ROCOLA (rocola para medir la música, docs/55)
+#   MM_SND_ESTILO=anterior|a|b (el estilo de la música; sin ella, el B3)  EXPFL=-DMD_SND_ROCOLA (rocola para medir la música, docs/55)
 #   LDFL="..." (opciones de más para el enlace, p. ej. -Wl,--wrap=... de las mediciones: docs/55)
 
 # semilla de Python fija: datos iguales en todo equipo (tools/conv/make_data.sh)

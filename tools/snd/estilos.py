@@ -49,6 +49,9 @@ CANCIONES = [
     (0x24, 7, "ceres_huida", 0, 63),
     (0x2D, 7, "ceres_explosion_viaje", 0, 30),
     (0x2D, 8, "ceres_explosion_samus", 0, 11),
+    (0x06, 5, "crateria", 0, 86),                      # (docs/55, "Crateria antes de despertar")
+    (0x06, 6, "crateria_lluvia", 0, 86),
+    (0x06, 7, "crateria_brinstar", 0, 86),
 ]
 RATE = 44100
 

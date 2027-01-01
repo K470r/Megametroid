@@ -595,7 +595,7 @@ def hyper_merge(recs, bases):
 # los del rayo (UpdateBeamTilesAndPalette: al cargar cada sala, al tomar un rayo, al salir de la pausa).
 BEAMC_TILE = 185
 BEAMC_MAX = 38
-BEAMC_PAGE = 25                   # página del SSF2 que Zebes deja vacía y el sonido no usa (ventana 7)
+BEAMC_PAGE = 13                   # página del SSF2 donde Zebes deja lugar (30 KB; la 25 es del sonido B3: docs/48), ventana 7
 bin_sec = {}                      # (bloques que no van en .rodata: símbolo -> sección)
 
 

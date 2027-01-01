@@ -23,20 +23,31 @@ SMSRC = ROOT / "sm" / "src"
 CALL = re.compile(r"\bQueueSfx([123])_Max\d+\(([^;]*?)\);")
 FUNC = re.compile(r"^[A-Za-z_][\w \*]*?\b(\w+)\(([^)]*)\)\s*\{\s*//\s*0x([0-9A-Fa-f]{6})", re.M)
 
+FUNC_TODAS = re.compile(r"^[A-Za-z_][\w \*]*?\b(\w+)\(([^;{}=]*)\)\s*\{(?:[ \t]*//[ \t]*0x([0-9A-Fa-f]{6}))?", re.M)
+HURT_SFX = 0x0E                                       # EnemyDef.hurt_sfx (ida_types.h; 0x0C es el banco)
+
 
 def lorom(a):
     return ((a >> 16) & 0x7F) * 0x8000 + (a & 0x7FFF)
 
 
 def functions():
-    """(archivo, nombre, dirección, parámetros, cuerpo) de cada función del decomp con su dirección"""
+    """(archivo, nombre, dirección, parámetros, cuerpo) de cada función del decomp. Las que no llevan su dirección en la
+    misma línea (Reflec_Shot, los CallXxx...) la toman de funcs.h (#define fnXxx) o quedan con la del banco y 0: su
+    cuerpo no es de la función de antes"""
+    fn = {m.group(1): int(m.group(2), 16) for m in
+          re.finditer(r"#define fn(\w+) (0x[0-9A-Fa-f]{6})", (SMSRC / "funcs.h").read_text(errors="replace"))}
     out = []
     for f in sorted(SMSRC.glob("sm_*.c")):
         src = f.read_text(errors="replace")
-        ms = list(FUNC.finditer(src))
+        b = re.match(r"sm_([0-9a-f]{2})\.c", f.name)
+        bank = int(b.group(1), 16) << 16 if b else 0
+        ms = list(FUNC_TODAS.finditer(src))
         for i, m in enumerate(ms):
             body = src[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(src)]
-            out.append((f.name, m.group(1), int(m.group(3), 16), m.group(2), body))
+            a = int(m.group(3), 16) if m.group(3) else fn.get(m.group(1), bank)
+            if a or m.group(3):
+                out.append((f.name, m.group(1), a, m.group(2), body))
     return out
 
 
@@ -93,7 +104,8 @@ def scan(rom):
                         add(lib, v, bank, name)
                     continue
             if arg in ("plmp[0]", "*epjp", "*jp", "jp[0]") or (arg == "*v2" and "RomPtr" in body):
-                width = 1 if re.search(r"uint8 \*(plmp|epjp|v2)", params + body) else 2
+                # (un byte si la lista sigue uno después: el decomp lee PalInstr_QueueSfx2 $8D:C673 como palabra y toma el bajo)
+                width = 1 if re.search(r"uint8 \*(plmp|epjp|v2)|MakePairU16\(k, j \+ 1\)", params + body) else 2
                 instr_funcs.append((lib, addr, name, width))
                 continue
             m = re.fullmatch(r"v\d+", arg)
@@ -105,7 +117,7 @@ def scan(rom):
                     for v in vals:
                         add(lib, v, bank, name)
                     continue
-            if arg == "hurt_sfx":                      # el de cada enemigo (EnemyDef.hurt_sfx, +0x0C)
+            if arg == "hurt_sfx":                      # el de cada enemigo (EnemyDef.hurt_sfx)
                 hurt.append((lib, bank, name))
                 continue
             unknown.append((lib, arg, bank, name, addr))
@@ -124,7 +136,7 @@ def scan(rom):
     defs = sorted({int(x, 16) for x in re.findall(r"addr_kEnemyDef_([0-9A-F]{4})", (SMSRC / "ida_types.h").read_text())})
     for lib, bank, name in hurt:
         for d in defs:
-            o = lorom(0xA00000 | d) + 0x0C
+            o = lorom(0xA00000 | d) + HURT_SFX
             add(lib, rom[o] | rom[o + 1] << 8, bank, f"{name}(EnemyDef_{d:04X})")
     return reqs, unknown, funcs
 

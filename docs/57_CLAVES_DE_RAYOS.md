@@ -161,7 +161,7 @@ los de escalera, con huecos (en diagonal es donde se ahorra).
   cuadros) esos tiles tienen siempre el mismo contenido viejo y ningún sprite ni plano visible los usa: entran en todas
   las salas de Zebes. No se suben en la intro, Ceres ni las cinemáticas.
 - Tiles por combinación: normal 12, onda 35, hielo 12, hielo+onda 35, spazer y sus mezclas 38, plasma 36, plasma+onda
-  38. 676 spritemaps con registros nuevos (página 25 del SSF2: `kBeamCTiles`, `kBeamCMap`, `kBeamCRecs`; en lo común
+  38. 676 spritemaps con registros nuevos (página 13 del SSF2, antes la 25: `kBeamCTiles`, `kBeamCMap`, `kBeamCRecs`; en lo común
   sólo `kBeamCHas`, un bit por combinación y clave).
 - Motor (md_engine.c): `BeamTiles` anota la combinación; el vblank sube las copias con los tiles del rayo
   (`beamc_upload`, `beamc_on`); `beam_put` usa `beamc_put` con la clave que dejó `beam_find` (sin buscar). En la pelea

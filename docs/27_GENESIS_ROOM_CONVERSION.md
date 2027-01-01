@@ -77,7 +77,7 @@ Es un proyecto SGDK aparte que no toca `src/main.c`. Muestra las 34 salas de Cra
 
 `tools/emu_harness/mdrun.c` ejecuta la ROM con el core libretro de Genesis Plus GX, sin pantalla. Simula el mando y guarda capturas. `tools/emu_harness/check_room_viewer.py` compara cada captura contra la composición esperada, calculada desde los datos Genesis siguiendo el orden de prioridades del VDP (fondo < B baja < A baja < B alta < A alta).
 
-Resultado: **34 de 34 salas de Crateria idénticas píxel a píxel**, en la zona con más colores de cada sala y con scroll profundo (hasta 1984 px en Old Tourian Shaft). La hoja de capturas está en `docs/27_crateria_genesis_emulator.png`.
+Resultado: **34 de 34 salas de Crateria idénticas píxel a píxel**, en la zona con más colores de cada sala y con scroll profundo (hasta 1984 px en Old Tourian Shaft). La hoja de capturas no va al repositorio: lleva gráficos del juego.
 
 ## Pendiente (siguientes pasos)
 

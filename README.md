@@ -128,7 +128,8 @@ Si alguna vez hiciste `git pull` de una rama estando en `main` y ya no sabes en 
 | `make full` | todo: los datos desde tu ROM (`make data`) y la ROM |
 | `make` | solo recompila el código (los datos de `res/gen/` ya hechos) |
 | `make data` | solo los datos desde tu ROM (`tools/conv/make_data.sh`) |
-| `make snd` | rehace la música y los efectos (`tools/snd/mksnd.py`, con `tools/snd/instrumentos.txt`) y la ROM |
+| `make snd` | rehace la música y los efectos (`tools/snd/mksnd.py`) y la ROM, con el sonido del juego (B3) |
+| `make snd MM_SND_ESTILO=anterior` | lo mismo con el sonido de antes del 2027-01-01 (la conversión literal del SNES) |
 | `make fur` | las canciones del juego como proyectos de Furnace en `work/furnace/` (para elegir instrumentos a oído) |
 | `make host` | el motor en el PC (`host/check`: comparación cuadro a cuadro con el SNES) |
 | `make TEST=1` | la ROM de prueba con la entrada de mando grabada (la usa la regresión) |
@@ -139,12 +140,14 @@ Detalle de la estructura y del `Makefile`: [docs/47](docs/47_ESTRUCTURA_SGDK.md)
 ### Instrumentos de la música (Furnace)
 
 La música sale de las secuencias del SNES de la ROM dumpeada, con un instrumento FM por muestra (`tools/snd/instrumentos.txt`,
-en git: solo números). Para ajustarlos a oído ([docs/55](docs/55_SONIDO_XGM2.md)):
+en git: solo números). Las canciones ya trabajadas llevan encima lo elegido para Genesis, el sonido **B3**
+(`tools/snd/eleccion_b.txt`, también solo números): es el de `make full`, `make data` y `make snd`. Para ajustar los
+instrumentos de base a oído ([docs/55](docs/55_SONIDO_XGM2.md)):
 
     make fur                                                       # proyectos en work/furnace/ (+ muestras/ y la lista)
     # en Furnace: abrir el .fur, cambiar los instrumentos FM (nombres CONJ_MUESTRA, p. ej. 03_25), guardar
     python3 tools/snd/fur2tabla.py work/furnace/03_5_titulo.fur --envolvente-snes --escribir
-    make snd                                                       # la ROM con los instrumentos nuevos
+    make snd MM_SND_ESTILO=anterior                                # la ROM solo con los instrumentos de la tabla
 
 ## Probar
 

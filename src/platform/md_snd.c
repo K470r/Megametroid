@@ -19,8 +19,9 @@
 #include <genesis.h>
 
 typedef struct {                                   /* kSndMusic (md_snd_data.s) */
-  u8 song, track, kind, pcm;                       /* kind: 1 XGM2, 2 PCM (las voces); pcm: la pista XGM2 toca
-                                                      golpes en el canal PCM 1 (la batería de los estilos) */
+  u8 song, track, kind, pcm;                       /* kind: 1 XGM2, 2 PCM (las voces), 3 la pista está en otra página
+                                                      (pcm: cuál; music_play); pcm: la pista XGM2 toca golpes en el
+                                                      canal PCM 1 (la batería de los estilos) */
   const u8 *data;
   u32 len;
 } SndMusic;
@@ -51,7 +52,8 @@ extern u16 music_data_index;                       /* el conjunto cargado en el 
 static u8 snd_set = 0xFF;                          /* el conjunto que se vio (music_upload o music_data_index) */
 static u8 snd_track;                               /* la pista que suena (port_to_snes[0]) */
 static u8 snd_page = 6;                            /* la página que muestra la ventana 6 ($A130FD; 6 al encender) */
-static u8 snd_page_ok;                             /* la página puesta es la del conjunto */
+static u8 snd_page_ok;                             /* la página puesta es la del conjunto (su número, para SfxMemo: una
+                                                      pista puede tener página propia; 0: no) */
 static u8 snd_music_pcm;                           /* la pista que suena toca golpes en el canal PCM 1 (SndMusic.pcm) */
 
 volatile u16 md_snd_frames;                        /* 1: el XGM2 está cargado (el vblank protege sus DMA) */
@@ -131,6 +133,7 @@ static const SndMusic *find_music(u8 song, u8 track) {
 }
 
 static void lib_stop(u16 j);
+static void lib_stop_mpcm(u16 j);
 
 /* La música calla como en el SNES (pista 0, o el SPC subiendo un conjunto): XGM2_stop. El controlador, al tomar el
    pedido, suelta las voces FM (SL y RR al máximo, key off) y calla el PSG: en Genesis Plus GX, 2 cuadros (el SNES, 4). */
@@ -165,7 +168,8 @@ volatile u16 md_snd_ev[2];                         /* [0] cuántos van, [1] tipo
 #define SND_EV(k, v) ((void)0)
 #endif
 
-static void snd_page_now(void) {
+__attribute__((section(".late_text"), noinline, optimize("Os"))) static void snd_page_now(void) {   /* (las dos, una sola vez y
+                                                      cortas: la ROM fija está llena; docs/55 "Brinstar dormido, tercer") */
   if (!pend_page) return;
   while ((s32)(vtimer - pend_at) < 0);             /* (lo que falte de los 2 cuadros: el vblank cuenta vtimer) */
   SYS_disableInts();
@@ -173,15 +177,14 @@ static void snd_page_now(void) {
   *(volatile u8 *)0xA130FD = pend_page;
   Z80_releaseBus();
   SYS_enableInts();
-  snd_page = pend_page;
+  snd_page_ok = snd_page = pend_page;
   pend_page = 0;
-  snd_page_ok = 1;
 }
 
-static void snd_map_page(u8 pg) {
+__attribute__((section(".late_text"), noinline, optimize("Os"))) static void snd_map_page(u8 pg) {
   if (!pg || pg == snd_page) {                     /* (la misma página: no hace falta callar nada) */
     pend_page = 0;
-    snd_page_ok = pg != 0;
+    snd_page_ok = pg;
     return;
   }
   music_silence();
@@ -231,6 +234,11 @@ void music_play(u8 t) {                            /* Music_HandleCmdFromSnes: l
   if (snd_cd_play(snd_set, t)) return;
   snd_page_now();
   const SndMusic *m = t ? find_music(snd_set, t) : 0;
+  if (m && m->kind == 3) {                         /* una pista con página propia (docs/55, "Brinstar dormido, tercer */
+    snd_map_page(m->pcm);                          /* intento: el coro"): las muestras de la música de un conjunto que */
+    snd_page_now();                                /* no caben en su página. Se cambia como en music_upload; en cada */
+    m = find_music(snd_set, t);                    /* página, las pistas de las otras tienen una fila kind 3 */
+  }
   if (!m || m->kind == 2) XGM2_stopPCM(SOUND_PCM_CH1);
   if (!m || m->kind == 2) music_silence();
   snd_music_pcm = m && m->kind == 1 && m->pcm;
@@ -328,7 +336,8 @@ void sfx_play(u16 j, u8 id) {                      /* Sfx1/2/3_HandleCmdFromSnes
     if (s->flags & SF_SV0) sv2 = 0;
   }
   if (!s || (!s->len && !s->loop_len)) {           /* los de silencio (1/2, 0x71...): calla la biblioteca */
-    lib_stop(j);
+    if (snd_music_pcm) lib_stop_mpcm(j);
+    else lib_stop(j);
     return;
   }
   u8 ch = sfx_ch(j);
@@ -367,4 +376,26 @@ void md_snd_frame(void) {
     L->looping = 1;
     lib_play(j, L->cur->loop, L->cur->loop_len, (L->cur->flags & SF_HALF) != 0, TRUE);
   }
+}
+
+/* El silencio de una biblioteca con una pista que toca golpes PCM en el canal 1 (snd_music_pcm): como lib_stop, pero la
+   biblioteca 1 sin un efecto suyo en el canal 1 no corta los golpes de la música (el ambiente PCM de Ceres se callaba
+   1-2 s, hasta la vuelta siguiente; docs/55 "Ceres, repaso completo"). Aparte de lib_stop para que el sonido sin golpes
+   PCM corra exactamente el mismo código que antes (la regresión de la imagen depende de los ciclos). */
+__attribute__((section(".late_text"), noinline, optimize("Os"))) static void lib_stop_mpcm(u16 j) {
+  SfxLib *L = &libs[j];
+  u8 busy = lib_busy(j);
+  u8 ch = L->cur ? L->ch : j;
+  L->cur = 0;
+  L->prio = 0;
+  L->looping = 0;
+  L->loop_wait = 0;
+  L->ch = j;
+  if (ch != j) {                                   /* (la 1 en un canal prestado: solo ese) */
+    XGM2_stopPCM((SoundPCMChannel)ch);
+    if (!j) return;
+  }
+  if (j && libs[0].cur && libs[0].ch == j) return;   /* (el canal lo tiene la 1: su efecto sigue) */
+  if (!j && !busy) return;
+  XGM2_stopPCM((SoundPCMChannel)j);
 }

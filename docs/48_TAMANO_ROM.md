@@ -262,3 +262,84 @@ lectura (`lvl_at`, room.h; el ensamblador de `eproj_quiet`, eproj.c) es una suma
 el salto para los niveles enteros se perdían 308 cuadros más en las 255 salas (9086 contra 8778 con los niveles
 enteros, `MM_LVL_FULL=1`); así quedan 8620. La página 9 queda con ~420 KB para Zebes (404 KB libres en las usadas):
 no alcanza para vaciar una página entera, la ROM sigue en 12,5 MB.
+
+## El sonido B3 más chico (2027-01-01)
+
+**El B3 es el sonido por defecto desde el 2027-01-01** (`make snd`, `make full`; el de antes, `make snd
+MM_SND_ESTILO=anterior`), y hoy la ROM ocupa **12,5 MB** (abajo, "Los efectos que faltaban"). Lo que sigue es la historia.
+
+La ROM con el sonido B3 (`make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion`) baja de **15,5 MB a 13,0 MB**: de 10
+páginas de sonido a 6, y quedan 267 KB libres en ellas. El sonido por defecto no cambia (datos idénticos; la ROM, 12,5
+MB: la página 25 queda vacía). Norma del usuario: mejor repetir y reutilizar aunque quede algo distinto del SNES, y dejar lugar para lo que falta
+y para el Mega CD. (Los números de esta parte son de la primera tanda; la segunda, abajo: "Lo tonal en FM y el banco de percusión".)
+
+| medida | páginas | al oído |
+|---|---|---|
+| Depósito de muestras por página: las tablas del XGM2 apuntan a una copia común de la página (`Deposito`, `Xgc`) | 10 → 10 (repetidos 834 → 765 KB) | nada |
+| La página 25 también es de sonido (`md_ssf2.ld`): las copias de los rayos (30 KB, `mkmd.py` BEAMC_PAGE) y la entrada de prueba del TAS pasan a la 13, que tenía 166 KB libres | la última baja una: 15,0 MB | nada |
+| Efectos que no se pueden pedir con un conjunto fuera de su página: 1554 → 812 KB (unos 40 más después, con los repetidos de los ocho de abajo) (`sndmap.py justo`, `efectos_fuera.txt`) | 10 → 8 | nada |
+| Lo que ya está en lo fijo no se cuenta en las páginas, y el reparto se busca con recocido (`empaca`) | 8 → 7: **13,5 MB** | nada |
+| 06/6 al nivel de la 06/5: las mismas 13 copias de la lluvia, -164 KB | 7 → 6 con las dos de abajo | 0,8 dB más fuerte |
+| 09/5: `pcm_tapa=9`, 5 dB de paso, 6650 Hz desde -14 dB: 39 → 23 copias, 282 → 102 KB | | muy poco (CLAP 0,91 → 0,89) |
+| 09/6: las voces en FM (`pad_vivo2`), 271 → 18 KB | 6: **13,0 MB** | se nota: FM en vez de la grabación (CLAP 0,91 → 0,81) |
+
+**Los efectos**: cada conjunto lleva su grabación de un efecto porque suena con sus instrumentos; las variantes no se
+pueden juntar sin cambiar el sonido. Pero `sndmap.py` daba de más: seguía listas de otros enemigos del mismo banco,
+ponía los de la lava en las salas con agua o ácido (solo suenan con `fx_type == 2`) y todos los de Mother Brain en los
+cinco conjuntos de su pelea. Cada línea de `tools/snd/efectos_fuera.txt` dice qué función lo pide y por qué no puede
+ser. Si se pide uno excluido y la página lo tiene con otro conjunto, suena ese; si no, no suena.
+Comprobado con los 634 pares efecto/conjunto que pide el TAS entero (12 284 pedidos): los 554 que antes
+sonaban siguen sonando igual, 15 suenan de nuevo y 65 faltan en los dos (abajo). Para eso el mismo archivo agrega ocho que `sndmap.py` no da (2/09, 2/1C...) y que antes sonaban solo porque otro conjunto de
+la página los tenía. Lo que el TAS no pide está comprobado solo leyendo el decomp.
+
+**Los efectos que faltaban desde antes, hechos (2027-01-01)**: eran 20 (825 pedidos del TAS; la cuenta de antes, 19 y 786, no
+miraba los pedidos del mismo cuadro). `sndmap.py` los encuentra todos; la lista y las causas, en docs/55 "Los efectos mudos". Con
+ellos, y con 06/7 ya sin su página propia, el B3 queda en **12,5 MB**: 5 páginas de sonido, 2022 KB distintos y 455 repetidos,
+63 KB libres en ellas. El sonido anterior pasa de 5 páginas a 4 (usa ahora la misma lista ajustada y el mismo reparto), con 485 KB
+libres; su ROM sigue en 12,5 MB. En lo fijo quedan 2386 bytes debajo de 0x300000 con el B3.
+
+**Comprobar**: `tools/snd/espacio.py ANTES DESPUES sm.smc` compara dos compilaciones por lo que suena (los comandos, los
+bytes y la velocidad de cada muestra, cada efecto con cada conjunto). Hasta los 13,5 MB: las 41 pistas iguales; en la versión
+final, 37 pistas y los 2634 pares de efectos iguales.
+
+### Presupuesto para lo que falta
+
+`mksnd.py` imprime al final, con estilo, los KB de cada conjunto (notas, muestras, efectos; solo suyo, compartido,
+repetido), lo libre de cada página, el total, y un AVISO si una pista pasa de `tools/snd/presupuesto.txt`.
+
+**La norma (pedida por el usuario, 2027-01-01)**: PCM solo para el **banco común de percusión** (`tools/snd/banco.txt`);
+teclados, cuerdas, coros, órganos, trompas y demás, en **FM** (`resint=`, `vivo=`; docs/55 "El banco FM"). **30 KB de muestras
+por pista**; más, solo con una línea y su razón en `presupuesto.txt`.
+
+Faltan 19 pistas por repasar (30 min de música, sin contar las cuatro del motor, 06/1-4). Estimado, no medido: las notas hoy
+ocupan 220 KB y con `vivo=` o `resint=` crecen unas 2,7 veces: +380 KB. La percusión: el banco de todas las canciones, medido
+con las variantes ya escritas, son unos 270 KB una vez (timbal 209, lo demás 63), de los que una parte ya está puesta; repetido
+en las páginas, unos 250 KB más. Los efectos que faltaban ya están
+puestos. Son unos 630 KB sobre los 12,5 MB de hoy: **13,0 a 13,5 MB**.
+
+**El Mega CD** (arriba) no pide páginas: la música va en el disco y en la ROM solo entra el programa del procesador
+secundario y el protocolo; se supone que unas decenas de KB. Las cuatro páginas de 14,0 a 16 MB quedan de sobra. Lo que
+tiene que estar siempre a la vista (la detección, `snd_cd_play`) va en lo fijo, que es lo que escasea: con el B3 quedan
+2,3 KB debajo de 0x300000. El programa puede ir en una página y copiarse al arrancar. La música del
+cartucho no se puede sacar: suena cuando no hay CD.
+
+### Lo tonal en FM y el banco de percusión (2027-01-01)
+
+| medida | muestras | oído del conjunto (`oido.py`, 0 = SNES) |
+|---|---|---|
+| 09/5: los dos coros en FM (`coro_fm`, un canal), el timbal del banco | 102 → 26 KB | 4,0 → 4,3 |
+| 09/6: las voces en FM (`pad_fm`), el timbal y el viento del banco | 17 → 13 KB (la versión que oyó el usuario, 271) | 5,3 (PCM) → 5,6 |
+| 0C/5: el timbal del banco | 44 → 55 KB (la cola entera, para compartirla) | 4,4 → 4,8 |
+
+Con esa elección la ROM sigue en **13,0 MB (13 631 488 bytes)**, con 6 páginas y **312 KB libres** (antes 267). Lo que más ocupa son
+las aprobadas. Sus alternativas están en `tools/snd/eleccion_b_fm.txt`, sin elegir; `make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion
+MM_SND_AHORRO=1` las pone: **12,5 MB (13 107 200 bytes)**, 5 páginas y 450 KB libres:
+
+| alternativa | ahorro | oído |
+|---|---|---|
+| 06/7, el coro en FM (`coro_fm`, dos canales) | 431 KB (la página entera) | 5,8 → 6,2; el coro solo 2,1 → 4,2 (la mejor FM de antes, 8,5; las rechazadas, 14,7 y 10,5) |
+| 36/5, el timbal del banco | 205 KB | 7,0 → 7,2; solo 5,0 → 5,8 |
+| 06/5 y 06/6, la lluvia del banco, a 6650 Hz | 77 KB | 8,3 → 9,0 y 6,6 → 8,8 |
+
+No sirven: la lluvia en PSG y FM (06/6: 35,5) y la sala de Ceres (2D 24) con un trozo repetido (8,0 → 11,3, 31 KB) o con el ruido
+del viento (13,9): un ruido común para todo se nota.

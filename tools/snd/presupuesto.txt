@@ -1,0 +1,17 @@
+# MegaMetroid — cuántos KB de muestras PCM puede llevar cada pista de la música (docs/48, "El sonido B3 más chico").
+# mksnd.py lo mira al final de `make snd MM_SND_ESTILO=b` y avisa si una pista se pasa. Solo números.
+# La norma (2027-01-01, pedida por el usuario): PCM solo para el banco común de percusión (banco.txt); todo lo tonal en FM (las aprobadas de oído
+# con PCM se quedan: sus alternativas, en eleccion_b_fm.txt). Un tope más alto se escribe abajo con su razón y se descuenta de lo libre.
+#
+# pista KB            lo que puede llevar una pista que no está abajo
+# CONJUNTO PISTA KB   una pista con su propio tope, y por qué
+pista 30
+03 5 70     # el plato del título (aprobada)
+06 5 166    # la lluvia (aprobada)
+06 6 166    # la misma lluvia: las mismas copias que la 5, no suma
+06 7 436    # el coro de Brinstar dormido: la nota entera (aprobada)
+09 5 30     # el timbal del banco
+0C 5 56     # el timbal del banco (48/5 es la misma partitura: las mismas copias)
+2D 6 61     # la sala de Ceres (aprobada)
+2D 7 33     # la nave (aprobada; la 8 usa una de las mismas)
+36 5 60     # el timbal del banco, afinado (timbal2)

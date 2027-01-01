@@ -1,0 +1,5 @@
+# Las alternativas que ahorran de las canciones aprobadas (docs/48, "Lo tonal en FM"): se ponen encima de eleccion_b.txt con
+#   make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion MM_SND_AHORRO=1
+# Ninguna está elegida: el usuario aprobó de oído las de eleccion_b.txt. Mismo formato.
+0x06 26 lluvia_banco   # la lluvia de Crateria a 6650 Hz, con menos copias (aprobada: lluvia_snes)
+0x06 27 lluvia_banco

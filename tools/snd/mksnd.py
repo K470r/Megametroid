@@ -1756,6 +1756,10 @@ def convert_track(st, instrs, loop, end, mix, trace=None, rules=None, drums=None
                         vg.psg(0x90 | (c[1] << 5) | t)
                 continue
             ins = last[c].get("ins")
+            if ins is None:                           # (la cola de una copia de coro=, atrasada, que cruza el lazo)
+                vchan[voice] = None
+                release(c)
+                continue
             a = amp(voice, f)
             cola = meta[voice]["cola"] and kof[f, voice] and not kon[f, voice]
             if (env[f, voice] == 0 and not kon[f, voice]) or a <= 0 or cola:

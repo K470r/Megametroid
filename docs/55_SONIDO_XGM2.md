@@ -2584,3 +2584,14 @@ estaban. El cuadro siguiente a cada uno, igual.
 **El prólogo con el piano nuevo (2027-01-01).** El usuario, de `cancion/2_nueva` (`piano_velado` + `timbal_snes`): "2_nueva.mp3 quedó mucho mejor". Queda esa elección. `timbal_banco2` sigue de alternativa (190 KB menos): falta que diga si la prefiere.
 
 **El timbal del prólogo, aprobado (2027-01-01).** El usuario: "usar timbal común". `0x36 31` pasa de `timbal_snes` a `timbal_banco2`; `$36/5` queda aprobada con `piano_velado` y el banco (57 KB de PCM en vez de 247).
+
+### Dónde vamos (2027-01-01)
+
+Para retomar sin el historial del chat. Todo lo aprobado está en `tools/snd/eleccion_b.txt` (+ `variantes_b.txt`, `banco.txt`); la ROM se arma con `make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion` y `make`, con la ROM del SNES de cada uno.
+
+- **Aprobadas:** `$03/5` título, `$36/5` prólogo (`piano_velado`, `timbal_banco2`), Ceres (`$2D`, `$24`), `$06/5`, `$06/6`, `$06/7` (`coro_fm`), `$09/5`, `$09/6`, `$0C/5`.
+- **En curso:** los efectos mudos (`sndmap.py`), y la ROM con todo junto.
+- **Después, pedido por el usuario:** (1) volumen por golpe PCM en el XGM2, idea de MDSDRV (https://github.com/superctr/MDSDRV, zlib; `src/mdssub.z80`, una tabla de 256 bytes por nivel): primero ver si caben los ciclos y la RAM del Z80; (2) un instrumento de prueba en el canal FM 3 especial (el XGM2 lo permite, `mksnd.py` no lo usa), comparado con `piano_velado`.
+- **Canciones que faltan (19):** se empieza por las peores en `oido.py`: `$1E/5`, `$33/5`, `$39/5`, `$30/6`, `$0F/5`.
+- **Sin decidir:** la lluvia del banco (77 KB menos); `piano_suave` para `$36` 24 y 27.
+- B3 todavía no es el sonido por defecto ni está en `main`: el usuario quiere más canciones antes.

@@ -265,6 +265,9 @@ no alcanza para vaciar una página entera, la ROM sigue en 12,5 MB.
 
 ## El sonido B3 más chico (2027-01-01)
 
+**El B3 es el sonido por defecto desde el 2027-01-01** (`make snd`, `make full`; el de antes, `make snd
+MM_SND_ESTILO=anterior`), y hoy la ROM ocupa **12,5 MB** (abajo, "Los efectos que faltaban"). Lo que sigue es la historia.
+
 La ROM con el sonido B3 (`make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion`) baja de **15,5 MB a 13,0 MB**: de 10
 páginas de sonido a 6, y quedan 267 KB libres en ellas. El sonido por defecto no cambia (datos idénticos; la ROM, 12,5
 MB: la página 25 queda vacía). Norma del usuario: mejor repetir y reutilizar aunque quede algo distinto del SNES, y dejar lugar para lo que falta
@@ -284,7 +287,7 @@ y para el Mega CD. (Los números de esta parte son de la primera tanda; la segun
 pueden juntar sin cambiar el sonido. Pero `sndmap.py` daba de más: seguía listas de otros enemigos del mismo banco,
 ponía los de la lava en las salas con agua o ácido (solo suenan con `fx_type == 2`) y todos los de Mother Brain en los
 cinco conjuntos de su pelea. Cada línea de `tools/snd/efectos_fuera.txt` dice qué función lo pide y por qué no puede
-ser. Si se pide uno excluido y la página lo tiene con otro conjunto, suena ese; si no, no suena. Solo cuenta con estilo.
+ser. Si se pide uno excluido y la página lo tiene con otro conjunto, suena ese; si no, no suena.
 Comprobado con los 634 pares efecto/conjunto que pide el TAS entero (12 284 pedidos): los 554 que antes
 sonaban siguen sonando igual, 15 suenan de nuevo y 65 faltan en los dos (abajo). Para eso el mismo archivo agrega ocho que `sndmap.py` no da (2/09, 2/1C...) y que antes sonaban solo porque otro conjunto de
 la página los tenía. Lo que el TAS no pide está comprobado solo leyendo el decomp.
@@ -311,13 +314,13 @@ por pista**; más, solo con una línea y su razón en `presupuesto.txt`.
 Faltan 19 pistas por repasar (30 min de música, sin contar las cuatro del motor, 06/1-4). Estimado, no medido: las notas hoy
 ocupan 220 KB y con `vivo=` o `resint=` crecen unas 2,7 veces: +380 KB. La percusión: el banco de todas las canciones, medido
 con las variantes ya escritas, son unos 270 KB una vez (timbal 209, lo demás 63), de los que una parte ya está puesta; repetido
-en las páginas, unos 250 KB más. Los efectos que faltan (arriba), otros 250. Son unos 880 KB: **13,5 a 14,0 MB** con la elección
-de hoy, **13,0 a 13,5** con las alternativas.
+en las páginas, unos 250 KB más. Los efectos que faltaban ya están
+puestos. Son unos 630 KB sobre los 12,5 MB de hoy: **13,0 a 13,5 MB**.
 
 **El Mega CD** (arriba) no pide páginas: la música va en el disco y en la ROM solo entra el programa del procesador
 secundario y el protocolo; se supone que unas decenas de KB. Las cuatro páginas de 14,0 a 16 MB quedan de sobra. Lo que
 tiene que estar siempre a la vista (la detección, `snd_cd_play`) va en lo fijo, que es lo que escasea: con el B3 quedan
-1,9 KB debajo de 0x300000. El programa puede ir en una página y copiarse al arrancar. La música del
+2,3 KB debajo de 0x300000. El programa puede ir en una página y copiarse al arrancar. La música del
 cartucho no se puede sacar: suena cuando no hay CD.
 
 ### Lo tonal en FM y el banco de percusión (2027-01-01)

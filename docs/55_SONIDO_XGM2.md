@@ -2,7 +2,8 @@
 
 Fecha: 2026-10-28 (de la intro a Zebes, rama `intro-audio`); 2026-11-03 (todo el juego, rama `musica-juego`: ver
 "Todo el juego" abajo). Opción elegida por Edwin: **XGM2 de SGDK** (la A de la propuesta). 2026-12-25: dos estilos de
-música para elegir a oído, al compilar (`make snd MM_SND_ESTILO=a|b`): ver "Estilos" al final.
+música para elegir a oído, al compilar (`make snd MM_SND_ESTILO=a|b`): ver "Estilos". **2027-01-01: el sonido por defecto es el
+B3** ("El sonido por defecto es el B3"); el de antes, `make snd MM_SND_ESTILO=anterior`.
 
 Qué suena:
 - **Las 37 canciones del juego** (`musica.txt`) y las voces de la intro, en los mismos cuadros que el SNES (los pide la
@@ -536,11 +537,11 @@ el diario ($36/5), el vuelo a Ceres ($2D/5), la sala con su ambiente ($2D/6), la
 ### Cómo se elige al compilar
 
     make snd MM_SND_ESTILO=a        (o b; también MM_SND_ESTILO=a make snd)
-    make snd                        vuelve a la música de hoy
+    make snd MM_SND_ESTILO=anterior vuelve a la música de antes (sin la variable, desde el 2027-01-01, el B3)
 
 `mksnd.py` lee `MM_SND_ESTILO`: las pistas que nombra `tools/snd/arreglos.txt` para ese estilo se convierten con su
 paleta (`tools/snd/estilo_a.txt`, `estilo_b.txt`, encima de `instrumentos.txt`, que no cambió), sus reglas y su
-batería (`tools/snd/bateria.py`). Sin la variable sale todo como hoy: los VGM de las 37 pistas comparados con los de
+batería (`tools/snd/bateria.py`). Con `anterior` sale todo como antes: los VGM de las 37 pistas comparados con los de
 antes del cambio, iguales byte a byte. Un `make rom` después usa el sonido que quedó en `res/gen`.
 
 ### La paleta
@@ -2387,6 +2388,76 @@ por semitono: cada golpe va a la más cercana) y `db=-6/-7.5/-12` (los niveles u
 0,727 a 0,776. Ocupa 57 KB contra 54,75: **2,25 KB más** (el aprobado, 247). `timbal` no cambia: 09/5, 09/6 y 0C/5 dan los mismos
 bytes. Si una página llevara el prólogo y otra canción con `timbal`, no compartirían copias. No está elegido: sigue `timbal_snes`.
 
+## Los efectos mudos (2027-01-01)
+
+La partida entera del TAS pide 20 efectos que no estaban en los datos (65 pares efecto/conjunto, 825 pedidos): `md_snd.c` no los
+encontraba y callaba. Pasaba con cualquier sonido. `sndmap.py` decide qué efectos lleva cada conjunto siguiendo el decomp, y no veía
+a quien los pide:
+
+1. **Los gritos de daño** (`EnemyDef.hurt_sfx`): `sfxscan.py` leía el campo `+0x0C` (el banco); es `+0x0E`. Ninguno salía de ahí.
+2. **Los PLM que crean los bloques del nivel** (romper, pisar): la sala no los nombra. Ahora se leen los bloques y el BTS de cada sala
+   y las tablas de `$94`, como el motor; también los bloques que pone un PLM (las barreras).
+3. **Constantes con nombre y tablas de punteros** (`addr_kXxx`, `off_XXXXXX`, tablas del decomp fuera de las funciones).
+4. **Las listas que siguen después de dormirse** (`PlmInstr_Sleep`, el huevo del Torizo dorado).
+5. **Las funciones sin dirección en su línea**: su cuerpo se sumaba al de la anterior.
+6. **Los colores y los tiles animados de la sala** (`$8D`, `$87`), que también piden efectos.
+
+| efecto | qué es | dónde (salas del TAS) | pedidos | bytes |
+|---|---|---|---|---|
+| 2/06 | el bloque que cede al pisarlo, y el que vuelve | todo Zebes (D7E4, 965B, B457) | 139 | 1600 |
+| 2/0A | un bloque que se rompe | todo Zebes (D8C5, ACF0, 9FBA) | 353 | 768 |
+| 2/15 | la sala de Shaktool (PLM `$84:B8EB`) | D408 | 1 | 0: **mudo también en el SNES** |
+| 2/18 | el latido de los pasillos rojos (colores animados, `$8D:F04F`) | Brinstar rojo (A253, A322, A4DA), la entrada a Tourian (A5ED) | 40 | 4608 |
+| 2/19 | el alma que sale de cada estatua de Tourian | A66A | 4 | 23040 |
+| 2/1F | Fune escupe fuego | Norfair (B6EE, AF14) | 11 | 1856 |
+| 2/20 | daño: moscas y luciérnagas | 9879, AB8F, A815 | 19 | 4736 |
+| 2/21 | daño: Metaree, Skree, piratas | 96BA, B62B, 92FD | 26 | 4736 |
+| 2/22 | daño: los bichos de las tuberías (y el huevo del Torizo dorado) | B07A, A0A4, AF72 | 29 | 1600 |
+| 2/23 | daño: los Zoomer, Sidehopper, el ojo | A7DE, 92FD, 990D | 62 | 1600 |
+| 2/36 | daño: Rio, el caballito de lava | 9CB3, A788 | 18 | 2112 |
+| 2/3E | daño: Ripper, Gripper, Yapping Maw | CA52 | 13 | 1408 |
+| 2/47 | daño: Waver | 9BC8, 990D | 9 | 1664 |
+| 2/49 | daño: el cangrejo y el pez de Maridia | CFC9, D1A3 | 15 | 3840 |
+| 2/55 | daño: Beetom | 9FE5, A4B1 | 10 | 2240 |
+| 2/58 | el Mochtroid | D913, D72A | 5 | 5312 |
+| 2/5D | el salto del Sidehopper | 9E52, 9BC8 | 37 | 2368 |
+| 2/5F | daño: el caballito que camina, el Sidehopper grande, el Rio de abajo | D95E, AB07 | 23 | 1856 |
+| 2/69 | daño: Shaktool | D8C5 | 10 | 1408 |
+| 3/1B | la muerte de Draygon | DA60 | 1 | 33856 / 20416 |
+
+Con el N-SPC, quitando solo ese pedido del registro, los 19 suenan en el momento en que el TAS los pide y 2/15 no cambia nada. El
+decomp pide además otros que el TAS no toca y que tampoco estaban (2/1A, 2/26, 2/31, 2/4A, 2/4C, 2/51, 2/61, 2/6C, 2/7C...): también
+entraron. Leyendo el decomp no queda ninguno con sonido fuera; 3/34 y 3/54 aparecen en el recuento, pero son datos de dibujo y un
+contador, no pedidos.
+
+**Qué conjunto suena en cada sala** también se ajustó, para no gastar: la música pasa por las puertas en su sentido (las salas de la
+huida no la reciben de Crateria), los ascensores cambian la pista y las tres fases de la partida (dormida, despierta, la huida) no se
+mezclan. Un enemigo al que no se le puede hacer daño no lleva su grito (los ascensores tienen uno).
+
+**Comprobado**
+- `espacio.py`: las 41 pistas iguales y los 2689 pares efecto/conjunto de antes iguales; cambia uno, 2/6E con el conjunto 45 (un grito de
+  Mother Brain), que antes sonaba con la grabación de otro conjunto y ahora con la suya. 160 pares nuevos. El sonido anterior: 40 pistas y
+  2657 pares iguales, el mismo cambio, 192 nuevos.
+- El TAS entero en la Genesis (traza de `libs[]`): de 820 pedidos sin sonar a 33 con el B3 y 6 con el sonido anterior, sin contar los que
+  piden silencio. De la biblioteca 2 queda solo 2/15. Los demás son de la biblioteca 1 (disparos) cortados en el mismo cuadro.
+- Esos 32 de la biblioteca 1 (antes 24): con una pista que toca percusión por el canal 1, el disparo usa el canal libre de otra
+  biblioteca, y si esta pide algo en el mismo cuadro se lo quita (`sfx_ch`). Pasa un poco más porque ahora hay más efectos.
+- Ninguno de los nuevos usa el canal PCM 1, el de la percusión de la música: son de las bibliotecas 2 y 3.
+- La partida termina igual: los créditos empiezan en el cuadro 264 981 de la consola (264 586 con el sonido anterior sin los
+  efectos): 395 cuadros perdidos más en 73 minutos, un 0,15 %. De ellos, unos 240 son de tocar los efectos nuevos.
+
+## El sonido por defecto es el B3 (2027-01-01)
+
+`make snd`, `make data` y `make full` sin variables arman el B3 con la elección aprobada: lo mismo que `MM_SND_ESTILO=b
+MM_SND_VARIANTE=eleccion`. El de antes, la conversión literal con `instrumentos.txt`: `make snd MM_SND_ESTILO=anterior` (también valen
+`hoy` y `0`). `MM_SND_ESTILO=b` sin variante sigue siendo el estilo B de base. Donde este documento dice "el sonido por defecto"
+antes de esta fecha, es el anterior.
+
+Regresión con el B3: intro 1 distinto (2142, la línea 9-10 del fundido, un cuadro); Ceres y Zebes 40 (37 con el sonido anterior), en los
+mismos momentos: el aviso de la huida (5101-5305, el color un cuadro antes o después) y el borde derecho del círculo de la explosión
+(9998-10073), que sale algo dentado según los ciclos que quita el Z80 (docs/54). Es cadencia; la referencia no se rehizo,
+para no dar por bueno ese borde.
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando
@@ -2587,11 +2658,11 @@ estaban. El cuadro siguiente a cada uno, igual.
 
 ### Dónde vamos (2027-01-01)
 
-Para retomar sin el historial del chat. Todo lo aprobado está en `tools/snd/eleccion_b.txt` (+ `variantes_b.txt`, `banco.txt`); la ROM se arma con `make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion` y `make`, con la ROM del SNES de cada uno.
+Para retomar sin el historial del chat. Todo lo aprobado está en `tools/snd/eleccion_b.txt` (+ `variantes_b.txt`, `banco.txt`); la ROM se arma con `make snd` (o `make full`), con la ROM del SNES de cada uno.
 
 - **Aprobadas:** `$03/5` título, `$36/5` prólogo (`piano_velado`, `timbal_banco2`), Ceres (`$2D`, `$24`), `$06/5`, `$06/6`, `$06/7` (`coro_fm`), `$09/5`, `$09/6`, `$0C/5`.
-- **En curso:** los efectos mudos (`sndmap.py`), y la ROM con todo junto.
+- **Hecho:** los efectos mudos ("Los efectos mudos") y la ROM con todo junto.
 - **Después, pedido por el usuario:** (1) volumen por golpe PCM en el XGM2, idea de MDSDRV (https://github.com/superctr/MDSDRV, zlib; `src/mdssub.z80`, una tabla de 256 bytes por nivel): primero ver si caben los ciclos y la RAM del Z80; (2) un instrumento de prueba en el canal FM 3 especial (el XGM2 lo permite, `mksnd.py` no lo usa), comparado con `piano_velado`.
 - **Canciones que faltan (19):** se empieza por las peores en `oido.py`: `$1E/5`, `$33/5`, `$39/5`, `$30/6`, `$0F/5`.
 - **Sin decidir:** la lluvia del banco (77 KB menos); `piano_suave` para `$36` 24 y 27.
-- B3 todavía no es el sonido por defecto ni está en `main`: el usuario quiere más canciones antes.
+- B3 es el sonido por defecto desde el 2027-01-01 ("El sonido por defecto es el B3"); el usuario pidió pasar a `main` lo aprobado hasta hoy.

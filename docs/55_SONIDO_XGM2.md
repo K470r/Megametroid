@@ -2278,6 +2278,63 @@ faltan, la peor (media de las 41: 9,7): 1E/5 18,3, 33/5 16,9, 39/5 16,4, 30/6 14
 - **El volumen del XGM2** sumado al SL: el juego no usa el volumen de la música ni los fundidos del XGM2 (solo `play`,
   `stop` y los PCM), así que no nos afecta. Si algún día se usa, hay que corregir antes esa suma en el driver.
 
+## El banco de percusión (2027-01-01)
+
+Norma del usuario: PCM solo para la percusión, y de un banco común. `tools/snd/banco.txt` tiene un golpe por tipo y
+`tools/snd/banco.py` toca con él cada golpe del SNES: a su altura (rejilla de un semitono), a uno de tres a cinco niveles fijos
+(el XGM2 no tiene volumen de PCM) y a 6650 Hz salvo los charles. Las copias no dependen de la canción: las pistas de una página
+comparten las mismas. El canal toca un golpe a la vez: el nuevo corta al anterior. En una variante:
+
+    0x0C 26 timbal_banco tipo=bateria banco=timbal pcm_db=-3.8 capa=0 perc=timbal
+    banco=timbal:3      tres semitonos más aguda que la nota (otra muestra, afinada distinto)
+    fondo=1             un ruido sostenido (viento): una vuelta detrás de otra mientras no suena un golpe
+
+El inventario, por BRR idéntico: el mismo timbal está en diez pistas (09/5-6, 0C/5, 12/5, 15/5, 21/5, 30/5-6, 36/5, 48/5: 1975 golpes);
+los demás golpes son de una o dos canciones. Cada muestra, sola contra el SNES (`general` de `oido.py`): lo de hoy, la muestra
+propia y la del banco que mejor encaja:
+
+| canción, muestra | hoy | propia | banco |
+|---|---|---|---|
+| 0C/5 26, 09/5 24, 36/5 31: timbal | | 3,0; 2,6; 5,0 | timbal 3,7; 2,8; 5,8 |
+| 3C/5 30 | 9,8 | 7,0 | timbal +3: 7,0 |
+| 0F/5 28 | 11,9 | 4,1 | timbal +12: 7,3 |
+| 0F/5 26 (redoblante) | 29,4 | 4,0 | caja 4,5 |
+| 18/5 24 | 17,6 | 3,4 | bombo 4,7 (nuestro bombo_b 7,6) |
+| 27/5 y 45/5 25 (toms) | 13,3 | 5,5 | tom 6,7 |
+| 2D/7-8 8 | 7,9 | 5,4 | timbal -5: 7,6 |
+| 24/5 24, 36/5 34, 0F/5 31 (charles) | 7,3; 7,5; 23,1 | 4,4; 4,8; 14,4 | hihat 6,8; 6,0; 8,7 |
+| 12/5 30 (9 ms) | 34,4 | 7,4 | tic 9,7 |
+| no encajan: 0F/5 27, 2A/5 25, 30/6 27, los platos de 39/5 | 13,7; 10,1; 25,0; 10 y 17 | 4,6; 4,1; -; 6,4 | 12 o más: FM o muestra propia |
+
+Ocupa, con todas las canciones que tienen variante: timbal 228 KB (48 copias), tom 36, bombo 14, hihat 8, caja 4, tic 1: **290 KB**;
+cada página lleva solo lo de sus canciones. Más viento 33 y ráfaga 149 si se usan en la lluvia. La rejilla de dos
+semitonos baja el timbal a 149 KB pero lo desafina (croma 0,96 → 0,61). Solo están elegidos el timbal y el viento en 09 y 0C; las
+variantes de las canciones que faltan están escritas en `variantes_b.txt` sin elegir (las de 1B/5 26 y 3C/5 33, sin medir). Los platos siguen siendo los de cada canción: el del título
+(`plato_b`, nuestro) está aprobado.
+
+## El banco FM (2027-01-01)
+
+`resint=M+M+..[,M+M+..][:CENTS]` arma un instrumento grabado con senos: cada canal FM (algoritmo 7) toca hasta cuatro armónicas de la
+muestra, con su nivel medio; cuadro a cuadro, el TL de cada una sigue la intensidad de esa armónica en la grabación y la altura del canal
+sigue la de la primera. Un coro o un conjunto ondula como el grabado, no como un seno quieto. Cuesta solo notas. `brillo=dB` sube lo agudo;
+`calla=TL` corta donde el DAC de 9 bits ya no baja.
+
+`senos.py sm.smc 0xCONJ/PISTA MUESTRA PARTIDA...` busca: parte de una variante (también `parche=`) o de `puras` (las armónicas más fuertes) y
+cambia una cosa por vez mientras baje la nota de `oido.py`. Cuatro operadores por canal: más armónicas no siempre es mejor (06 25 con 16 en
+cuatro canales, 6,4; con ocho en dos, 4,2), porque cada canal más suave queda más cerca del piso del DAC.
+
+| familia | de dónde partir | oído solo (PCM / antes en FM / ahora) |
+|---|---|---|
+| coro de iglesia (06 25, 09 28/29) | `coro_fm`: `f0=421.0526 resint=2+4+3+1,6+10+12+5`; con un canal, `2+4+3+1` | 2,1 / 8,5 / 4,2 |
+| voces graves, pad (09 30) | `pad_fm`: `resint=2+15+3+13`, un canal por nota | 5,0 / 6,5 / 5,5 |
+| cuerdas, conjunto (09 27, 0C 25) | `conjunto_vivo` (`vivo=`) | ya en FM |
+| trompas, metales (0C 24) | `cornos` (`vivo=`) | ya en FM |
+| órgano (06 24) | `organo7` | ya en FM, aprobado |
+| piano (36 24/25/27) | `piano`, `piano2` | ya en FM, aprobados |
+
+Para otra canción se copia la línea con su conjunto y muestra, se ajusta `f0=` y se corre `senos.py` desde ahí. El coro corto de 09/5 es lo
+más flojo (solo, 5,1 en PCM y 8,2 en FM; en la canción la diferencia es 0,3).
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando

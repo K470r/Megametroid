@@ -260,10 +260,10 @@
 0x0C 25 conjunto_vivo tipo=fm f0=788.6 parche=5,0,0:3:55:0:31:0:0:0:15,0:2:12:0:31:0:0:0:15,0:1:0:0:31:0:0:0:15,0:3:28:0:31:0:0:0:15 vivo=2   # las cuerdas graves (la muestra de 09 27)
 0x0C 26 timbal_snes tipo=bateria pcm=snes pcm_mezcla=1 pcm_paso=3 pcm_banco=1 pcm_centro=16 pcm_medio=12 capa=0 perc=timbal pcm_db=-3.6 pcm_min=-40   # el timbal, la muestra del SNES (la del prólogo)
 # los niveles: cada muestra sola, 4 dB debajo de la del SNES (como las demás canciones)
-0x09 24 eleccion nivel6=+6
+0x09 24 eleccion nivel6=+0
 0x09 25 eleccion nivel5=+4
 0x09 27 eleccion nivel5=+1.5
-0x09 30 eleccion nivel6=-1
+0x09 30 eleccion nivel6=-3
 0x0C 24 eleccion nivel5=-3.6
 0x0C 25 eleccion nivel5=+2.5
 0x0C 26 eleccion nivel5=-5.2
@@ -297,6 +297,6 @@
 0x48 26 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
 # ruidos: alternativas con el banco (la lluvia aprobada, 06 26/27 lluvia_snes, no cambia)
 0x09 31 viento_banco tipo=bateria banco=viento fondo=1 pcm_db=-20 capa=0 perc=ambiente
-0x06 26 lluvia_banco tipo=bateria banco=viento fondo=1 pcm_db=-11 capa=0 perc=ambiente
-0x06 27 lluvia_banco tipo=bateria banco=rafaga pcm_db=0 capa=0 perc=ambiente
+0x06 26 lluvia_banco tipo=bateria banco=viento fondo=1 pcm_db=-15 capa=0 perc=ambiente
+0x06 27 lluvia_banco tipo=bateria banco=rafaga pcm_db=-4 capa=0 perc=ambiente
 0x2D 24 ambiente_banco tipo=bateria banco=sala fondo=1 doblar=0 pcm_db=-7 capa=0 perc=ambiente

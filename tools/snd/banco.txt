@@ -22,5 +22,5 @@ hihat snes 0x24 24 hz=13300 afina=0 rejilla=2 paso=4 niveles=4 largo=0.25 fin=-2
 tic snes 0x12 30 hz=13300 afina=0 rejilla=2 paso=4 niveles=4 largo=0.1 fin=-25         # un charles cortísimo (9 ms)
 plato propio plato_b altura=0x1EE hz=13300 rejilla=2 paso=6 niveles=3 largo=2.2 fin=-25   # nuestro (el del título es una copia entera)
 viento snes 0x09 31 hz=6650 afina=16 rejilla=1 paso=4 niveles=8 vuelta=1.2                # un ruido oscuro con su lazo: viento de fondo
-rafaga snes 0x06 27 hz=6650 rejilla=1 paso=6 niveles=3 largo=1.6 fin=-22                # una ráfaga que baja
+rafaga snes 0x06 27 hz=6650 rejilla=1 paso=4 niveles=5 largo=1.6 fin=-22                # una ráfaga que baja
 sala snes 0x2D 24 hz=6650 rejilla=1 paso=4 niveles=5 vuelta=1.5                         # el ambiente de Ceres, un trozo que se repite

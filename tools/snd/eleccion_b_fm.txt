@@ -3,4 +3,3 @@
 # Ninguna está elegida: el usuario aprobó de oído las de eleccion_b.txt. Mismo formato.
 0x06 26 lluvia_banco   # la lluvia de Crateria a 6650 Hz, con menos copias (aprobada: lluvia_snes)
 0x06 27 lluvia_banco
-0x36 31 timbal_banco   # el timbal del prólogo, el del banco (aprobado: timbal_snes, con la cola de cada golpe)

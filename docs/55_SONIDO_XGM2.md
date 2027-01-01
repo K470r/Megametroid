@@ -2582,3 +2582,5 @@ estaban. El cuadro siguiente a cada uno, igual.
 **Brinstar azul dormido, el coro en FM, aprobado (2027-01-01).** El usuario: "lo importante es que las demás de esta pasada están aprobadas con fm". La elección de `0x06 25` pasa de `coro_snes` (PCM, página propia) a `coro_fm`; con esto `$06/7`, `$09/5`, `$09/6` y `$0C/5` quedan aprobadas con todo lo tonal en FM. Falta el prólogo (`$36/5`): el piano grave 25 y el timbal del banco, en repaso. La lluvia sigue con `lluvia_snes`: la del banco no es FM y no se decidió.
 
 **El prólogo con el piano nuevo (2027-01-01).** El usuario, de `cancion/2_nueva` (`piano_velado` + `timbal_snes`): "2_nueva.mp3 quedó mucho mejor". Queda esa elección. `timbal_banco2` sigue de alternativa (190 KB menos): falta que diga si la prefiere.
+
+**El timbal del prólogo, aprobado (2027-01-01).** El usuario: "usar timbal común". `0x36 31` pasa de `timbal_snes` a `timbal_banco2`; `$36/5` queda aprobada con `piano_velado` y el banco (57 KB de PCM en vez de 247).

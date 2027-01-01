@@ -14,4 +14,4 @@ pista 30
 0C 5 56     # el timbal del banco (48/5 es la misma partitura: las mismas copias)
 2D 6 61     # la sala de Ceres (aprobada)
 2D 7 33     # la nave (aprobada; la 8 usa una de las mismas)
-36 5 260    # el timbal del prólogo, con la cola de cada golpe (aprobada)
+36 5 60     # el timbal del banco, afinado (timbal2)

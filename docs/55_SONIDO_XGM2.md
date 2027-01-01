@@ -2330,10 +2330,62 @@ cuatro canales, 6,4; con ocho en dos, 4,2), porque cada canal más suave queda m
 | cuerdas, conjunto (09 27, 0C 25) | `conjunto_vivo` (`vivo=`) | ya en FM |
 | trompas, metales (0C 24) | `cornos` (`vivo=`) | ya en FM |
 | órgano (06 24) | `organo7` | ya en FM, aprobado |
-| piano (36 24/25/27) | `piano`, `piano2` | ya en FM, aprobados |
+| piano (36 24/25/27) | `piano`; grave y sostenido, `piano_velado` (`vivo=`) | ya en FM; `piano_velado`, pendiente de aprobar |
 
 Para otra canción se copia la línea con su conjunto y muestra, se ajusta `f0=` y se corre `senos.py` desde ahí. El coro corto de 09/5 es lo
 más flojo (solo, 5,1 en PCM y 8,2 en FM; en la canción la diferencia es 0,3).
+
+## El piano atmosférico del prólogo (2027-01-01)
+
+**PENDIENTE de la aprobación del usuario.** En el prólogo (`36/5`), a 5,47 y 14,40 s (y en la vuelta, 54,6 y 63,6 s), entran a la vez el
+timbal (31) y el piano grave sostenido (25). El usuario los oyó juntos como "un bajo de cuerdas algo fuera de lugar", aunque el timbal solo
+suena a timbal. Después oyó los dos pianos solos:
+
+> "6_solo_piano_genesis.mp3 de genesis no suena a piano, suena bajo de cuerdas, debería ser un piano atmosférico sin sonido de ataque a la
+> cuerda, aunque en Snes suena un poco a ataque de tecla se oye como un piano atmosférico y algo mas bajo de volumen (puede que en niveles
+> estén igual, pero el ataque de cuerda que tenemos hace que suene muy penetrante, por eso a lo mejor lo siento mas duro) que lo que tenemos
+> en genesis"
+
+**Lo que pasaba.** Comparten 156 y 233 Hz y se funden. El piano del SNES crece después del golpe (su muestra sube en 0,2-0,4 s); `piano2`
+entraba de golpe con su máximo, 8 dB más en 600-5000 Hz, y el timbal quedaba tapado. La parcial de 77 Hz, la más fuerte del SNES, le faltaba
+entre 0,1 y 0,5 s (57 dB contra 68), y las de 467 y 623 Hz le sobraban: armónicas planas, como una cuerda frotada.
+
+**Lo nuevo**, `piano_velado` (`variantes_b.txt`): algoritmo 5, tres portadores en las armónicas 1, 2 y 3 (en las notas de 38,7 Hz y en la de
+77,4) que siguen cuadro a cuadro la intensidad de la misma armónica en la muestra del SNES (`vivo=`), y un modulador suave de MUL 8 que da lo
+de 270 y 470 Hz. Sin DT (nada que bata) y con 116 Hz al nivel del SNES, para que no vuelva el "pownn". Un canal por nota: con dos no entra
+(son tres voces, y el ostinato y el coro ocupan los otros dos de los cinco canales FM: el sexto es el PCM). Los parches salen de una búsqueda
+que mide los dos golpes contra el SNES: la envolvente en nueve ventanas y diez bandas en cinco tramos.
+
+El piano solo, golpe de 5,47 s (genrender, la escala de la canción aprobada):
+
+| | SNES | `piano2` (antes) | `piano_velado` | `piano_senos` | `piano_hondo` |
+|---|---|---|---|---|---|
+| 0-50 ms (dB) | 67,2 | 72,1 | 66,9 | 67,1 | 67,0 |
+| 100-150 / 150-300 ms | 70,2 / 71,0 | 69,6 / 68,1 | 69,9 / 70,6 | 70,5 / 71,1 | 69,3 / 69,6 |
+| 0,5-1 / 1-2 / 2-3 s | 65,8 / 62,8 / 61,2 | 66,1 / 63,6 / 60,7 | 64,5 / 61,5 / 61,5 | 65,3 / 62,1 / 61,9 | 66,0 / 62,7 / 61,7 |
+| 600-1500 Hz en los primeros 0,12 s | 52,1 | 60,0 | 52,4 | 49,1 | 38,1 |
+| 1500-5000 Hz en los primeros 0,12 s | 31,5 | 39,5 | 37,8 | 38,1 | 34,0 |
+| 58-97 Hz (la de 77), 0,1-0,5 s | 68,3 | 56,9 | 68,3 | 69,1 | 66,1 |
+| timbal (`timbal_snes`) menos piano, 0-0,15 s, a 5,47 / 14,40 s | +2,4 / 0,0 | -3,1 / -3,2 | -1,0 / -0,8 | -1,3 / -1,1 | -0,9 / -0,8 |
+| lo mismo, 0,15-0,5 s | -6,9 / -10,1 | -7,1 / -7,2 | -9,3 / -9,3 | -9,9 / -10,0 | -9,2 / -9,2 |
+| `oido.py` solo (menos es mejor) | 0 | 10,1 | 7,2 | 9,6 | 10,8 |
+
+En `piano_velado` lo que pasa de 600 Hz entra en unos 80 ms (38, 46, 51, 54 dB cada 20 ms; el SNES y `piano2` lo dan entero en los primeros 20):
+todavía menos tecla que el SNES, que es lo que pidió. `piano_senos` (cuatro senos puros) es más limpio; `piano_hondo` (cuatro senos quietos
+con ataque lento) no tiene casi nada sobre 600 Hz. La canción entera: oído 7,0 a 6,7, croma 0,810 a 0,820, envolvente 0,766 a 0,772; el VGM
+crece 5 KB (sin comprimir). Lo que no llega: el timbal de los dos golpes sigue 3 dB más suave que el del SNES, que suma dos voces (no se
+tocó: es el aprobado); lo de 1500-5000 Hz sobra 6 dB (se supone que es el ruido del DAC de 9 bits); hay menos 310, 623 y 858 Hz que en el SNES (un canal no da más).
+
+**Los otros pianos.** La 24 (el ostinato) y la 27 (los acordes) tienen el mismo ataque brillante, las dos aprobadas: la 24, +2,2 dB en los
+primeros 30 ms y +5,5 dB en 180-350 Hz; la 27, +8,4 dB en los primeros 30 ms y +6 dB en 600-1500 Hz. Con `piano_suave` quedan en +0,2 y +1,1 dB.
+No están elegidas. En `oido.py` la 27 mejora un poco (10,0 a 9,7) y la 24 no (7,1 a 7,4).
+
+**El timbal del banco.** `timbal_banco` daba los redobles de 7 a 29 cents graves (la rejilla de un semitono corrida 40 cents; los del prólogo
+caen en 59-69) y algunos niveles fuertes. `timbal_banco2` usa otra línea del banco, `timbal2`: la misma muestra, con `afina=64/47` (dos alturas
+por semitono: cada golpe va a la más cercana) y `db=-6/-7.5/-12` (los niveles uno por uno). Quedan a 5 cents como mucho, y los redobles en
+-0,2 dB de mediana (error medio 1,7; antes +0,8 y 2,1); los golpes de 5,47 y 14,40 s, al nivel de antes. La canción: croma 0,775 a 0,813, envolvente
+0,727 a 0,776. Ocupa 57 KB contra 54,75: **2,25 KB más** (el aprobado, 247). `timbal` no cambia: 09/5, 09/6 y 0C/5 dan los mismos
+bytes. Si una página llevara el prólogo y otra canción con `timbal`, no compartirían copias. No está elegido: sigue `timbal_snes`.
 
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 

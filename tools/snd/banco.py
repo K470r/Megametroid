@@ -26,11 +26,37 @@ def tipos():
             if len(p) >= 3:
                 f = (p[1], int(p[2], 0), int(p[3], 0)) if p[1] == "snes" else (p[1], p[2])
                 kv = dict(x.split("=", 1) for x in p[len(f) + 1:])
-                _tipos[p[0]] = dict(fuente=f, hz=int(kv.get("hz", 6650)), afina=float(kv.get("afina", 0)),
+                _tipos[p[0]] = dict(fuente=f, hz=int(kv.get("hz", 6650)), afina=[float(c) for c in kv.get("afina", "0").split("/")],
                                     rejilla=float(kv.get("rejilla", 1)), paso=float(kv.get("paso", 6)),
+                                    db=[float(c) for c in kv["db"].split("/")] if "db" in kv else None,
                                     niveles=int(kv.get("niveles", 4)), largo=float(kv.get("largo", 1)),
                                     vuelta=float(kv.get("vuelta", 1)), fin=float(kv.get("fin", -30)), altura=int(kv.get("altura", "0x1000"), 0))
     return _tipos
+
+
+def semitonos(t, k):
+    """los semitonos contra $1000 de la altura `k` de la rejilla (con afina=A/B cada paso tiene dos: k = 2 * paso + 0 o 1)"""
+    n = len(t["afina"])
+    return k // n * t["rejilla"] + t["afina"][k % n] / 100
+
+
+def altura(t, st):
+    """la altura `k` de la rejilla más cerca de `st` semitonos"""
+    n = len(t["afina"])
+    ks = [int(round((st - c / 100) / t["rejilla"])) * n + i for i, c in enumerate(t["afina"])]
+    return min(ks, key=lambda k: abs(semitonos(t, k) - st))
+
+
+def baja(t, nivel):
+    """cuántos dB debajo del tope está el nivel"""
+    return -t["db"][nivel] if t["db"] else nivel * t["paso"]
+
+
+def nivel(t, db):
+    """el nivel más cerca de `db`"""
+    if t["db"]:
+        return min(range(len(t["db"])), key=lambda i: abs(t["db"][i] - db))
+    return min(t["niveles"] - 1, max(0, int(round(-db / t["paso"]))))
 
 
 def _ram(song):
@@ -68,15 +94,15 @@ def copia(tipo, semi, nivel):
         import mksnd
         t = tipos()[tipo]
         x, r, _ = fuente(tipo)
-        y = mksnd._resample(x, r * 2 ** ((semi * t["rejilla"] + t["afina"] / 100) / 12) / t["hz"])
+        y = mksnd._resample(x, r * 2 ** (semitonos(t, semi) / 12) / t["hz"])
         y = y[:int(t["largo"] * t["hz"])]
         m = max(1, t["hz"] // 100)
         e = np.array([np.abs(y[i:i + m]).max() for i in range(0, len(y), m)])
-        oye = np.nonzero(e > e.max() * 10 ** ((t["fin"] + nivel * t["paso"] / 2) / 20))[0]   # (la suave termina antes)
+        oye = np.nonzero(e > e.max() * 10 ** ((t["fin"] + baja(t, nivel) / 2) / 20))[0]   # (la suave termina antes)
         y = y[:(int(oye[-1]) + 1) * m]
         n = min(len(y), max(1, int(0.03 * t["hz"])))
         y[len(y) - n:] *= np.linspace(1, 0, n)
-        y = y * 124.0 / np.abs(y).max() * 10 ** (-nivel * t["paso"] / 20)
+        y = y * 124.0 / np.abs(y).max() * 10 ** (-baja(t, nivel) / 20)
         _copias[k] = (mksnd._a8(mksnd._centra(y, 12.0, t["hz"])), t["hz"])
     return _copias[k]
 
@@ -89,14 +115,14 @@ def vuelta(tipo, semi, nivel):
         import mksnd
         t = tipos()[tipo]
         x, r, lazo = fuente(tipo)
-        q = r * 2 ** ((semi * t["rejilla"] + t["afina"] / 100) / 12) / t["hz"]
+        q = r * 2 ** (semitonos(t, semi) / 12) / t["hz"]
         if lazo is not None:                           # (un lazo del SNES que dura cerca de `vuelta`: entero, a cuadros justos)
             lz = x[lazo:]
             N = max(6, int(round(len(lz) / q / t["hz"] * 60)))
             if N <= t["vuelta"] * 60:
                 L = N * t["hz"] // 60
                 z = mksnd._resample(np.tile(lz, 3), len(lz) / L)[L:L + L + t["hz"] // 30]
-                z = (z - z.mean()) * 100.0 / np.abs(z).max() * 10 ** (-nivel * t["paso"] / 20)
+                z = (z - z.mean()) * 100.0 / np.abs(z).max() * 10 ** (-baja(t, nivel) / 20)
                 _copias[k] = (mksnd._a8(z), t["hz"], N)
                 return _copias[k]
         y = mksnd._resample(x, q)
@@ -109,7 +135,7 @@ def vuelta(tipo, semi, nivel):
         u = np.sqrt(np.linspace(0, 1, m))
         z[L - m:] = z[L - m:] * u[::-1] + y[d:d + m] * u
         z = np.concatenate([z, z[:t["hz"] // 30]])
-        z = z * 100.0 / np.abs(z).max() * 10 ** (-nivel * t["paso"] / 20)
+        z = z * 100.0 / np.abs(z).max() * 10 ** (-baja(t, nivel) / 20)
         _copias[k] = (mksnd._a8(z), t["hz"], N)
     return _copias[k]
 
@@ -133,8 +159,8 @@ def plan(V, instrs, n, hit, oir=None):
             if h <= top * 10 ** (getattr(ins, "pcm_min", -30) / 20) or int(V["pitch"][f, vo]) == 0:
                 continue
             db = ins.pcm_db + 20 * np.log10(h / top)
-            st = 12 * np.log2(V["pitch"][f, vo] / 4096.0) + float(mas or 0) - t["afina"] / 100
-            G.append((f, db, tipo, int(round(st / t["rejilla"])), min(t["niveles"] - 1, max(0, int(round(-db / t["paso"])))), sk))
+            st = 12 * np.log2(V["pitch"][f, vo] / 4096.0) + float(mas or 0)
+            G.append((f, db, tipo, altura(t, st), nivel(t, db), sk))
     plan_, bank, cola = {}, {}, None
     ocupa = np.zeros(n + 600, bool)
     for f in sorted({g[0] for g in G}):
@@ -172,8 +198,8 @@ def plan(V, instrs, n, hit, oir=None):
                 sig, ant = f + 1, None
                 continue
             vo = vs[int(lv[f].argmax())]
-            semi = int(round((12 * np.log2(max(1, V["pitch"][f, vo]) / 4096.0) + float(mas or 0) - t["afina"] / 100) / t["rejilla"]))
-            nv = min(t["niveles"] - 1, max(0, int(round(-db / t["paso"]))))
+            semi = altura(t, 12 * np.log2(max(1, V["pitch"][f, vo]) / 4096.0) + float(mas or 0))
+            nv = nivel(t, db)
             if f < sig and ant == (semi, nv) or f < sig - 1 and ant and ant[0] == semi and f - desde < 20:
                 continue                              # (sigue; un nivel nuevo, no antes de 20 cuadros)
             y, hz, N = vuelta(tipo, semi, nv)

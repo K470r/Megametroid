@@ -7,6 +7,8 @@
 #   hz=N       a cuántas muestras por segundo van las copias (6650 o 13300)
 #   afina=C    la rejilla de alturas: un semitono cada uno, corrida C cents desde $1000
 #   rejilla=S  cada cuántos semitonos (1)            paso=dB   cada cuánto un nivel (6)
+#   afina=C/D  dos alturas por paso de la rejilla (C y D cents): cada golpe va a la más cercana
+#   db=-A/-B/.. los niveles, uno por uno (en vez de paso= y niveles=)
 #   niveles=N  cuántos niveles (4)                   largo=S   lo que dura una copia, como mucho (segundos)
 #   fin=dB     la copia termina cuando queda a dB debajo de su pico (-30)
 #
@@ -15,6 +17,7 @@
 # En variantes_b.txt: CONJ MUESTRA nombre tipo=bateria banco=TIPO[:SEMITONOS] [pcm_db=dB] capa=0 perc=...
 #   SEMITONOS: cuánto más aguda que la nota suena la del banco (una muestra de otro golpe, afinada distinto)
 timbal snes 0x36 31 hz=6650 afina=40 rejilla=1 paso=6 niveles=3 largo=1.0 fin=-22
+timbal2 snes 0x36 31 hz=6650 afina=64/47 rejilla=1 db=-6/-7.5/-12 largo=1.0 fin=-22    # el mismo, afinado y nivelado para el prólogo (los demás no cambian)
 tom snes 0x27 25 hz=6650 afina=0 rejilla=1 paso=4 niveles=5 largo=0.6 fin=-22          # el tom agudo de los jefes
 bombo snes 0x18 24 hz=6650 afina=0 rejilla=1 paso=4 niveles=5 largo=0.6 fin=-22        # el golpe grave de Norfair
 caja snes 0x0F 26 hz=6650 afina=0 rejilla=1 paso=4 niveles=5 largo=0.5 fin=-22         # el redoblante de Brinstar

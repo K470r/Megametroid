@@ -134,6 +134,7 @@
 0x36 11 media parche=6,4,1:5:53:1:15:1:9:1:13,3:2:27:2:14:2:4:17:11,1:1:5:1:16:11:4:1:12,4:3:18:0:14:8:6:2:10 lfo=5:1 am=0,1,0,1 vol=+8.0 nivel5=-0.5   # nota 19 (B 4); b_pad; prologo
 0x36 11 sega parche=6,1,0:2:48:1:14:6:1:4:15,3:3:8:1:20:9:2:1:10,1:1:11:0:17:4:3:13:11,6:1:3:0:19:2:0:0:11 lfo=3:2 am=0,1,0,1 vol=+2.0 nivel5=-2.5   # nota 7 (B 4); b_pad; prologo
 0x36 24 piano parche=4,3,0:1:18:2:31:10:3:5:8,3:7:21:2:31:18:15:0:15,0:1:0:2:27:9:2:19:10,0:2:10:2:23:10:14:5:14 lfo=0:0 am=0,0,0,0 vol=-2.9 f0=284.207   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 36 (B 10); b_piano; prologo; croma 0.81 (B 0.81)
+0x36 24 piano_suave parche=5,6,0:8:41:0:12:0:0:0:8,0:1:12:0:27:0:0:0:8,0:2:11:0:27:0:0:0:8,0:4:18:0:19:0:0:0:8 lfo=0:0 am=0,0,0,0 vivo=2 f0=285.714 vol=+2.5   # (2027-01-01) alternativa NO elegida (la aprobada es piano): el ostinato con el piano atmosférico de la 25, sin el ataque brillante (docs/55)
 0x36 24 b_env parche=4,2,0:1:23:1:31:10:5:5:15,0:3:21:1:31:14:7:6:15,0:1:0:1:30:9:8:6:11,0:2:10:1:30:0:9:3:11 lfo=0:0 am=0,0,0,0 vol=-3.5   # nota 48 (B 4); b_pizz; prologo; croma 0.81 (B 0.80)
 0x36 24 eleccion nivel5=+0.5
 0x36 24 fiel parche=4,2,0:5:36:3:22:5:9:13:13,1:3:33:2:22:11:14:7:15,5:2:1:1:17:2:5:14:13,6:1:17:2:27:12:15:12:10 lfo=1:1 am=0,0,0,0 vol=-3.5 nivel5=+1.0   # nota 59 (B 6); b_pizz; prologo
@@ -142,6 +143,9 @@
 0x36 24 sega parche=4,2,1:1:34:1:31:9:4:11:15,1:3:54:1:31:15:7:15:15,0:2:6:1:31:8:7:11:10,0:0:17:0:28:9:10:6:10 lfo=1:1 am=0,0,0,0 vol=+0.0 nivel5=+2.5   # nota 48 (B 6); b_pizz; prologo
 0x36 25 piano parche=4,3,0:1:12:2:31:10:3:5:8,3:7:34:2:31:18:15:0:15,0:1:0:2:28:9:1:2:15,0:2:10:2:21:25:1:9:12 lfo=0:0 am=0,0,0,0 vol=-1.4   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 57 (B 16); b_piano; prologo; croma 0.91 (B 0.84)
 0x36 25 piano2 parche=4,3,0:2:19:2:31:10:3:5:8,0:4:18:2:31:18:15:0:15,0:4:9:2:26:17:2:0:15,0:1:15:2:22:14:2:0:15 lfo=0:0 am=0,0,0,0 vol=+6.0   # prólogo, segundo repaso (2026-12-31): el piano sostenido de los golpes grandes sin el "pownn": "piano" daba las armónicas impares de 38,7 Hz (116 y 194 Hz) 12-18 dB sobre el SNES al golpe (sonaba a cuerda de bajo, con DT3 que batía); bandas ajustadas contra el SNES (error 10 -> 6 dB), sin DT; nota 62, espectro 4,8
+0x36 25 piano_velado parche=5,4,0:8:43:0:16:0:0:0:8,0:1:19:0:25:0:0:0:8,0:2:15:0:21:0:0:0:8,0:3:27:0:21:0:0:0:8 lfo=0:0 am=0,0,0,0 vivo=2 vol=+3.3   # (2027-01-01) el piano atmosférico (docs/55): tres senos (77 Hz manda) que siguen la intensidad de su armónica en el SNES cuadro a cuadro (vivo=: la entrada que crece, la cola) y un modulador suave que da el velo de 270-470 Hz; lo agudo entra en 80 ms, sin golpe de cuerda. oído 7,2 (piano2 10,1)
+0x36 25 piano_senos parche=7,0,0:1:25:0:31:0:0:0:8,0:2:16:0:31:0:0:0:8,0:3:29:0:31:0:0:0:8,0:9:24:0:31:0:0:0:8 lfo=0:0 am=0,0,0,0 vivo=1 vol=+5.0   # (2027-01-01) alternativa: cuatro senos puros (1, 2, 3 y 9) que siguen al SNES: la más limpia y redonda. oído 9,6
+0x36 25 piano_hondo parche=7,0,0:1:16:0:20:0:0:4:8,0:2:12:0:10:0:0:6:8,0:4:22:0:16:0:2:6:8,0:6:24:0:15:0:2:6:8 lfo=0:0 am=0,0,0,0 vol=+4.0   # (2027-01-01) alternativa: cuatro senos quietos con ataque lento, casi nada sobre 600 Hz (15 dB menos que el SNES): la más oscura, sin nada de tecla. oído 10,8
 0x36 25 b_env parche=7,0,0:1:0:0:27:29:6:10:10,0:2:10:0:23:7:7:1:14,0:3:18:0:21:6:3:13:15,3:4:20:0:20:5:0:1:10 lfo=2:0 am=0,0,0,0 vol=+5.5   # (prólogo 2026-12-30: vol al nivel del SNES) nota 29 (B 12); b_catedral; prologo; croma 0.92 (B 0.90)
 0x36 25 eleccion nivel5=+3.5
 0x36 25 fiel parche=5,3,3:3:48:1:13:2:1:9:7,1:2:18:0:22:1:1:13:11,1:1:58:1:20:4:4:2:7,3:3:15:1:26:6:2:2:10 lfo=2:1 am=0,0,0,0 vol=+5.0 nivel5=+3.5   # nota 45 (B 15); b_catedral; prologo
@@ -149,6 +153,7 @@
 0x36 25 media parche=5,3,3:3:48:1:13:2:1:9:7,1:2:18:0:22:1:1:13:11,1:1:58:1:20:4:4:2:7,3:3:15:1:26:6:2:2:10 lfo=2:1 am=0,0,0,0 vol=+5.0 nivel5=+2.5   # nota 45 (B 15); b_catedral; prologo
 0x36 25 sega parche=7,0,2:2:0:1:14:3:5:2:5,0:4:13:0:14:3:3:1:3,2:1:5:1:14:3:6:4:5,3:3:4:0:27:12:1:3:3 lfo=2:1 am=0,0,0,0 vol=-2.5 nivel5=-1.0   # nota 23 (B 15); b_catedral; prologo
 0x36 27 piano parche=4,3,0:1:35:2:31:10:3:5:8,3:7:74:2:31:18:15:0:15,0:1:0:2:19:4:3:4:8,0:2:10:2:11:5:4:2:12 lfo=0:0 am=0,0,0,0 vol=+2.5   # prólogo (2026-12-30; vol al nivel del SNES con prologo.py): nota 52 (B 42); b_piano; prologo; croma 0.82 (B 0.79)
+0x36 27 piano_suave parche=7,0,0:1:8:0:17:0:0:0:8,0:2:13:0:15:0:0:0:8,0:3:19:0:17:0:0:0:8,0:4:24:0:19:0:0:0:8 lfo=0:0 am=0,0,0,0 vivo=2 vol=+2.5   # (2027-01-01) alternativa NO elegida (la aprobada es piano): los acordes con cuatro senos que entran como en el SNES, sin el golpe del principio (docs/55)
 0x36 27 b_env parche=5,5,0:1:37:0:20:2:1:1:15,2:1:4:0:21:5:5:7:13,6:1:4:0:14:11:2:5:10,0:2:14:0:8:1:8:14:9 lfo=3:0 am=0,0,0,0 vol=+2.0   # nota 47 (B 8); b_cuerdas; prologo; croma 0.82 (B 0.80)
 0x36 27 eleccion nivel5=+0.5
 0x36 27 fiel parche=4,4,1:1:39:2:15:5:5:2:14,0:2:16:2:6:5:1:7:4,7:1:4:3:17:0:7:6:7,5:5:22:3:15:0:2:0:10 lfo=0:1 am=0,0,0,0 vol=+1.5 nivel5=+1.0   # nota 63 (B 12); b_cuerdas; prologo
@@ -276,6 +281,7 @@
 0x09 24 timbal_banco tipo=bateria banco=timbal pcm_db=-6 capa=0 perc=timbal
 0x0C 26 timbal_banco tipo=bateria banco=timbal pcm_db=-3.8 capa=0 perc=timbal
 0x36 31 timbal_banco tipo=bateria banco=timbal pcm_db=-8 capa=0 perc=timbal
+0x36 31 timbal_banco2 tipo=bateria banco=timbal2 pcm_db=-8.2 capa=0 perc=timbal   # (2027-01-01) los redobles afinados (+-5 cents; timbal_banco, 7-29 graves) y a su nivel; los golpes de 5,47 y 14,40 s al de timbal_banco. PENDIENTE: no elegida
 # (las que faltan repasar: el tipo y los semitonos que mejor encajan, oido.py del golpe solo: hoy -> banco (la muestra propia))
 0x0F 26 caja_banco tipo=bateria banco=caja pcm_db=-11 capa=0 perc=caja        # 29,4 -> 4,5 (4,0)
 0x0F 28 timbal_banco tipo=bateria banco=timbal:12 pcm_db=-8 capa=0 perc=timbal   # 11,9 -> 7,3 (4,1)

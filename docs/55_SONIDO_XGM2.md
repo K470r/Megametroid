@@ -2110,6 +2110,78 @@ las 125 muestras de las 37 canciones una por una:
   0,466; 36 27: `piano` 0,549, B3 0,189); el plato del título no sale (va por el PCM). La tabla de desajustes no
   cambia; 39/5 muestra 38 (plato, 34 % de la canción) pasa a "segura".
 
+## Crateria despierta, repaso completo (2027-01-01)
+
+Lo que suena en Crateria cuando ya despertaron los piratas (después de la bola y los misiles). Tres canciones, las tres
+convertidas hasta aquí con `tipo=auto` (cuatro senos quietos), sin estilo ni variantes:
+
+| pista | dónde | largo |
+|---|---|---|
+| `$09/5` | las cuevas de Crateria (92B3, 92FD, 96BA, 93D5, 975C, 9879 y vecinas) y Brinstar azul despierto (9E9F) | 104 s |
+| `$0C/5` | la superficie (93FE, 94FD, 968F, y 91F8 con las bombas de poder) | 135 s |
+| `$09/6` | la sala de las estatuas, camino a Tourian (A66A) | 44 s |
+
+La `$06/6` (91F8, solo lluvia) ya estaba aprobada. Ninguna faltaba en `musica.txt`. Las variantes valen por conjunto:
+`$48/5` (el tema de Samus, la misma partitura que `$0C/5`) y las demás canciones no cambian.
+
+### Los instrumentos, lo que fallaba y lo que va ahora
+
+| muestra | qué es | B3 (`tipo=auto`) | ahora |
+|---|---|---|---|
+| 09 24, 0C 26 | timbal grave, un latido | cuatro senos con la mitad de la fundamental real (321 por 644 Hz a `$1000`), sin la caída | la muestra del SNES por el PCM (`golpe_snes`, `timbal_snes`) |
+| 09 28 | coro grabado (el de 06 25) | una octava arriba (f0 842 por 421): el "pito de carro" | la muestra del SNES (`coro_snes`) |
+| 09 29 | el mismo coro, un crescendo de 1,8 s | no sonaba (solo: silencio en toda la canción) | la muestra del SNES (`coro_snes`) |
+| 09 27, 0C 25 | conjunto de cuerdas grave grabado | senos quietos (contraste de las armónicas 0,00 por 0,73) | FM con `vivo=` (`conjunto_vivo`): 0,68 |
+| 09 30 | voces densas, los acordes de las estatuas | cuatro senos | la muestra del SNES (`pad_snes`) |
+| 09 31 | viento de fondo | un tono a 540 Hz, 12 dB fuerte | la muestra del SNES (`viento_snes`) |
+| 0C 24 | trompas de la fanfarria | senos quietos, todas las armónicas a la vez | FM con `vivo=` (`cornos`): entran con la fundamental y se abren |
+| 09 25 | bajo sintético de un ciclo | bien, 4 dB suave de más | el mismo FM, `nivel5=+4` |
+
+### Las claves nuevas de mksnd.py (sin ellas los datos salen idénticos)
+
+- `vivo=PASO`: cada portador FM sigue, cuadro a cuadro, la intensidad de su armónica (MUL por f0) en la muestra del SNES,
+  a la altura de la nota y con el lazo repetido. Da el ataque y el batido de una grabación en un solo canal, sin eco ni
+  desafinados. PASO: cuántos pasos de TL tiene que cambiar para escribirlo. En las cuerdas de 09/5 va mejor en la mezcla
+  que tres canales desafinados (`conjunto`), que les quitan canales al bajo: envolvente 0,91 contra 0,62 en el juego.
+- `pcm_medio=dB` (`pcm_mezcla`): una copia va a 6650 Hz si la imagen que agrega queda a más de dB por debajo (pesada como
+  el oído); las demás a 13300. Las pistas con copias a 6650 pasan solas por `xgc_medias`.
+- `pcm_recorta=1`: la nota termina cuando queda debajo de `pcm_min`. `pcm_centro=N`: la copia corrida sobre el cero.
+- `cola ... rr=N` (`arreglos.txt`): los portadores FM de esas voces se sueltan con ese RR (el eco de la voz 0 de 0C/5).
+
+### Medidas
+
+En el juego (el TAS entero, música sola, contra el SNES; croma = armonía, 1 = igual):
+
+| pista | B3 antes | ahora | otra variante |
+|---|---|---|---|
+| 09/5, 39 s | -5,3 dB, 0,905 / 0,623 | -4,5 dB, **0,983 / 0,911** | `conjunto`: 0,904 / 0,615 |
+| 0C/5, 36 s | -3,6 dB, 0,688 / 0,753 | -4,2 dB, **0,904 / 0,863** | `cornos_quietos`: 0,890 / 0,851 |
+| 09/6, 58 s | +1,3 dB, 0,422 / 0,802 | -4,5 dB, **0,889 / 0,946** | `pad_vivo`: +0,6 dB, 0,895 / 0,929 |
+
+CLAP (parecido al oído, en el PC): 09/5 0,65 → 0,89; 09/6 0,46 → 0,90 (`pad_vivo` 0,82); 0C/5 0,71 → 0,84. Con los
+efectos el croma también sube en las tres (0,85 → 0,92; 0,65 → 0,78; 0,51 → 0,61); la envolvente con efectos queda
+igual o algo peor (0,80 → 0,77; 0,69 → 0,62; 0,63 → 0,62), se supone que por los efectos, que no cambiaron y pesan más que la música.
+
+### La página propia de la Morph Ball, la vuelta (pendiente de "Brinstar dormido, tercer intento")
+
+Bien. En el TAS, de 06/7 (página propia) al ascensor (pista del motor) y a 09/5 (otra página propia): suena y los efectos
+siguen. El TAS no vuelve a 06/5 con Zebes dormido: se puso la pista 5 en la cola de música del juego mientras sonaba la
+06/7 (`poke` de retrorun). La página vuelve a la del conjunto, la 06/5 suena como la primera vez (croma 0,76 y 0,71,
+envolvente 0,89 las dos, 10,8 s) y los efectos siguen (46 pedidos; envolvente 0,82 contra el SNES con efectos).
+
+### Lo que cuesta y lo que no llega
+
+- **ROM B3: 15,5 MB** (antes 14,5): 10 páginas de sonido de 11; queda una (0,5 MB) hasta el tope de 16 MB, y unos
+  500 KB sueltos en las páginas comunes. 09/5 tiene página propia (278 KB de copias más 178 de efectos); 09/6 (269 KB) hace que
+  los demás conjuntos pidan otra. Con `0x09 30 pad_vivo` en vez de `pad_snes` la ROM baja a 15,0 MB.
+- La música nueva pide más a la consola: los cuadros perdidos en el TAS suben de 15,9 a 17,0 % (09/5), 23,6 a 24,0 %
+  (0C/5) y 11,7 a 12,7 % (09/6).
+- El PCM mezcla en mono: los timbales de las estatuas pierden su lado (±8,5 dB). Queda un siseo suave en el viento
+  solo (27-44 s de 09/6; los 8 bits) y por encima de 6 kHz en los coros. Los bajos de 09/5 son 0,99 de croma pero con menos caída
+  (envolvente 0,77). En 0C/5, con cinco voces de trompas a la vez, el arpegio suave de la voz 0 va al PSG.
+
+Entrega (no va a git): `out/entrega/crateria_despierta/`. Por aprobar.
+
 ## El mando y el Z80 (2026-12-29, rama `claude/mando-z80`)
 
 **Revertido el mismo día** (ver "Los chasquidos de la MiSTer", abajo): la bandera de DMA dejaba al Z80 esperando

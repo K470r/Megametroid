@@ -1,0 +1,6 @@
+# MegaMetroid — cuántos KB de muestras PCM puede llevar cada pista de la música (docs/48, "El sonido B3 más chico").
+# mksnd.py lo mira al final de `make snd MM_SND_ESTILO=b` y avisa si una pista se pasa. Solo números.
+#
+# pista KB            lo que puede llevar una pista que no está abajo
+# CONJUNTO PISTA KB   una pista con su propio tope, y por qué
+pista 30

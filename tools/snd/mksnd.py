@@ -2045,13 +2045,13 @@ def pcm_track(a, gain):
 
 
 # ---------------------------------------------------------------- páginas (docs/55)
-PAGES = [6, 26, 27, 28, 29, 30, 31]                   # páginas de sonido del SSF2 (md_ssf2.ld: .snd6, .snd26...; la 24 y
-                                                       # la 25 son de Zebes: los enemigos de todas las áreas)
+PAGES = [6, 26, 27, 28, 29, 30, 31]                   # páginas de sonido del SSF2 (md_ssf2.ld: .snd6, .snd26...)
 # antes que la 26: las que Zebes deja vacías (mkzebes.py corre antes y las anota): la ROM termina antes (docs/48)
 _pf = Path(__file__).resolve().parents[2] / "res" / "gen" / "md" / "pages_free.txt"
 if _pf.exists():
-    PAGES = [6] + sorted(int(x) for x in _pf.read_text().split() if 8 <= int(x) <= 24) + PAGES[1:]
+    PAGES = [6] + sorted(int(x) for x in _pf.read_text().split() if 8 <= int(x) <= 25) + PAGES[1:]
 PAGE_SIZE = 0x80000
+PAGE_MARGEN = 4096                                    # (las tablas de cada página)
 ANY_SET = 0xFF                                        # en las tablas: el efecto suena igual con cualquier conjunto
 
 
@@ -2142,6 +2142,63 @@ def pack_pages(sets, size_of):
     return res
 
 
+def empaca(items, maximo):
+    """el reparto en páginas del sonido con estilo (docs/48, "El sonido B3 más chico"): items {conjunto: {cosa: bytes}};
+    lo que comparten los conjuntos de una página va una vez. Recocido: mueve o cambia de página un conjunto y acepta lo
+    que baja los bytes repetidos (o lo que los sube poco, al principio). Devuelve el reparto con menos páginas y, de
+    esos, el que menos ocupa"""
+    sets = sorted(items)
+    cosas = sorted({k for s in sets for k in items[s]}, key=repr)
+    pos = {k: i for i, k in enumerate(cosas)}
+    tam = np.zeros(len(cosas))
+    tiene = np.zeros((len(sets), len(cosas)), dtype=np.int32)
+    for i, s in enumerate(sets):
+        for k, n in items[s].items():
+            tiene[i, pos[k]] = 1
+            tam[pos[k]] = n
+    tope = PAGE_SIZE - PAGE_MARGEN
+
+    def pag(cuenta):
+        return float(tam[cuenta > 0].sum())
+    for n in range(max(1, int(np.ceil(tam.sum() / tope))), maximo + 1):
+        mejor = None
+        for semilla in range(4):
+            r = np.random.default_rng(semilla)
+            en = r.integers(0, n, len(sets))
+            cu = np.stack([tiene[en == p].sum(0) for p in range(n)])
+            oc = [pag(c) for c in cu]
+
+            def costo(x):
+                return x + 6.0 * max(0.0, x - tope)
+            pasos = 30000
+            for it in range(pasos):
+                T = 60000.0 * (1 - it / pasos) ** 2 + 50
+                i = int(r.integers(len(sets)))
+                a, b = int(en[i]), int(r.integers(n))
+                if a == b:
+                    continue
+                j = -1
+                if r.random() < 0.5:                  # (o se cambian dos)
+                    otros = np.nonzero(en == b)[0]
+                    if len(otros):
+                        j = int(r.choice(otros))
+                ca, cb = cu[a] - tiene[i], cu[b] + tiene[i]
+                if j >= 0:
+                    ca, cb = ca + tiene[j], cb - tiene[j]
+                oa, ob = pag(ca), pag(cb)
+                dif = costo(oa) + costo(ob) - costo(oc[a]) - costo(oc[b])
+                if dif <= 0 or r.random() < np.exp(-dif / T):
+                    en[i] = b
+                    if j >= 0:
+                        en[j] = a
+                    cu[a], cu[b], oc[a], oc[b] = ca, cb, oa, ob
+                    if max(oc) <= tope and (mejor is None or sum(oc) < mejor[0]):
+                        mejor = (sum(oc), en.copy())
+        if mejor:
+            return [{s for s, e in zip(sets, mejor[1]) if e == p} for p in range(n)]
+    raise SystemExit(f"mksnd: el sonido no cabe en {maximo} páginas")
+
+
 def xgc_abre(z):
     """los datos FM de un .xgc, comprimidos por XGCPacker (third_party/SGDK/tools/xgm2tool): bloques de literales << 5 |
     largo de la copia, los literales y la distancia; 0: fin de tramo (el Z80 abre un tramo por vez); largo 1: fin de una
@@ -2208,52 +2265,169 @@ def xgc_cierra(tramos, base):
     return bytes(out)
 
 
-def xgc_medias(b):
-    """una pista .xgc con muestras a 6650 Hz en su música: el Z80 del XGM2 saca el largo de una muestra de la dirección
-    de la siguiente en la tabla y, a media velocidad, lo cuenta como si fuera a 13300 Hz: toca la primera mitad (docs/55,
-    "Crateria antes de despertar"; para los efectos lo dobla el 68000). Aquí cada muestra pasa a tener dos entradas de la
-    tabla, su dirección y la que da su largo (el doble si se toca a media velocidad), y los comandos de la pista piden la
-    entrada nueva. Los comandos van comprimidos: se abren, se cambian y se vuelven a comprimir"""
-    slen, flen = (int.from_bytes(b[i:i + 2], "little") << 8 for i in (2, 4))
-    tab = [int.from_bytes(b[8 + 2 * i:10 + 2 * i], "little") for i in range(124)]
-    fm = 0x100 + slen
-    tramos, ini = xgc_abre(b[fm:fm + flen])
-    d = bytearray(b"".join(tramos))
-    p, cmds = 0, []
-    while d[p] != 0xFF:                               # (los comandos FM: third_party/SGDK/bin/xgm2.txt)
-        c, x = d[p] >> 4, d[p] & 15
-        if c == 1 and d[p + 1]:
-            cmds.append((p, d[p + 1] - 1, bool(x & 4)))
-        p += {0: 2 if x == 15 else 1, 1: 2, 2: 31, 3: 3, 4: 1, 5: 1, 6: 1, 7: 1, 8: 3, 9: 2, 10: 2, 11: 2, 12: 2, 13: 2,
-              14: 1 + 2 * ((x & 7) + 1), 15: 2 if x in (8, 9) else 1}[c]
-    if p != len(d) - 4:
-        raise SystemExit("xgc_medias: los comandos FM no se entienden")
-    if not any(h for _, _, h in cmds):
-        raise SystemExit("xgc_medias: la pista no tiene muestras a media velocidad")
-    nuevas, tabla = {}, []
-    for q, i, h in cmds:
-        if (i, h) not in nuevas:
-            nuevas[(i, h)] = len(tabla) // 2
-            tabla += [tab[i], tab[i] + (tab[i + 1] - tab[i]) * (2 if h else 1)]
-        d[q + 1] = 2 * nuevas[(i, h)] + 1
-    if len(tabla) > 123:
-        raise SystemExit(f"xgc_medias: {len(tabla) // 2} muestras: no caben en la tabla del XGM2")
-    lazo = int.from_bytes(d[p + 1:p + 4], "little")
-    k = ini.index(lazo) if lazo != 0xFFFFFF else 0
+class Xgc:
+    """una pista .xgc con las muestras aparte (docs/48, "El sonido B3 más chico"). El XGM2 suma la dirección de la pista a
+    la tabla de muestras (16 bits, en pasos de 256 bytes: llega a cualquier lugar), así que las muestras pueden estar
+    en cualquier parte de la página y las pistas de una página comparten las iguales. De paso arregla las muestras a
+    6650 Hz: el Z80 saca el largo de una muestra de la entrada siguiente de la tabla y, a media velocidad, lo cuenta
+    como si fuera a 13300 Hz: tocaba la primera mitad (docs/55, "Crateria antes de despertar"; para los efectos lo dobla
+    el 68000). Cada muestra lleva en la tabla su dirección y la que da su largo (el doble si se toca a media velocidad),
+    y los comandos de la pista, que van comprimidos, se abren, se cambian y se vuelven a comprimir"""
 
-    def parte(a, z):
-        return [bytes(d[sum(map(len, tramos[:i])):sum(map(len, tramos[:i + 1]))]) for i in range(a, z)]
+    def __init__(self, b):
+        slen, flen = (int.from_bytes(b[i:i + 2], "little") << 8 for i in (2, 4))
+        tab = [int.from_bytes(b[8 + 2 * i:10 + 2 * i], "little") for i in range(124)]
+        fm = 0x100 + slen
+        self.cab, self.psg = b[:8], b[fm + flen:]
+        self.tramos, self.ini = xgc_abre(b[fm:fm + flen])
+        d = self.d = bytearray(b"".join(self.tramos))
+        p, cmds = 0, []
+        while d[p] != 0xFF:                           # (los comandos FM: third_party/SGDK/bin/xgm2.txt)
+            c, x = d[p] >> 4, d[p] & 15
+            if c == 1 and d[p + 1]:
+                cmds.append((p, d[p + 1] - 1, bool(x & 4)))
+            p += {0: 2 if x == 15 else 1, 1: 2, 2: 31, 3: 3, 4: 1, 5: 1, 6: 1, 7: 1, 8: 3, 9: 2, 10: 2, 11: 2, 12: 2,
+                  13: 2, 14: 1 + 2 * ((x & 7) + 1), 15: 2 if x in (8, 9) else 1}[c]
+        if p != len(d) - 4:
+            raise SystemExit("Xgc: los comandos FM no se entienden")
+        self.fin = p
+        self.muestras = []                            # lo que toca, una vez cada una
+        self.cmds = []                                # (dónde, muestra, a media velocidad)
+        for q, i, h in cmds:
+            m = b[0x100 + (tab[i] << 8):0x100 + (tab[i + 1] << 8)]
+            if m not in self.muestras:
+                self.muestras.append(m)
+            self.cmds.append((q, self.muestras.index(m), h))
+        # (lo que ocupa sin las muestras, para repartir las páginas: los comandos nuevos pueden comprimir algo distinto)
+        self.propio = 0x100 + flen + len(self.psg) + 512
 
-    z = xgc_cierra(parte(0, k), 0)
-    if lazo != 0xFFFFFF:
-        d[p + 1:p + 4] = len(z).to_bytes(3, "little")
-    z += xgc_cierra(parte(k, len(tramos)), len(z))
-    if b"".join(xgc_abre(z)[0]) != bytes(d):
-        raise SystemExit("xgc_medias: la compresión no vuelve")
-    z += bytes(-len(z) % 256)
-    tabla += [0xFFFF] * (124 - len(tabla))
-    return (b[:4] + (len(z) >> 8).to_bytes(2, "little") + b[6:8] + b"".join(v.to_bytes(2, "little") for v in tabla)
-            + b[0x100:fm] + z + b[fm + flen:])
+    def arma(self, aqui, donde):
+        """los bytes de la pista puesta en `aqui`, con cada muestra en donde[i] (direcciones de una misma cuenta, de a
+        256). Las entradas se encadenan: el fin de una muestra sirve de principio a la que sigue. None si una entrada da
+        0xFFFF (cierra la tabla): hay que correr la pista 256 bytes"""
+        usos = sorted({(donde[m], len(self.muestras[m]) * (2 if h else 1)) for _, m, h in self.cmds})
+        tabla, num = [], {}
+        while usos:                                   # (cadenas: la que empieza donde termina la anterior)
+            a, n = usos.pop(0)
+            tabla.append(a)
+            while True:
+                num[(a, n)] = len(tabla) - 1
+                a += n
+                tabla.append(a)
+                sig = next((u for u in usos if u[0] == a), None)
+                if sig is None:
+                    break
+                usos.remove(sig)
+                n = sig[1]
+        if len(tabla) > 123:
+            raise SystemExit(f"Xgc: {len(num)} muestras: no caben en la tabla del XGM2")
+        d = bytearray(self.d)
+        for q, m, h in self.cmds:
+            d[q + 1] = num[(donde[m], len(self.muestras[m]) * (2 if h else 1))] + 1
+        p = self.fin
+        lazo = int.from_bytes(d[p + 1:p + 4], "little")
+        k = self.ini.index(lazo) if lazo != 0xFFFFFF else 0
+        corte = np.concatenate([[0], np.cumsum([len(t) for t in self.tramos])])
+
+        def parte(a, z):
+            return [bytes(d[corte[i]:corte[i + 1]]) for i in range(a, z)]
+
+        z = xgc_cierra(parte(0, k), 0)
+        if lazo != 0xFFFFFF:
+            d[p + 1:p + 4] = len(z).to_bytes(3, "little")
+        z += xgc_cierra(parte(k, len(self.tramos)), len(z))
+        if b"".join(xgc_abre(z)[0]) != bytes(d):
+            raise SystemExit("Xgc: la compresión no vuelve")
+        z += bytes(-len(z) % 256)
+        tabla = [((a - aqui - 0x100) >> 8) & 0xFFFF for a in tabla]
+        if 0xFFFF in tabla:
+            return None
+        tabla += [0xFFFF] * (124 - len(tabla))
+        out = self.cab[:2] + b"\0\0" + (len(z) >> 8).to_bytes(2, "little") + self.cab[6:8] + \
+            b"".join(v.to_bytes(2, "little") for v in tabla) + z + self.psg
+        if len(out) > self.propio:
+            raise SystemExit(f"Xgc: la pista creció a {len(out)} bytes al volver a comprimirla")
+        return out
+
+
+class Deposito:
+    """las muestras de las pistas de una página, una vez cada una, seguidas y alineadas a 256; una que está entera adentro
+    de otra (la misma copia, más corta) no ocupa lugar"""
+
+    def __init__(self, pistas):
+        ms = []
+        for x in pistas:
+            ms += [m for m in x.muestras if m not in ms]
+        self.bloques, self.donde, at = [], {}, 0
+        for m in sorted(ms, key=lambda m: -len(m)):
+            for a, y in self.bloques:
+                k = y.find(m)
+                while k >= 0 and k % 256:
+                    k = y.find(m, k + 1)
+                if k >= 0:
+                    self.donde[m] = a + k
+                    break
+            else:
+                self.bloques.append((at, m))
+                self.donde[m] = at
+                at += len(m)
+        self.largo = at
+
+
+def informe(page_sets, cosas, tracks, con_muestras, cont):
+    """lo que ocupa cada conjunto y cada página, lo repetido entre páginas, lo libre y las pistas que se pasan del
+    presupuesto (tools/snd/presupuesto.txt; docs/48, "El sonido B3 más chico")"""
+    c = {st: cosas(st) for sts in page_sets for st in sts}
+    nom = {st: f"{st:02X}" if st < 0x100 else f"{st & 255:02X}/{st >> 8}" for st in c}
+    en = {}                                           # en cuántas páginas está cada cosa
+    for sts in page_sets:
+        for k in set().union(*(c[st] for st in sts)):
+            en[k] = en.get(k, 0) + 1
+    muestras = {m for x in con_muestras.values() for m in x.muestras}
+
+    def kb(ks, d):
+        return sum(d[k] for k in ks) / 1024
+
+    def partes(d):
+        mus = [k for k in d if isinstance(k, tuple)]
+        pcm = [k for k in d if not isinstance(k, tuple) and k in muestras]
+        return [kb(x, d) for x in (mus, pcm, [k for k in d if not isinstance(k, tuple) and k not in muestras])]
+    L = ["KB en cada conjunto: notas, muestras de la música, efectos | solo de él, compartido en su página, repetido en otra"]
+    for st in sorted(c, key=lambda st: (st & 255, st)):
+        d = c[st]
+        otros = set().union(*(c[x] for sts in page_sets if st in sts for x in sts if x != st), set())
+        L.append("  %-5s %4.0f %4.0f %4.0f | %4.0f %4.0f %4.0f" % (
+            nom[st], *partes(d), kb([k for k in d if k not in otros and en[k] == 1], d),
+            kb([k for k in d if k in otros], d), kb([k for k in d if en[k] > 1], d)))
+    todo, unico, usado = {}, 0, 0
+    L.append("KB en cada página: notas, muestras, efectos | libre")
+    for pg, sts in zip(PAGES, page_sets):
+        d = {}
+        for st in sts:
+            d.update(c[st])
+        todo.update(d)
+        n = sum(d.values()) + PAGE_MARGEN
+        usado += n
+        L.append("  %2d %-24s %4.0f %4.0f %4.0f | %4.0f" % (pg, " ".join(nom[st] for st in sorted(sts)), *partes(d),
+                                                           (PAGE_SIZE - n) / 1024))
+    unico = sum(todo.values())
+    ult = max(PAGES[:len(page_sets)])
+    L.append(f"{len(page_sets)} páginas, {usado / 1024:.0f} KB: {unico / 1024:.0f} distintos y "
+             f"{(usado - unico) / 1024 - 4 * len(page_sets):.0f} repetidos; la ROM llega por el sonido a la página {ult}: "
+             f"{(ult + 1) / 2:.1f} MB; quedan {len(PAGES) - len(page_sets)} páginas hasta los 16 MB")
+    # el presupuesto: KB de muestras de cada pista
+    tope, base = {}, 40
+    for ln in (HERE / "presupuesto.txt").read_text().splitlines():
+        v = ln.split("#")[0].split()
+        if v and v[0] == "pista":
+            base = float(v[1])
+        elif v:
+            tope[(int(v[0], 0), int(v[1]))] = float(v[2])
+    for k, x in sorted(con_muestras.items()):
+        n, t = sum(map(len, x.muestras)) / 1024, tope.get(k, base)
+        L.append(f"  muestras de {k[0]:02X}/{k[1]}: {len(x.muestras)}, {n:.0f} KB de {t:.0f}"
+                 + ("   AVISO: se pasa del presupuesto" if n > t else ""))
+    return L
 
 
 def pista_aparte(sts, tracks, size_of, tracks_of):
@@ -2294,6 +2468,7 @@ def main():
     tracks = {}                                        # (conjunto, pista) -> (tipo 1 XGM2 / 2 PCM, bytes)
     track_pcm = set()                                  # las pistas XGM2 con golpes en el canal PCM 1 (SndMusic.pcm:
                                                        # md_snd.c lleva ahí los efectos de la biblioteca 1 a otro canal)
+    con_muestras = {}                                  # de esas, las de las páginas: Xgc, con las muestras aparte
     for song, track, tipo, frames in read_music(HERE / "musica.txt", ESTILO):
         a, st = run_track(spc, song, track, frames, work / f"ram{song:02X}.bin")
         loop = find_loop(st) if tipo == "xgm2" else None
@@ -2350,17 +2525,16 @@ def main():
             raise SystemExit(f"xgm2tool: {r.stdout}\n{r.stderr}")
         if "cannot have more than" in r.stdout + r.stderr:   # (más de 123 muestras: el XGM2 pierde golpes, docs/55 "El prólogo")
             raise SystemExit(f"xgm2tool, {name}: demasiadas muestras PCM en la pista")
-        if vg.pcm_medias:
-            xgc.write_bytes(xgc_medias(xgc.read_bytes()))
         tracks[(song, track)] = (1, xgc.read_bytes())
         if vg.pcm_hits:
             track_pcm.add((song, track))
+            con_muestras[(song, track)] = Xgc(xgc.read_bytes())   # (las muestras, al depósito de su página)
         log(f"música {song:#04x}/{track}: {end} cuadros, lazo {loop}, {len(used)} instrumentos, XGM2 "
             f"{len(tracks[(song, track)][1])} bytes")
 
     # ---- efectos: quién los pide (tools/snd/sndmap.py) y los que agrega efectos.txt
     import sndmap
-    mp = sndmap.build(rom)
+    mp = sndmap.build(rom, justo=bool(con_muestras))   # (con estilo, sin lo que no se puede pedir: docs/48)
     glob = set(mp["global"])
     per_set = {k: set(v) for k, v in mp["per_set"].items()}
     for lib, i, song in read_list(HERE / "efectos.txt"):
@@ -2391,14 +2565,30 @@ def main():
     # 0x100 * pista + conjunto (pista_aparte; solo si el conjunto no cabe en una página)
     cont = {s: sorted(k for k in tracks if k[0] == s and k[1] >= 5) for s in sets}
 
-    def mus_size(st):
-        return sum(len(tracks[k][1]) + 256 for k in cont[st])
+    en_lo_fijo = {b for lib, i in glob for b in rend[(lib, i, 0)][:2]}   # (no se repiten en las páginas: pcm_file)
+
+    def cosas(st):                                    # {lo que lleva en la página: bytes}; lo igual va una vez
+        o = {}
+        for k in cont[st]:
+            x = con_muestras.get(k)
+            o[k] = (x.propio if x else len(tracks[k][1])) + 256
+            for m in x.muestras if x else ():
+                o[m] = len(m)
+        for lib, i in per_set.get(st, ()):
+            r = rend[(lib, i, st)]
+            if con_muestras:                          # (lo que ocupa de verdad: cada parte una vez, a 256)
+                o.update({b: len(b) + (-len(b)) % 256 for b in r[:2] if b and b not in en_lo_fijo})
+            elif r[0] or r[1]:
+                o[blob(r)] = item_size(blob(r))
+        return o
 
     def size_of(sts, _):
-        bl = {blob(rend[(lib, i, s)]) for s in sts for lib, i in per_set.get(s, ())}
-        return 4096 + sum(mus_size(s) for s in sts) + sum(item_size(b) for b in bl if len(b) > 1)
+        o = {}
+        for st in sts:
+            o.update(cosas(st))
+        return PAGE_MARGEN + sum(o.values())
     aparte = pista_aparte(sets, tracks, size_of, cont.get)
-    page_sets = pack_pages(sets, size_of)
+    page_sets = [] if con_muestras else pack_pages(sets, size_of)
     for s, t in aparte:                               # (al final: las demás páginas quedan como sin ella)
         v = 0x100 * t + s
         cont[v] = [(s, t)]
@@ -2408,8 +2598,11 @@ def main():
             rend[(lib, i, v)] = rend[(lib, i, s)]
         if size_of({v}, set()) > PAGE_SIZE:
             raise SystemExit(f"mksnd: la pista {s:#04x}/{t} no cabe en una página: {size_of({v}, set()) - PAGE_SIZE} "
-                             f"bytes de más ({size_of({v}, set()) - mus_size(v)} de efectos)")
-        page_sets.append({v})
+                             f"bytes de más")
+        if not con_muestras:
+            page_sets.append({v})
+    if con_muestras:                                  # (con estilo; sin él, el reparto de siempre)
+        page_sets = empaca({s: cosas(s) for s in cont}, len(PAGES))
     page_of = {k: pg for pg, sts in zip(PAGES, page_sets) for v in sts for k in cont[v]}
     if len(page_sets) > len(PAGES):
         raise SystemExit(f"mksnd: hacen falta {len(page_sets)} páginas de sonido; hay {len(PAGES)}")
@@ -2437,6 +2630,10 @@ def main():
                 flags = sfx_flags(lib, i, conf) | (8 if (lib, i) in zeb else 0) | (16 if r[3] else 0)
                 for s in (ss if len(variants) > 1 else [ANY_SET]):
                     rows.append((lib, i, s if s == ANY_SET else s & 0xFF, r, flags))
+            if con_muestras and len(variants) > 1:    # (con otro conjunto, el de efectos_fuera.txt: la primera grabación)
+                r = next(iter(variants.values()))[0]
+                rows.append((lib, i, ANY_SET, r, sfx_flags(lib, i, conf) | (8 if (lib, i) in zeb else 0) |
+                             (16 if r[3] else 0)))
         return rows
 
     def emit_sfx_table(name, rows, out):
@@ -2464,6 +2661,10 @@ def main():
             out += [f"    .section {section}", "    .balign 256", f"    .global {name}", f"{name}:",
                     f'    .incbin "snd/{name}.pcm"']
 
+    if con_muestras:
+        for ln in informe(page_sets, cosas, tracks, con_muestras, cont):
+            log(ln)
+
     # lo fijo: los efectos globales, las pistas del motor (1-4) y qué página tiene cada conjunto
     fixed_rows = sfx_rows(glob, lambda lib, i: [0])
     engine = sorted(k for k in tracks if k[1] < 5)
@@ -2485,6 +2686,25 @@ def main():
         rows = sfx_rows(set().union(*(per_set.get(s, set()) for s in sts)),
                         lambda lib, i: [s for s in sorted(sts) if (lib, i) in per_set.get(s, ())])
         sec = f".snd_page{pg}"
+        # el depósito de muestras de la música, y detrás las pistas que lo usan (direcciones desde el depósito)
+        ks = sorted(k for st in sts for k in cont[st] if k in con_muestras)
+        dep = Deposito([con_muestras[k] for k in ks])
+        for at, m in dep.bloques:
+            files[(pg, m)] = name = f"kSndPcm{len(files)}"
+            (snd / f"{name}.pcm").write_bytes(m)
+        at = dep.largo
+        for k in ks:
+            x = con_muestras[k]
+            b = x.arma(at, [dep.donde[m] for m in x.muestras])
+            while not b:                              # (un hueco de 256 bytes antes: Xgc.arma)
+                files[(pg, f"hueco {at}".encode())] = name = f"kSndPcm{len(files)}"
+                (snd / f"{name}.pcm").write_bytes(bytes(256))
+                at += 256
+                b = x.arma(at, [dep.donde[m] for m in x.muestras])
+            files[(pg, b)] = name = f"kSndPcm{len(files)}"
+            (snd / f"{name}.pcm").write_bytes(b)
+            tracks[k] = (1, b)
+            at += len(b) + (-len(b)) % 256
         out = [f"    .section {sec},\"a\"", "    .balign 4", f"    .global kSndPage{pg}", f"kSndPage{pg}:",
                f"    .long kSndPage{pg}Music, kSndPage{pg}Sfx"]
         emit_music_table(f"kSndPage{pg}Music", sorted(k for k in tracks if k[0] in {s & 0xFF for s in sts} and

@@ -1,0 +1,36 @@
+# MegaMetroid — efectos que no se pueden pedir con un conjunto de música cargado (docs/48, "El sonido B3 más chico").
+# sndmap.py los agrega de más (sigue todo lo que el decomp nombra) y cada conjunto lleva su propia grabación del efecto
+# (con sus instrumentos). Solo cuenta con el sonido con estilo (mksnd.py, MM_SND_ESTILO). Si alguno se pidiera igual y la
+# página tiene el efecto grabado con otro conjunto, suena ese (mksnd.py, la fila 0xFF).
+#
+# biblioteca/efecto (hex)  conjuntos (hex)   # quién lo pide y por qué no puede ser
+#
+# Los pasos del robot (WreckedShipRobot_Instr_3, solo en sus listas, $A8:C709-CB4B): el robot está en C98E, CAAE, CC6F y
+# CDF1, conjunto 30. Llegaba a las demás por punteros de Kago y KiHunter a otra lista del banco
+2/68  06 09 0C 0F 12 15 18 1B 24
+# El ojo que mira (MorphBallEye_Func_2): está en 9E9F, 9F64 y 9A90 (06, 09, 24)
+2/17  0C 0F 12 15 18 1B 30
+# Mother Brain (DD58): la fase 1 con el 1E; el 21 se carga cuando cae (MotherBrainBody_FakeDeath_Descent_2); el 48 cuando
+# muere el bebé (ShitroidInCutscene_PlaySamusTheme); el 24 cuando muere ella (MotherBrain_Phase3_Death_13)
+1/40  1E 24 45 48     # el rayo arco iris: solo la fase 2
+2/7F  1E 24 45 48     # lo prepara
+2/6F  1E 24 45        # los gritos de las fases 2 y 3
+2/7E  1E 24 45
+2/63  1E 24           # el rayo de la muerte
+2/6E  24
+3/19  1E 24 45 48     # el bebé se lanza por última vez (ShitroidInCutscene_FinalCharge)
+3/2E  21 24 48        # el vidrio se rompe en la fase 1
+# El bebé grande en su sala (DCB1, Shitroid_*): conjuntos 45 y 1E. En la pelea (ShitroidInCutscene_*), el 21
+2/7D  21 24 48
+2/78  21 24 48
+2/52  24 48
+2/72  24
+# Crocomire (A98D) con el 15: la sala con el jefe muerto (Crocomire_Init: se queda quieto, sin sonidos); vivo, el 27
+2/77  15
+2/74  15
+2/2D  15
+2/30  15
+2/75  15
+2/54  15
+2/76  15
+3/22  15

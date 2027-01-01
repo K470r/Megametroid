@@ -65,7 +65,7 @@ class Decomp:
     """las funciones del decomp con sus referencias (funciones y datos) y sus pedidos de efectos"""
 
     def __init__(self, rom):
-        self.rom = rom
+        self.rom, self.justo = rom, False
         reqs, unknown, funcs = sfxscan.scan(rom.b)
         self.unknown = unknown
         self.funcs = {}                              # nombre -> (dirección, cuerpo)
@@ -201,7 +201,7 @@ class Decomp:
                 a = bank << 16 | p
                 if a in self.by_addr:
                     fs.append(self.by_addr[a])
-                else:
+                elif not (self.justo and p < 0x8687):
                     ls.append(a)
         return fs, ls
 
@@ -290,9 +290,25 @@ def room_states(rom, ra, cond=False):
         q += 2 + n
 
 
-def build(rom_path, log=None):
+def read_fuera(path):
+    """efectos_fuera.txt: {(biblioteca, efecto): {conjunto}} que no se pueden pedir (con el sonido con estilo)"""
+    out = {}
+    for ln in open(path):
+        v = ln.split("#")[0].split()
+        if v:
+            lib, i = v[0].split("/")
+            out.setdefault((int(lib), int(i, 16)), set()).update(int(x, 16) for x in v[1:])
+    return out
+
+
+def build(rom_path, log=None, justo=False):
+    """justo: sin lo que se agregaba de más (docs/48, "El sonido B3 más chico"): el ácido no burbujea
+    (HdmaobjPreInstr_LavaAcidBG3YScroll, $88:B3B0: solo con fx_type 2) ni una capa 3 vacía (puerta 0xFFFF: lo que sigue es
+    de otra sala), los punteros de IA a la cabecera común de cada banco ($xx:8000-$xx:8686, igual
+    en todos) no se recorren como si fueran una lista del enemigo, y los pares de efectos_fuera.txt"""
     rom = Rom(rom_path)
     dec = Decomp(rom)
+    dec.justo = justo
     tab = instr_table()
     glob = set(sfxlist.zebes_sfx(rom.b))
     for name, s in dec.req_func.items():
@@ -345,7 +361,9 @@ def build(rom_path, log=None):
                 p = 0x830000 | fx
                 for _ in range(16):
                     door = rom.w(p)
-                    if rom.byte(p + 9) in FX_LAVA_ACID:
+                    if justo and door == 0xFFFF:
+                        break
+                    if rom.byte(p + 9) in ({2} if justo else FX_LAVA_ACID):
                         sfx |= lava
                     if door in (0, 0xFFFF):
                         break
@@ -406,6 +424,10 @@ def build(rom_path, log=None):
     cine_sfx |= {k for (b, _), ks in dec.req_param.items() if b == 0x8B for k in ks}
     for s in cine_sets:
         per_set.setdefault(s, set()).update(cine_sfx - glob)
+    if justo:
+        for k, sets in read_fuera(HERE / "efectos_fuera.txt").items():
+            for s in sets:
+                per_set.get(s, set()).discard(k)
     return {"global": glob, "per_set": per_set, "rooms": info, "active": active, "per_track": per_track, "dec": dec, "cine_sets": cine_sets}
 
 

@@ -266,17 +266,17 @@ no alcanza para vaciar una página entera, la ROM sigue en 12,5 MB.
 ## El sonido B3 más chico (2027-01-01)
 
 La ROM con el sonido B3 (`make snd MM_SND_ESTILO=b MM_SND_VARIANTE=eleccion`) baja de **15,5 MB a 13,0 MB**: de 10
-páginas de sonido a 6, y quedan 288 KB libres en ellas. Con el sonido por defecto no cambia nada (datos idénticos; 12,5
-MB). Norma del usuario: mejor repetir y reutilizar aunque quede algo distinto del SNES, y dejar lugar para lo que falta
+páginas de sonido a 6, y quedan 267 KB libres en ellas. El sonido por defecto no cambia (datos idénticos; la ROM, 12,5
+MB: la página 25 queda vacía). Norma del usuario: mejor repetir y reutilizar aunque quede algo distinto del SNES, y dejar lugar para lo que falta
 y para el Mega CD.
 
 | medida | páginas | al oído |
 |---|---|---|
 | Depósito de muestras por página: las tablas del XGM2 apuntan a una copia común de la página (`Deposito`, `Xgc`) | 10 → 10 (repetidos 834 → 765 KB) | nada |
-| La página 25 del SSF2, libre, también es de sonido (`md_ssf2.ld`) | la última baja una: 15,0 MB | nada |
-| Efectos que no se pueden pedir con un conjunto fuera de su página: 1554 → 812 KB (`sndmap.py justo`, `efectos_fuera.txt`) | 10 → 8 | nada |
+| La página 25 también es de sonido (`md_ssf2.ld`): las copias de los rayos (30 KB, `mkmd.py` BEAMC_PAGE) y la entrada de prueba del TAS pasan a la 13, que tenía 166 KB libres | la última baja una: 15,0 MB | nada |
+| Efectos que no se pueden pedir con un conjunto fuera de su página: 1554 → 812 KB (unos 40 más después, con los repetidos de los ocho de abajo) (`sndmap.py justo`, `efectos_fuera.txt`) | 10 → 8 | nada |
 | Lo que ya está en lo fijo no se cuenta en las páginas, y el reparto se busca con recocido (`empaca`) | 8 → 7: **13,5 MB** | nada |
-| 06/6 al nivel de la 06/5: las mismas 13 copias de la lluvia, -164 KB | 7 → 6 con las dos de abajo | 1 dB más fuerte |
+| 06/6 al nivel de la 06/5: las mismas 13 copias de la lluvia, -164 KB | 7 → 6 con las dos de abajo | 0,8 dB más fuerte |
 | 09/5: `pcm_tapa=9`, 5 dB de paso, 6650 Hz desde -14 dB: 39 → 23 copias, 282 → 102 KB | | muy poco (CLAP 0,91 → 0,89) |
 | 09/6: las voces en FM (`pad_vivo2`), 271 → 18 KB | 6: **13,0 MB** | se nota: FM en vez de la grabación (CLAP 0,91 → 0,81) |
 
@@ -284,11 +284,18 @@ y para el Mega CD.
 pueden juntar sin cambiar el sonido. Pero `sndmap.py` daba de más: seguía listas de otros enemigos del mismo banco,
 ponía los de la lava en las salas con agua o ácido (solo suenan con `fx_type == 2`) y todos los de Mother Brain en los
 cinco conjuntos de su pelea. Cada línea de `tools/snd/efectos_fuera.txt` dice qué función lo pide y por qué no puede
-ser. Los 637 pares efecto/conjunto de una partida del TAS siguen estando. Si se pide uno excluido y la página lo tiene
-con otro conjunto, suena ese; si no, no suena. Solo cuenta con estilo.
+ser. Si se pide uno excluido y la página lo tiene con otro conjunto, suena ese; si no, no suena. Solo cuenta con estilo.
+Comprobado con los 634 pares efecto/conjunto que pide el TAS entero (12 284 pedidos): los 554 que antes
+sonaban siguen sonando igual, 15 suenan de nuevo y 65 faltan en los dos (abajo). Para eso el mismo archivo agrega ocho que `sndmap.py` no da (2/09, 2/1C...) y que antes sonaban solo porque otro conjunto de
+la página los tenía. Lo que el TAS no pide está comprobado solo leyendo el decomp.
+
+**Efectos que faltan desde antes** (en todos los sonidos, también el por defecto; no se tocó): el TAS pide 19 efectos que no están en los
+datos, 786 veces, y quedan mudos: 2/0A (344), 2/06 (137), 2/23, 2/18, 2/5D, 2/22, 2/5F, 2/21... Con el N-SPC todos menos 2/15 suenan. `sndmap.py` no ve
+quién los pide (listas de PLM que se crean al jugar y datos de los enemigos). Son unos 100 KB una vez; en lo fijo no entran.
 
 **Comprobar**: `tools/snd/espacio.py ANTES DESPUES sm.smc` compara dos compilaciones por lo que suena (los comandos, los
-bytes y la velocidad de cada muestra, cada efecto con cada conjunto). Hasta los 13,5 MB: 41 pistas y 2613 pares iguales.
+bytes y la velocidad de cada muestra, cada efecto con cada conjunto). Hasta los 13,5 MB: las 41 pistas iguales; en la versión
+final, 37 pistas y los 2634 pares de efectos iguales.
 
 ### Presupuesto para lo que falta
 
@@ -304,11 +311,13 @@ notas (sus 45 KB más de `vivo=`).
 
 Faltan 19 pistas por repasar (30 min de música, sin contar las cuatro del motor, 06/1-4). Estimado, no medido: las
 notas hoy ocupan 220 KB y con `vivo=` crecen unas 2,7 veces (0C/5: 28 → 71 KB; 48/5: 24 → 69): +380 KB; muestras, 19
-por 30 KB: 570 como mucho. Son hasta 950 KB: los 288 libres y una o dos páginas más, **13,5 a 14,0 MB**.
+por 30 KB: 570 como mucho. Son hasta 950 KB: los 267 libres y una o dos páginas más, **13,5 a 14,0 MB**. Los efectos que
+faltan (arriba), repetidos en las páginas, suman unos 250 KB más: también entran en los 14,0.
 
 **El Mega CD** (arriba) no pide páginas: la música va en el disco y en la ROM solo entra el programa del procesador
 secundario y el protocolo; se supone que unas decenas de KB. Las cuatro páginas de 14,0 a 16 MB quedan de sobra. Lo que
-tiene que estar siempre a la vista (la detección, `snd_cd_play`) va en lo fijo, que es lo que escasea. La música del
+tiene que estar siempre a la vista (la detección, `snd_cd_play`) va en lo fijo, que es lo que escasea: con el B3 quedan
+1,9 KB debajo de 0x300000. El programa puede ir en una página y copiarse al arrancar. La música del
 cartucho no se puede sacar: suena cuando no hay CD.
 
 ### Lo que no se hizo (canciones aprobadas)
@@ -317,4 +326,4 @@ cartucho no se puede sacar: suena cuando no hay CD.
 |---|---|---|
 | 36/5, el timbal del prólogo a 6650 Hz (`pcm_mezcla`, `pcm_medio=12`) | 153 KB | croma 0,810 → 0,783, el golpe 2 dB menos grave, pierde la cola de los golpes que siguen |
 | 06/5 y 06/6, la lluvia a 6650 Hz | 82 KB | CLAP 0,67 → 0,64, 3 dB más de siseo arriba de 5 kHz |
-| 09/6 con `pad_snes` otra vez | cuesta 250 KB | vuelve la grabación; cabe justo en lo libre o pide una página |
+| 09/6 con `pad_snes` otra vez | cuesta unos 250 KB | vuelve la grabación; no cabe seguido en lo que queda libre: pide una página (13,5 MB) |

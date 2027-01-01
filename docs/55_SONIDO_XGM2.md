@@ -2012,7 +2012,7 @@ quieto. La medida es el *contraste*: la desviación de la intensidad de la 2ª y
 - **Las puntas de cada nota a 6650 Hz** (`MEDIA`). La nota entera (5,2 s) a 13300 Hz son 614 KB; lo que está a más de
   6 dB de su máximo va a media velocidad: 438 KB, 9 copias de 3 tramos, sin recortar. Los recortes sonaban a nota
   cortada (sube 1739 ms).
-- **El largo a media velocidad en la música** (`xgc_medias`). El Z80 saca el largo de la dirección siguiente de la
+- **El largo a media velocidad en la música** (`xgc_medias`; hoy `Xgc`). El Z80 saca el largo de la dirección siguiente de la
   tabla y a 6650 Hz toca solo la mitad. Cada muestra pasa a tener dos entradas (su dirección y la que da su largo). El
   XGC lleva los comandos FM comprimidos: se abren, se cambian y se vuelven a comprimir (`xgc_abre`/`xgc_cierra`,
   comprobados con las 39 pistas de la elección: abren y cierran igual, ±2 bytes contra `XGCPacker`).
@@ -2204,12 +2204,14 @@ igual, comprobado con `espacio.py`):
 
 | pista | cambio | en el PC, antes → ahora (croma, envolvente, CLAP) |
 |---|---|---|
-| 06/6 (aprobada) | 1 dB más fuerte, para usar las copias de la 06/5 | lo mismo |
+| 06/6 (aprobada) | 0,8 dB más fuerte, para usar las copias de la 06/5 | lo mismo |
 | 09/5 | 23 copias en vez de 39, más a 6650 Hz | 0,984/0,881/0,907 → 0,984/0,881/0,890 |
 | 09/6 | las voces en FM: `pad_vivo2` (`pad_vivo` con la 3ª y la 4ª armónica más fuertes); viento a 6650 Hz; niveles | 0,901/0,958/0,908 → 0,894/0,953/0,814 |
 | 0C/5 | el timbal con `pcm_banco` | 0,920/0,826 → 0,920/0,828 (CLAP 0,833) |
 
-@@JUEGO@@
+En el juego (el TAS, música sola; croma y envolvente, antes → ahora): cuevas 0,983/0,911 → 0,971/0,845 (la sonoridad
+cada 0,25 s queda a 1 dB de la de antes), superficie 0,904/0,863 → 0,911/0,856, estatuas 0,889/0,946 → 0,882/0,939
+(-4,5 → -3,8 dB contra el SNES). Los 42 cambios de conjunto del TAS, por cuatro páginas: música y efectos siguen.
 
 Entrega (no va a git): `out/entrega/espacio/`. Por aprobar.
 
